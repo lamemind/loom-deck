@@ -176,18 +176,14 @@ export interface DropDraft {
 // (D5): fra `CANC` sulla task selezionata e `CANC` sull'intera vista
 // `archiviabili` cambia il testo, non la meccanica — e un modale che esiste in
 // due copie diverge alla prima modifica.
+//
+// T266 — la conferma è sempre binaria (⏎/esc), anche su una task singola: il
+// deck passa allo script il modo `skip`, e una task con file non tracciati
+// nella folder resta, nominata dall'esito. La scelta fra `keep` e `purge` resta
+// alla skill `clean-tasks` invocata in chat.
 export interface PurgeDraft {
-  /** Il bersaglio EFFETTIVO, già depurato dei non conformi al gate. */
+  /** Il bersaglio intero: lo script decide chi resta. */
   ids: string[];
-  /** Scartati a monte perché la loro folder ha file che `git rm` non rimuove:
-   *  il gate del plugin esce 2 prima di toccare qualsiasi cosa, quindi in un
-   *  bulk uno solo di questi annullerebbe il purge di tutti gli altri. */
-  skipped: string[];
   /** `true` = l'intera vista `archiviabili`; `false` = la task selezionata. */
   bulk: boolean;
-  /** Regime della conferma: `null` = binaria (⏎/esc); un valore = ternaria, la
-   *  singola task ha superstiti e la scelta viaggia come `--ignored-files`. */
-  ignored: 'keep' | 'purge' | null;
-  /** File superstiti della singola task sporca, nominati nella conferma. */
-  survivors: number;
 }

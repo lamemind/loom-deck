@@ -302,9 +302,9 @@ test('MODAL_HEIGHT.purge toglie righe alle liste, e le toglie a entrambe', () =>
   assert.equal(normal.sessionRows - purge.sessionRows, MODAL_HEIGHT.purge);
 });
 
-// Le quattro righe di contenuto sono FISSE: la quarta ospita tanto gli scarti
-// del bulk quanto la scelta keep/purge, e sceglierne l'altezza a runtime
-// obbligherebbe il budget a sapere quale dei due è a schermo.
+// Le quattro righe di contenuto sono FISSE, per la task singola come per il
+// bulk: un'altezza scelta a runtime obbligherebbe il budget a sapere quale
+// bersaglio è a schermo.
 test('il costo del modale purge non dipende dal bersaglio', () => {
   assert.equal(MODAL_HEIGHT.purge, 7);
 });

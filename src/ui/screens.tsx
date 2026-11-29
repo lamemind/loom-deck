@@ -155,13 +155,7 @@ export function HintBar({
   if (mode === 'purge') {
     return (
       <Text dimColor wrap="truncate-end">
-        elimina task ·{' '}
-        {purge?.ignored ? (
-          <>
-            <Text color="yellow">←→</Text> keep/purge dei file non tracciati ·{' '}
-          </>
-        ) : null}
-        <Text color="yellow">⏎</Text> conferma · <Text color="yellow">esc</Text> annulla
+        elimina task · <Text color="yellow">⏎</Text> conferma · <Text color="yellow">esc</Text> annulla
       </Text>
     );
   }
@@ -426,6 +420,7 @@ export function screenFor(input: ScreensInput) {
       <LaunchScreen
         table={launch.table}
         records={launch.records}
+        asides={launch.asides}
         slots={launch.slots}
         sel={launch.sel}
         top={Math.min(launch.top, launch.maxTop)}

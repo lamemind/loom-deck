@@ -1,8 +1,8 @@
 // L'overlay di conferma dell'eliminazione di una CONVERSAZIONE (`CANC` sul pane
-// sessioni). Gemello di `purge.ts` nella forma — un modo in `CAPTURING_MODES`,
-// una bozza, un handler binario ⏎/esc — e separato da lui nell'oggetto: la
-// task si pota via skill del plugin con commit, la conversazione si rimuove
-// dal disco e basta, e una conferma sola per i due bersagli direbbe l'effetto
+// sessioni). Gemello di `overlays/purge.ts` nella forma — un modo in
+// `CAPTURING_MODES`, una bozza, un handler binario ⏎/esc — e separato da lui
+// nell'oggetto: la task si pota con lo script del plugin, con commit, la
+// conversazione si rimuove dal disco e basta, e una conferma sola per i due bersagli direbbe l'effetto
 // di uno mentre esegue l'altro.
 //
 // La deroga di T104 vale anche qui: l'hook non esce dal deck. La bozza arriva

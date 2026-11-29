@@ -16,7 +16,6 @@ import { commitTimes } from './commit-times.js';
 import { scanEpicHierarchy, EMPTY_EPIC_HIERARCHY, type EpicHierarchy } from './epic-hierarchy.js';
 import { loadLaunchConfig, type LaunchEntry } from './config.js';
 import { saveLaunchAttrs } from './launch-config.js';
-import { purgeTargetsAsync } from './purge.js';
 import {
   loadSpawnOverrides,
   saveSpawnOverrides,
@@ -398,52 +397,6 @@ export function useArchivable(doneSig: string, tasksDir: string, projectRoot: st
     };
   }, [doneSig, tasksDir, projectRoot, days]);
   return ids;
-}
-
-// T112 — quali fra le task passate hanno una folder che `git rm` non
-// svuoterebbe (file ignorati o mai tracciati). È il SECONDO asse di stato della
-// vista `archiviabili`: eliminabile · dirty.
-//
-// Non viene dalla fonte della lista. Le righe arrivano da `tasks.md` (poll
-// 1,5s), la dirtiness dal filesystem via git su questa cadenza — mount, cambio
-// dell'insieme, poi ogni SCAN_INTERVAL_MS, gemella di `useArchivable` e per la
-// stessa ragione: una folder non si sporca al ritmo di un poll.
-//
-// Ne discende che il dato è CAMPIONATO e può essere stale nell'istante in cui
-// si preme il tasto — perciò il momento dell'azione lo ricalcola da sé
-// (`purgeTargets`), e questo hook serve solo a mostrarlo in lista.
-//
-// T186 — asincrono, con la guardia `alive` di `useArchivable`. La versione
-// sincrona fermava l'event loop per tutta la misura: l'insieme passa da vuoto
-// a pieno quando `archivableIds` finisce, qualche secondo dopo l'avvio, e su
-// Windows il deck smetteva di disegnare e di leggere i tasti per il tempo degli
-// spawn di git. `alive` scarta l'esito di uno scan partito con un insieme
-// vecchio e il `setState` dopo lo smontaggio.
-export function useDirtyFolders(idsSig: string, tasksDir: string, projectRoot: string) {
-  const [dirty, setDirty] = useState<ReadonlySet<string>>(() => new Set());
-  useEffect(() => {
-    let alive = true;
-    const ids = idsSig ? idsSig.split(',') : [];
-    const scan = () => {
-      purgeTargetsAsync(ids, tasksDir, projectRoot)
-        .then((targets) => {
-          if (alive) setDirty(new Set(targets.filter((t) => t.survivors > 0).map((t) => t.id)));
-        })
-        // git muto o task file illeggibili → nessun marker. Il gate del plugin
-        // resta la rete: un marker mancante non autorizza niente, fa solo
-        // arrivare il rifiuto più tardi.
-        .catch(() => {
-          if (alive) setDirty(new Set());
-        });
-    };
-    scan();
-    const id = setInterval(scan, SCAN_INTERVAL_MS);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [idsSig, tasksDir, projectRoot]);
-  return dirty;
 }
 
 // Legge il task file della task selezionata (Q1+B T20). On-id-change: navigare

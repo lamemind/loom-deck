@@ -48,8 +48,6 @@ export function usePurgeOverlay({
       setMode('normal');
       setDraft(null);
       if (current) onSubmit(current);
-    } else if ((key.leftArrow || key.rightArrow) && draft?.ignored) {
-      setDraft((p) => (p ? { ...p, ignored: p.ignored === 'keep' ? 'purge' : 'keep' } : p));
     }
   }
 

@@ -81,10 +81,10 @@ export function FilterModal({ view, cursor }: { view: ViewState; cursor: FilterC
  *   prometterebbe uno spostamento in un archivio che non esiste — `clean-tasks`
  *   rimuove task file, folder e riga, e il recupero da git history è il rimedio,
  *   non l'operazione.
- * ④ ciò che il bersaglio dichiarato NON copre: le scartate del bulk (promettere
- *   7 e farne 5 è una bugia che non compare da nessuna parte, perché le 2
- *   restano in lista come prima) oppure, sulla singola task sporca, la scelta
- *   keep/purge che accompagna l'ordine.
+ * ④ ciò che il bersaglio dichiarato NON copre. T266 — il deck passa allo
+ *   script il modo `skip` e non sa in anticipo quali task restano: la riga dice
+ *   che una task con materiale 💎 o con file non tracciati nella folder resta,
+ *   e l'esito nomina quali.
  */
 export function PurgeModal({ draft, columns }: { draft: PurgeDraft; columns: number }) {
   // Due cornici annidate da scalare — root (bordo 2 + paddingX 2) e modale
@@ -98,22 +98,13 @@ export function PurgeModal({ draft, columns }: { draft: PurgeDraft; columns: num
       <Text wrap="truncate-end">{cut(idList(draft.ids), width)}</Text>
       <Text dimColor wrap="truncate-end">
         {cut(
-          'via clean-tasks: task file + folder + riga in tasks.md · un commit per task · nessun push',
+          'via clean-tasks.sh: task file + folder + riga in tasks.md · un commit per task · nessun push',
           width,
         )}
       </Text>
-      {draft.ignored ? (
-        <IgnoredChoice survivors={draft.survivors} mode={draft.ignored} width={width} />
-      ) : (
-        <Text color={draft.skipped.length > 0 ? 'yellow' : undefined} dimColor={draft.skipped.length === 0} wrap="truncate-end">
-          {cut(
-            draft.skipped.length > 0
-              ? `${WARN} ${draft.skipped.length} scartate (folder con file non tracciati): ${idList(draft.skipped)}`
-              : 'nessuna esclusa · ⏎ conferma · esc annulla',
-            width,
-          )}
-        </Text>
-      )}
+      <Text dimColor wrap="truncate-end">
+        {cut('resta una task con 💎 o file non tracciati nella folder · ⏎ conferma · esc annulla', width)}
+      </Text>
     </Box>
   );
 }
@@ -146,37 +137,6 @@ export function DropModal({ draft, columns }: { draft: DropDraft; columns: numbe
 export function idList(ids: string[], max = 12): string {
   if (ids.length <= max) return ids.join(' ');
   return `${ids.slice(0, max).join(' ')} +${ids.length - max}`;
-}
-
-/** D3 — la sola task con superstiti apre una conferma a TRE uscite: `⏎` su
- *  KEEP, `⏎` su PURGE, `esc`. La scelta viaggia come `--ignored-files` nel
- *  comando passato alla skill, ed è rara e distruttiva in modo diverso dal
- *  purge normale: nasconderla dentro un binario `⏎`/`esc` la mascherebbe. */
-function IgnoredChoice({
-  survivors,
-  mode,
-  width,
-}: {
-  survivors: number;
-  mode: 'keep' | 'purge';
-  width: number;
-}) {
-  const segs = ['[ keep ]', '[ purge ]'];
-  const parts = [`${WARN} ${survivors} file non tracciati · `, segs[0]!, '  ', segs[1]!, ' · ←→'];
-  // `priority` sulla voce SCELTA: è l'unica informazione che la riga esiste per
-  // dare, e su un terminale stretto deve restare a schermo per prima.
-  const shown = cutParts(parts, width, mode === 'keep' ? 1 : 3);
-  return (
-    <Text wrap="truncate-end">
-      {shown.map((s, i) =>
-        s ? (
-          <Text key={i} color="yellow" inverse={(i === 1 && mode === 'keep') || (i === 3 && mode === 'purge')}>
-            {s}
-          </Text>
-        ) : null,
-      )}
-    </Text>
-  );
 }
 
 /** Campo di testo con la sua etichetta, nel layout dell'edit: label, due spazi,

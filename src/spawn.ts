@@ -5,7 +5,6 @@ import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { LaunchEntry } from './config.js';
-import type { IgnoredMode } from './purge.js';
 // T161 — i cataloghi (kind, modelli, azioni) stanno in `spawn-catalog.ts`, che
 // è DATO PURO e non importa questo file: la dipendenza va in un verso solo.
 // Qui restano i soli effetti verso l'esterno — comporre un argv e lanciarlo.
@@ -577,54 +576,6 @@ export function spawnCreateTask(
   onResult: (ok: boolean) => void,
 ) {
   return spawnSkill(`/loom-works:create-task yolo ${text}`, cwd, sessionId, (ok) => onResult(ok));
-}
-
-// T112 — potatura ordinata a `loom-works:clean-tasks`. Modo A della skill (ID
-// espliciti), MAI il modo B (`--days`): passarle una soglia d'età le farebbe
-// ricalcolare il bersaglio con la propria regola, che è già la copia divergibile
-// di quella del deck (D6 preflight). Il bersaglio lo decide il deck e la skill
-// lo esegue.
-//
-// `yolo` come in create-task, e per la stessa ragione con una posta più alta:
-// `clean-tasks` chiede conferma quando fra i target ci sono task non-Done, e in
-// headless quella domanda non ha nessuno che risponda. Il token dichiara che la
-// conferma è già stata raccolta dal chiamante — qui, dal modale del deck.
-//
-// `--ignored-files` viaggia solo quando la scelta keep/purge è stata fatta
-// davvero (una singola task con superstiti): passarlo sempre significherebbe
-// deciderlo di default su un'operazione che perde file.
-export function cleanTasksPrompt(ids: string[], ignored: IgnoredMode | null): string {
-  const flag = ignored ? ` --ignored-files ${ignored}` : '';
-  return `/loom-works:clean-tasks yolo${flag} ${ids.join(' ')}`;
-}
-
-export function cleanTasksArgs(
-  ids: string[],
-  sessionId: string,
-  ignored: IgnoredMode | null,
-): string[] {
-  return [
-    '-p',
-    '--output-format',
-    'stream-json',
-    '--verbose',
-    '--session-id',
-    sessionId,
-    cleanTasksPrompt(ids, ignored),
-  ];
-}
-
-/** Bersaglio vuoto → nessuno spawn e `null`: un `clean-tasks` senza SPEC esce 1
- *  e il deck riporterebbe un fallimento per un'operazione mai chiesta. */
-export function spawnCleanTasks(
-  ids: string[],
-  cwd: string,
-  sessionId: string,
-  ignored: IgnoredMode | null,
-  onResult: (ok: boolean, detail: string) => void,
-): ChildProcess | null {
-  if (ids.length === 0) return null;
-  return spawnSkill(cleanTasksPrompt(ids, ignored), cwd, sessionId, onResult);
 }
 
 // Binario della notifica desktop. L'override esiste per il collaudo del ramo

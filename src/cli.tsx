@@ -13,7 +13,7 @@
 // come valore, e prima di questo split la leggeva da una closure risolta solo
 // all'arrivo dell'evento, cioè dopo la fine del render.
 import { render, Box, Text } from 'ink';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTasksPath, resolveTasksDir } from './tasks.js';
 import { LAUNCH_SEP, docsRootName, launchDigitsOf } from './config.js';
 import { anchorFrame, enableMouse } from './mouse.js';
@@ -46,6 +46,7 @@ import { useComboOverlay } from './overlays/combo.js';
 import { useFinderOverlay } from './overlays/finder.js';
 import { useSpawnPage } from './overlays/spawn.js';
 import { useLaunchPage } from './overlays/launch.js';
+import { purgeBlocker, purgeRoundFor } from './purge-round.js';
 import { useGitlink } from './overlays/gitlink.js';
 import { useSpawnEndpoint } from './overlays/endpoint.js';
 import { usePurgeOverlay } from './overlays/purge.js';
@@ -182,19 +183,38 @@ function Deck({
     setNote,
   });
 
+  // T266 — il giro della potatura: una voce che il deck aggiunge a quelle del
+  // file quando il progetto porta `purgeDays`, ricalcolata quando il file si
+  // rilegge (dopo `w`). Nella riga launch non compare: sta nella pagina `^L`.
+  const purgeRound = useMemo(() => purgeRoundFor(cwd), [cwd, launchConfig.entries]);
+  const launchEntries = useMemo(
+    () => (purgeRound.entry ? [...launchConfig.entries, purgeRound.entry] : launchConfig.entries),
+    [launchConfig.entries, purgeRound],
+  );
+  const purgeWarned = useRef(false);
+  useEffect(() => {
+    if (purgeWarned.current || !purgeRound.warning) return;
+    purgeWarned.current = true;
+    setNote(`⚠ ${purgeRound.warning}`);
+  }, [purgeRound]);
+
   // T168 — la pagina delle voci launch e il motore che le lancia (startup,
   // scadenza, esito). Il suo stato si legge in testata a schermata chiusa: 🔄
   // mentre una voce gira, 🚨 su un exit non-zero.
   const launchPage = useLaunchPage({
     cwd,
     name: model.projectCore ?? model.projectName,
-    entries: launchConfig.entries,
+    entries: launchEntries,
     save: launchConfig.save,
     rows,
     columns,
     hasNote: Boolean(note),
     setMode,
     setNote,
+    // T266 — il giro della potatura non parte con una sessione del progetto in
+    // un turno, tab o headless, né con lo stato di git che non lo consente.
+    guard: (e) =>
+      e.builtin === 'purge' ? purgeBlocker(cwd, [...model.live.values(), ...model.headless.values()]) : null,
   });
 
   const purge = usePurgeOverlay({

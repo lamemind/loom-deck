@@ -192,6 +192,15 @@ test('liveSig cambia quando cambia lo stato', () => {
   assert.notEqual(liveSig(a), liveSig(b));
 });
 
+test('liveSig cambia quando cambia lo stato del registro a status invariato', () => {
+  // T266 — `waiting` vale `idle` in `status`: senza lo stato grezzo nella firma
+  // il deck terrebbe `idle`, e la guardia della potatura vedrebbe ferma una
+  // sessione a metà turno.
+  const a = new Map([['s1', live('s1', 10, 'idle')]]);
+  const b = new Map([['s1', { ...live('s1', 10, 'idle'), state: 'waiting' }]]);
+  assert.notEqual(liveSig(a), liveSig(b));
+});
+
 test('liveSig cambia quando lo stesso sessionId si sposta di processo', () => {
   // Caso `/clear`: insieme e stato identici, processo diverso.
   const a = new Map([['s1', live('s1', 10, 'idle')]]);

@@ -141,29 +141,24 @@ test('taskColumns: la coda è il massimo della popolazione, più il proprio gutt
   const data: TaskRowData = {
     childCount: new Map([['T9', 3], ['T90', 12]]),
     live: new Map([['T90', { count: 2, status: 'busy', tabs: 2 }]]),
-    dirty: new Set<string>(),
     ...NO_EPIC_DATA,
   };
   // `(2/12` è la più larga: 5 colonne, più 1 di gutter.
-  assert.equal(taskColumns(list, data).tail, termWidth(taskTail(2, 12, false)) + 1);
+  assert.equal(taskColumns(list, data).tail, termWidth(taskTail(2, 12)) + 1);
   assert.equal(taskColumns(list, data).id, 3);
 });
 
 // Nessuna riga con qualcosa da scrivere → colonna SPENTA, non larga 1: è quello
-// che restituisce alle descrizioni lo spazio quando la lista non ha né
-// conversazioni né marker.
+// che restituisce alle descrizioni lo spazio quando la lista non ha
+// conversazioni.
 test('taskColumns: coda a zero quando nessuna riga scrive niente', () => {
   const list = [t('T9', '⚡', '🔵')];
   const empty: TaskRowData = {
     childCount: new Map(),
     live: new Map(),
-    dirty: new Set<string>(),
     ...NO_EPIC_DATA,
   };
   assert.equal(taskColumns(list, empty).tail, 0);
-  // Basta però una sola folder sporca ad accenderla, senza nessun contatore.
-  const dirty: TaskRowData = { ...empty, dirty: new Set(['T9']) };
-  assert.ok(taskColumns(list, dirty).tail > 0);
 });
 
 // La liveness si rilegge a ogni poll, quindi la colonna è un elemento ANIMATO:
@@ -172,7 +167,7 @@ test('taskColumns: coda a zero quando nessuna riga scrive niente', () => {
 // stabilmente la larghezza del caso più largo.
 test('taskColumns: accendere una viva qualsiasi allarga la colonna di 2 celle', () => {
   const list = [t('T9', '⚡', '🔵'), t('T90', '⚡', '🔵')];
-  const base = { childCount: new Map([['T9', 5], ['T90', 5]]), dirty: new Set<string>(), ...NO_EPIC_DATA };
+  const base = { childCount: new Map([['T9', 5], ['T90', 5]]), ...NO_EPIC_DATA };
   const spenta = taskColumns(list, { ...base, live: new Map() }).tail;
   const accesa = taskColumns(list, {
     ...base,
@@ -466,13 +461,12 @@ test('rowTail: la lista custom scrive i membri al posto delle conversazioni, la 
   const data: TaskRowData = {
     childCount: new Map([['T5', 4], ['T6', 4]]),
     live: new Map([['T5', { count: 1, status: 'idle' as const, tabs: 1 }]]),
-    dirty: new Set(['T5']),
     ...NO_EPIC_DATA,
     customLists: new Set(['T5']),
     customRollup: new Map([['T5', { closed: 1, total: 3 }]]),
   };
   assert.equal(rowTail(t('T5', '⚡', '🔵'), data), '[1/3');
-  assert.equal(rowTail(t('T6', '⚡', '🔵'), data), taskTail(0, 4, false));
+  assert.equal(rowTail(t('T6', '⚡', '🔵'), data), taskTail(0, 4));
 });
 
 test('rowTail: `Size: Mandate`, il nome di prima, dà la riga e la coda di `Size: Custom`', () => {
@@ -487,7 +481,6 @@ test('rowTail: `Size: Mandate`, il nome di prima, dà la riga e la coda di `Size
     const data: TaskRowData = {
       childCount: new Map(),
       live: new Map(),
-      dirty: new Set<string>(),
       ...NO_EPIC_DATA,
       customLists,
       customRollup: customRollup(tasks, membersOf),
@@ -501,7 +494,6 @@ test('taskColumns: la colonna misura la coda della lista custom', () => {
   const data: TaskRowData = {
     childCount: new Map(),
     live: new Map(),
-    dirty: new Set<string>(),
     ...NO_EPIC_DATA,
     customLists: new Set(['T5']),
     customRollup: new Map([['T5', { closed: 10, total: 12 }]]),

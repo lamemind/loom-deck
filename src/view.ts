@@ -161,7 +161,6 @@ export function padId(id: string, cols: number): string {
 export interface TaskRowData {
   childCount: ReadonlyMap<string, number>;
   live: ReadonlyMap<string, TaskLive>;
-  dirty: ReadonlySet<string>;
   /** T67 — id il cui task file porta `Size: Epic`: cella di stato vuota (D4) e
    *  coda sostituita dal rollup (P9), invece del contatore conversazioni. */
   epics: ReadonlySet<string>;
@@ -188,7 +187,7 @@ export interface TaskRowData {
 export function rowTail(task: Task, data: TaskRowData): string {
   if (data.customLists.has(task.id)) return customTail(data.customRollup.get(task.id));
   if (data.epics.has(task.id)) return epicTail(data.epicRollup.get(task.id));
-  return taskTail(data.live.get(task.id)?.count ?? 0, data.childCount.get(task.id) ?? 0, data.dirty.has(task.id));
+  return taskTail(data.live.get(task.id)?.count ?? 0, data.childCount.get(task.id) ?? 0);
 }
 
 /**

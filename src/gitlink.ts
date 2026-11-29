@@ -11,8 +11,8 @@
 // in TypeScript darebbe due implementazioni delle due guardie — quella sul verso
 // e quella sul remote — e una divergenza fra le due si vedrebbe solo come un
 // cappello pinnato su un commit sbagliato, giorni dopo, nel clone di qualcun
-// altro. Il confine non è quello di `purge.ts`, che passa da una sessione
-// Claude: qui non c'è nessun prompt, solo un `execFile` con esito sincrono.
+// altro. Nessuna sessione Claude: un `execFile` con esito sincrono, come per gli
+// script di potatura (`purge.ts`).
 //
 // Lettore puro + spawn: nessun React, nessuna resa. È l'unico modo di provarlo
 // senza pseudo-terminale.
@@ -21,7 +21,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { scriptCommand } from './git-bash.js';
+import { projectRootEnv, scriptCommand } from './git-bash.js';
 import { pluginScript } from './plugin-cache.js';
 
 const execFileAsync = promisify(execFile);
@@ -230,8 +230,7 @@ export function gitlinkEnv(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  const root = platform === 'win32' ? projectRoot.replace(/\\/g, '/') : projectRoot;
-  return { ...env, PROJECT_ROOT: root };
+  return projectRootEnv(projectRoot, env, platform);
 }
 
 async function run(projectRoot: string, args: string[]): Promise<GitlinkScan> {

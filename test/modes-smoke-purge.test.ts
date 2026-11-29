@@ -77,13 +77,14 @@ test('con una task selezionata CANC resta sulla singola, anche su archiviabili',
   assert.doesNotMatch(frame, /eliminare \d+ task\?/i, `bersaglio di massa su riga task: ${frame}`);
 });
 
-test('il bulk nomina le scartate, non solo le potate', { skip: SKIP }, () => {
-  // Promettere 7 e farne 5 è una bugia che non compare da nessuna parte: le 2
-  // restano in lista come prima, indistinguibili da un fallimento parziale.
-  // Su questo repo alcune task folder hanno file ignorati/untracked, quindi lo
-  // scarto a monte esiste davvero.
+test('la conferma dice che una task con 💎 o file non tracciati resta', { skip: SKIP }, () => {
+  // T266 — il deck non misura più i file non tracciati prima della conferma:
+  // lo script, col modo `skip`, lascia intera la task con la folder sporca e
+  // l'esito la nomina. Promettere 7 e farne 5 senza averlo detto sarebbe una
+  // bugia che non compare da nessuna parte: la conferma lo annuncia, e la riga
+  // di stato a potatura finita nomina quali.
   const frame = lastFrame(capture(`TT${CANC}`, PROJECT, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
-  assert.match(frame, /scartate|nessuna esclusa/i, `nessuna riga di scarto: ${frame}`);
+  assert.match(frame, /resta una task con 💎 o file non tracciati/i, `la conferma non dice chi resta: ${frame}`);
 });
 
 // ── T116 · uscita a doppio ^C ─────────────────────────────────────────────

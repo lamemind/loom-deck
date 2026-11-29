@@ -58,11 +58,8 @@ export const MODAL_HEIGHT = {
   filter: 6, // marginTop + 2 bordi + titolo + 2 righe (pri, stato)
   edit: 9, // marginTop + 2 bordi + titolo + 4 campi (pri, stato, prog, titolo) + riga anteprima
   // T112 — conferma di eliminazione: marginTop + 2 bordi + 4 righe di contenuto
-  // (titolo, elenco ID, effetto sul disco, riga di stato del bersaglio).
-  // Le quattro righe sono FISSE, non condizionali: la quarta ospita tanto gli
-  // scarti del bulk quanto la scelta keep/purge della singola task sporca, e due
-  // condizionali mutuamente esclusivi obbligherebbero il budget a sapere QUALE
-  // dei due è a schermo (stessa ragione della riga nota in DETAIL_FIELD_ROWS, T111).
+  // (titolo, elenco ID, effetto sul disco, ciò che può restare e i tasti).
+  // Le quattro righe sono FISSE, non condizionali.
   purge: 7,
   // Conferma di eliminazione di una conversazione: marginTop + 2 bordi + 3
   // righe (domanda con l'id, titolo, effetto sul disco + tasti). Nessuna riga

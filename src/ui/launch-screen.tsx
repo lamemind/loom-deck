@@ -36,8 +36,17 @@ export interface LaunchOutcomeText {
 }
 
 /** L'esito di una voce, in una riga: `mai`, in corso, o exit e ora. Un giro
- *  senza esito non prende il posto dell'ultimo giro vero: gli si affianca. */
-export function launchOutcome(e: LaunchEntry, rec: LaunchRecord | null): LaunchOutcomeText {
+ *  senza esito non prende il posto dell'ultimo giro vero: gli si affianca.
+ *  T266 — `extra` è ciò che il motore sa della voce oltre al record (il giro
+ *  della potatura saltato dalla guardia, le task che ha lasciato): si affianca
+ *  all'esito come un tentativo senza esito. */
+export function launchOutcome(e: LaunchEntry, rec: LaunchRecord | null, extra?: string): LaunchOutcomeText {
+  const base = outcomeOf(e, rec);
+  if (!extra) return base;
+  return { ...base, aside: base.aside ? `${base.aside} · ${extra}` : extra };
+}
+
+function outcomeOf(e: LaunchEntry, rec: LaunchRecord | null): LaunchOutcomeText {
   if (!e.capture) return { text: '', dim: true };
   if (!rec) return { text: 'mai', dim: true };
   if (launchRunning(rec)) return { text: `in corso da ${fmtTime(rec.startedAt)}`, color: 'yellow', dim: false };
@@ -72,6 +81,7 @@ function Flag({ label, on, focused }: { label: string; on: boolean; focused: boo
 export function LaunchScreen({
   table,
   records,
+  asides,
   slots,
   sel,
   top,
@@ -85,6 +95,8 @@ export function LaunchScreen({
   /** La bozza intera, non la sola finestra. */
   table: LaunchEntry[];
   records: Map<string, LaunchRecord | null>;
+  /** T266 — per slug, il testo che il motore affianca all'esito. */
+  asides?: ReadonlyMap<string, string>;
   /** Le cifre delle voci VIVE: la bozza può averle spostate, e lo si vede
    *  solo dopo `w`. */
   slots: LaunchSlot[];
@@ -134,7 +146,7 @@ export function LaunchScreen({
           const current = at === sel;
           const off = !launchEnabled(e);
           const rec = e.slug ? records.get(e.slug) ?? null : null;
-          const outcome = launchOutcome(e, rec);
+          const outcome = launchOutcome(e, rec, e.slug ? asides?.get(e.slug) : undefined);
           const focus = (f: LaunchField) => current && field === f;
           // T179 — il comando di questa piattaforma; senza, al suo posto il
           // marcatore con la causa (P4 preflight): la voce resta in tabella.

@@ -433,10 +433,14 @@ export function discoverProjectProcesses(
 
 /** Signature del poll: cambia quando cambia l'insieme delle vive O lo stato di
  *  una di esse. Il `pid` ci sta dentro perché un `/clear` sposta lo stesso
- *  `sessionId` su un processo diverso senza toccare né insieme né stato. */
+ *  `sessionId` su un processo diverso senza toccare né insieme né stato.
+ *  T266 — lo stato è quello del registro com'è scritto (`state`), non solo i
+ *  due valori di `status`: `idle` e `waiting` valgono entrambi `idle` in
+ *  `status`, e una firma che non li distinguesse lascerebbe nel deck uno
+ *  `state` vecchio, che la guardia della potatura legge. */
 export function liveSig(live: Map<string, LiveSession>): string {
   return [...live.values()]
-    .map((l) => `${l.sessionId}:${l.pid}:${l.status}`)
+    .map((l) => `${l.sessionId}:${l.pid}:${l.status}:${l.state}`)
     .sort()
     .join(',');
 }

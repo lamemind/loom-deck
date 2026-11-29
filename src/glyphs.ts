@@ -156,14 +156,13 @@ export function displayProg(prog: string, blank = false): string {
 }
 
 /**
- * T118 — coda della riga task: marker dirty e contatore di conversazioni, nella
- * colonna ancorata al bordo destro del pane.
+ * T118 — coda della riga task: il contatore di conversazioni, nella colonna
+ * ancorata al bordo destro del pane — la colonna è resa `pad(…, 'right')`,
+ * quindi ciò che sta in fondo alla stringa cade sempre nella stessa colonna.
  *
- * Il contatore va per ULTIMO perché è lui ad allinearsi al bordo — la colonna è
- * resa `pad(…, 'right')`, quindi ciò che sta in fondo alla stringa cade sempre
- * nella stessa colonna. Il marker gli sta a sinistra, dentro la stessa cella
- * invece che in una colonna propria: è raro, e una colonna dedicata costerebbe
- * 3 spazi vuoti su ogni riga di un pane largo la metà del terminale.
+ * T266 — il marker ⚠ della folder con file non tracciati non c'è più: lo
+ * misurava una replica del gate degli script di potatura, tolta col modo `skip`
+ * (le task rimaste le nomina l'esito del CANC e del giro periodico).
  *
  * Vive qui e non nel sito di render perché la STESSA stringa serve due volte —
  * a misurare la larghezza della colonna (sulla vista completa, in `deck-model.ts`) e
@@ -183,10 +182,8 @@ export function displayProg(prog: string, blank = false): string {
  * serve invece a staccare il contatore dalla descrizione a lunghezza libera che
  * gli sta a sinistra — l'asimmetria è voluta.
  */
-export function taskTail(live: number, total: number, dirty: boolean): string {
-  const count = total > 0 ? (live > 0 ? `(${live}/${total}` : `(${total}`) : '';
-  if (!dirty) return count;
-  return count ? `${WARN} ${count}` : WARN;
+export function taskTail(live: number, total: number): string {
+  return total > 0 ? (live > 0 ? `(${live}/${total}` : `(${total}`) : '';
 }
 
 /**

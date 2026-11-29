@@ -7,60 +7,49 @@
 // riga di `tasks.md` — e si vede dagli effetti: qui si scrive il task file, si
 // committa, si delega a una skill headless.
 //
-// Il deck non rimuove e non riscrive mai la task list da sé: `createTask` e
-// `purgeTasks` ordinano a `loom-works:create-task` e `loom-works:clean-tasks`,
-// che quelle sequenze le implementano già una volta. Averne due significherebbe
-// due creazioni e due rimozioni capaci di divergere.
+// Il deck non rimuove e non riscrive mai la task list da sé: `createTask`
+// ordina a `loom-works:create-task`, `purgeTasks` esegue `clean-tasks.sh` del
+// plugin (T266), che quelle sequenze le implementano già una volta. Averne due
+// significherebbe due creazioni e due rimozioni capaci di divergere.
 //
-// Le stringhe di `setNote` di questo file sono ASSERITE dal gate
-// `test/modes-smoke-purge.test.ts` (`eliminare N task?`, `nessun push`,
-// `scartate`, `tasks.md`): si copiano verbatim, non si migliorano di passaggio.
+// Le stringhe del CANC sono ASSERITE dal gate `test/modes-smoke-purge.test.ts`
+// (`eliminare N task?`, `nessun push`, `tasks.md`, `resta`): si copiano verbatim,
+// non si migliorano di passaggio.
 import { randomUUID } from 'node:crypto';
 import { loadTasks, type Task } from './tasks.js';
 import { appendTaskBinding } from './task-index.js';
 import { cut, sanitize } from './width.js';
 import { idList } from './ui/modals.js';
-import { purgeTargets, splitTargets } from './purge.js';
+import { parsePurgeLines, purgeLinesText, runCleanTasks, type CleanRun } from './purge.js';
 import { initialDetail, writeTaskEdit, PRI_GLYPH, PRI_LABEL } from './task-edit.js';
 import { priName, progName } from './view.js';
-import {
-  commitTaskEdit,
-  spawnCleanTasks,
-  spawnCreateTask,
-  CLAUDE_CMD,
-} from './spawn.js';
+import { commitTaskEdit, spawnCreateTask, CLAUDE_CMD } from './spawn.js';
 import type { EditDraft, PurgeDraft } from './model.js';
 import type { DeckModel } from './deck-model.js';
 
 /**
  * La riga di stato a potatura finita: `survived` sono gli ID bersaglio che
- * `tasks.md` porta ancora, `detail` il testo del result event della skill.
+ * `tasks.md` porta ancora, `run` l'esito dello script.
  *
- * Le task che restano hanno tre cause, e il deck non ne prevede nessuna da sé:
- * il gate `--ignored-files` (exit 2) che scatta lo stesso — la dirtiness è un
- * dato campionato e una folder può sporcarsi fra il ricalcolo e l'apply —; la
- * task rifiutata per il materiale 💎 nella folder (exit 3), che il deck non
- * legge; un errore. Il testo della skill è l'unica cosa che dice PERCHÉ, e la
- * skill nomina in prima riga le task non rimosse col motivo: entra nella riga
- * invece di un ⚠ muto, accanto agli ID che restano.
+ * Le task che restano hanno tre cause: il materiale 💎 nella folder (exit 3,
+ * `-> rifiutate:`), i file ignorati o non tracciati nella folder (exit 4,
+ * `-> rimaste:`), un errore. Lo script nomina le prime due nelle righe finali, e
+ * la riga di stato le riporta col motivo accanto agli ID che restano; per un
+ * errore porta la prima riga dello stderr.
  */
-export function purgeOutcomeNote(
-  ids: readonly string[],
-  survived: readonly string[],
-  ok: boolean,
-  detail: string,
-): string {
+export function purgeOutcomeNote(ids: readonly string[], survived: readonly string[], run: CleanRun): string {
   const removed = ids.length - survived.length;
   if (removed === ids.length) {
-    // Il push non c'è, per scelta della skill: finché nessuno pusha, un altro
+    // Il push non c'è, per scelta dello script: finché nessuno pusha, un altro
     // worktree continua a vedere le task potate in tasks.md. Non dirlo
     // lascerebbe leggere l'assenza di push come «fatto».
     return `✔ ${removed} task eliminate · commit locali, nessun push`;
   }
-  return `⚠ ${removed}/${ids.length} eliminate · restano ${idList([...survived], 4)} · ${cut(
-    detail || (ok ? '' : `${CLAUDE_CMD} -p`),
-    56,
-  )}`;
+  const why =
+    purgeLinesText(parsePurgeLines(run.stdout)) ||
+    run.stderr.split('\n').find((l) => l.trim())?.trim() ||
+    `clean-tasks.sh exit ${run.exit ?? 'da segnale'}`;
+  return `⚠ ${removed}/${ids.length} eliminate · restano ${idList([...survived], 4)} · ${cut(why, 56)}`;
 }
 
 export function useTaskOps({
@@ -178,6 +167,10 @@ export function useTaskOps({
    * di `archivable.ts`, mai un secondo filtro sullo stato. T100 ha fissato che
    * ciò che si conta e ciò che si mostra siano lo stesso insieme per
    * costruzione; qui l'invariante si estende a ciò che si pota.
+   *
+   * T266 — nessuna misura dei file non tracciati prima della conferma: lo
+   * script, col modo `skip`, lascia intera la task con la folder sporca e pota
+   * le altre, e l'esito la nomina.
    */
   function purgeDraftFor(): PurgeDraft | null {
     // La guardia di focus sta QUI e non solo dentro `selectedTaskOr`: il ramo
@@ -199,72 +192,43 @@ export function useTaskOps({
       setNote('CANC → nessuna task in vista da eliminare');
       return null;
     }
-    // Ricalcolo al momento dell'AZIONE, non lettura del campionamento in lista:
-    // una folder sporcata dopo l'ultimo scan si presenterebbe come eliminabile.
-    const { clean, dirty } = splitTargets(purgeTargets(ids, tasksDir, cwd));
-    if (bulk) {
-      // Il gate del plugin esce 2 PRIMA di toccare qualsiasi cosa, quindi una
-      // sola folder sporca annullerebbe il purge di tutte le altre: si scartano
-      // a monte e il modale nomina sia le potate sia le scartate.
-      if (clean.length === 0) {
-        setNote(
-          `CANC → ${dirty.length} task con file non tracciati in folder: eliminale una per una`,
-        );
-        return null;
-      }
-      return {
-        ids: clean.map((t) => t.id),
-        skipped: dirty.map((t) => t.id),
-        bulk: true,
-        ignored: null,
-        survivors: 0,
-      };
-    }
-    // Singola con superstiti → conferma a TRE uscite (D3): la scelta keep/purge
-    // è rara e distruttiva in modo diverso dal purge normale, e qui è visibile
-    // invece di stare davanti a ogni potatura.
-    const one = clean[0] ?? dirty[0]!;
-    return {
-      ids: [one.id],
-      skipped: [],
-      bulk: false,
-      ignored: one.survivors > 0 ? 'keep' : null,
-      survivors: one.survivors,
-    };
+    return { ids, bulk };
   }
 
-  // ⏎ nella conferma: ordina la potatura a `loom-works:clean-tasks` e la
-  // osserva. Il deck non rimuove niente da sé — nessun `git rm`, nessuna
-  // riscrittura di tasks.md, nessuna `unlink`: quella sequenza è già
-  // implementata una volta, e averne due significherebbe due rimozioni capaci
-  // di divergere.
+  // ⏎ nella conferma: esegue `clean-tasks.sh <id…> --apply --ignored-files skip`
+  // dalla cache del plugin e ne legge l'esito. Il deck non rimuove niente da sé
+  // — nessun `git rm`, nessuna riscrittura di tasks.md, nessuna `unlink`: quella
+  // sequenza è già implementata una volta, e averne due significherebbe due
+  // rimozioni capaci di divergere.
   //
   // La lista si riallinea al primo tick del poll e il set delle archiviabili
   // allo scan che `doneSig` fa scattare quando la popolazione Done cambia; la
   // selezione, keyed su id, cade sulla prima riga della vista (effect di
   // validità) invece che su una posizione residua.
   function purgeTasks(draft: PurgeDraft) {
-    const sid = randomUUID();
     setNote(`⏳ eliminando ${draft.ids.length} task… ${idList(draft.ids, 6)}`);
-    const child = spawnCleanTasks(draft.ids, cwd, sid, draft.ignored, (ok, detail) => {
-      // L'esito si misura su `tasks.md`, NON sul solo `is_error`. Misurato: col
-      // gate `--ignored-files` che blocca, la skill spiega il blocco e chiude
-      // comunque `is_error: false` — un successo dichiarato su zero rimozioni.
-      // Il segnale robusto è quali degli ID bersaglio non hanno più una riga:
-      // deterministico, e indipendente da come la skill racconta sé stessa.
-      let survived = draft.ids;
-      try {
-        const now = new Set(loadTasks(tasksPath).map((t) => t.id));
-        survived = draft.ids.filter((id) => now.has(id));
-      } catch {
-        // tasks.md illeggibile → nessuna verifica possibile, e allora si dice
-        // che non è stata fatta invece di dedurre un esito.
-        setNote(`⚠ ${draft.ids.length} task: esito non verificabile (tasks.md illeggibile)`);
-        return;
-      }
-      setNote(purgeOutcomeNote(draft.ids, survived, ok, detail));
-    });
-    child?.on('error', () => setNote(`⚠ clean-tasks: '${CLAUDE_CMD}' non lanciabile`));
+    const child = runCleanTasks(
+      draft.ids,
+      cwd,
+      (run) => {
+        // L'esito si misura su `tasks.md`, non sul solo exit: il segnale robusto
+        // è quali degli ID bersaglio non hanno più una riga, deterministico e
+        // indipendente da come lo script racconta sé stesso.
+        let survived = draft.ids;
+        try {
+          const now = new Set(loadTasks(tasksPath).map((t) => t.id));
+          survived = draft.ids.filter((id) => now.has(id));
+        } catch {
+          // tasks.md illeggibile → nessuna verifica possibile, e allora si dice
+          // che non è stata fatta invece di dedurre un esito.
+          setNote(`⚠ ${draft.ids.length} task: esito non verificabile (tasks.md illeggibile)`);
+          return;
+        }
+        setNote(purgeOutcomeNote(draft.ids, survived, run));
+      },
+      (err) => setNote(`⚠ clean-tasks.sh non lanciabile: ${cut(err.message, 50)}`),
+    );
+    if (!child) setNote('⚠ CANC → clean-tasks.sh non eseguibile qui: plugin loom-works assente dalla cache, o bash di Git assente');
   }
 
   /** T41 — la bozza dell'edit seminata dai valori ATTUALI della task. */

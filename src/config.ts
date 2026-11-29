@@ -54,6 +54,11 @@ export interface LaunchEntry {
    *  riscrive gli attributi. Diverge dall'indice in questa lista perché le voci
    *  malformate sono saltate, quindi va portata e non ricalcolata. */
   index?: number;
+  /** T266 — la voce non viene dal file ma dal deck: `purge` è il giro
+   *  periodico della potatura (`purge-round.ts`). Non ha `index`, quindi `w`
+   *  non la scrive, e la pagina non ne cambia gli attributi: li decide
+   *  `purgeDays` nel file di progetto. */
+  builtin?: 'purge';
 }
 
 export function configFilePath(projectRoot: string): string {
@@ -450,6 +455,30 @@ export function loadArchivableDays(projectRoot: string): number {
     // file assente o malformato → default, come loadLaunch/loadIdentity
   }
   return DEFAULT_ARCHIVABLE_DAYS;
+}
+
+// T266 — soglia della potatura periodica, campo `purgeDays`. Distinta da
+// `archivableDays`, che resta il preavviso del contatore: la vista
+// `archiviabili` mostra le task che il giro poterà entro quella soglia.
+
+/** Interi positivi soltanto, come `archivableDays`. A differenza di quello, un
+ *  valore assente o fuori dominio non ha un default: vale giro spento. La skill
+ *  `init` scrive 60 quando crea il file di progetto, e `cfg_validate` rifiuta un
+ *  valore fuori dominio invece di lasciarlo spegnere il giro in silenzio. */
+export function parsePurgeDays(raw: unknown): number | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const v = (raw as { purgeDays?: unknown }).purgeDays;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0) return null;
+  return v;
+}
+
+/** `null` = giro spento: file assente, malformato o senza la chiave. */
+export function loadPurgeDays(projectRoot: string): number | null {
+  try {
+    return parsePurgeDays(JSON.parse(readFileSync(configFilePath(projectRoot), 'utf8')));
+  } catch {
+    return null;
+  }
 }
 
 /** La docs-root di un progetto che non la dichiara: la stessa di `lw_docs_root`

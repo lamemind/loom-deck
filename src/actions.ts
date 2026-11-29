@@ -34,7 +34,6 @@ import type { OrchestratorOrigin } from './endpoint-spawn.js';
 import { neighborId } from './session-list.js';
 import { cut, cutMiddle, sanitize } from './width.js';
 import { idList } from './ui/modals.js';
-import { purgeTargets, splitTargets } from './purge.js';
 import { dropSessionFiles, sessionArtifacts } from './session-drop.js';
 import { dropHeadlessState } from './headless-state.js';
 import type { DropDraft } from './model.js';
@@ -45,7 +44,6 @@ import {
   commitTaskEdit,
   onInTabCommand,
   spawnClaudeEmpty,
-  spawnCleanTasks,
   spawnCreateTask,
   spawnDeck,
   spawnDeckFork,

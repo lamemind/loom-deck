@@ -110,6 +110,28 @@ export function scriptCommand(
 }
 
 /**
+ * L'env di uno script del plugin lanciato dal deck: quello del deck, con
+ * `PROJECT_ROOT` sulla root del progetto del deck.
+ *
+ * Gli script cercano la root con `lw_find_project_root`, dove `PROJECT_ROOT`
+ * batte la cartella di lavoro. Un deck che la eredita da una shell o da una
+ * conversazione di un altro progetto farebbe lavorare lo script su quel
+ * progetto. Impostarla sulla root del deck rende la cartella di lavoro e la
+ * variabile la stessa cosa, su Linux e su Windows.
+ *
+ * Su win32 il path viaggia con le barre `/`, come quello dello script
+ * (`scriptCommand`): è la forma che `git` e ogni strumento di Git Bash leggono.
+ */
+export function projectRootEnv(
+  projectRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const root = platform === 'win32' ? projectRoot.replace(/\\/g, '/') : projectRoot;
+  return { ...env, PROJECT_ROOT: root };
+}
+
+/**
  * L'env di un `claude` lanciato dal deck.
  *
  * Su win32, quello del deck più `CLAUDE_CODE_GIT_BASH_PATH` quando non c'è già e

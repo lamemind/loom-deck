@@ -15,6 +15,11 @@
 // scrive gli attributi nel file di progetto (P21). La BOZZA vive in memoria fino a `w`, come nella pagina di
 // spawn: il file è committato, e scriverci a ogni tasto sporcherebbe il working
 // tree per una prova.
+//
+// T266 — fra le voci può esserci il giro della potatura, che il deck costruisce
+// (`purge-round.ts`, `builtin: 'purge'`): passa da `launch` come le altre, con
+// una guardia davanti (`guard`). Un giro che la guardia salta non scrive niente
+// sul disco, e la pagina ne mostra il motivo accanto all'esito fino al giro dopo.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key } from 'ink';
 import type { ChildProcess } from 'node:child_process';
@@ -44,6 +49,7 @@ import { launchListCapacity, launchLogCapacity, pageStep } from '../viewport.js'
 import { cut, wrapWithOffsets } from '../width.js';
 import { fmtTime } from '../glyphs.js';
 import type { Mode } from '../model.js';
+import { purgeRoundNotice, purgeRoundSummary } from '../purge-round.js';
 
 /**
  * Il tick della scadenza. Trenta secondi e non il poll a 1,5 s del deck: ogni
@@ -83,6 +89,15 @@ export interface LaunchPageDeps {
   hasNote: boolean;
   setMode: (m: Mode) => void;
   setNote: (s: string) => void;
+  /** T266 — perché la voce adesso non parte, o `null`. Si consulta subito prima
+   *  del lancio di una voce con esito o scadenza, da qualunque origine. */
+  guard?: (entry: LaunchEntry) => string | null;
+}
+
+/** Un giro che la guardia ha saltato: quando e perché. */
+export interface LaunchSkip {
+  at: number;
+  reason: string;
 }
 
 /** Una voce ha un record da guardare: ha esito, o una scadenza da misurare. */
@@ -93,6 +108,12 @@ function tracked(e: LaunchEntry): boolean {
 export function useLaunchPage(deps: LaunchPageDeps) {
   const { cwd, name, entries, save, rows, columns, hasNote, setMode, setNote } = deps;
   const available = isAvailable('launch');
+  // La guardia legge lo stato del deck (le sessioni vive) e il tick la chiama da
+  // una closure nata al montaggio: la ref le dà sempre la versione del render
+  // più recente.
+  const guard = useRef(deps.guard);
+  guard.current = deps.guard;
+  const [skips, setSkips] = useState<ReadonlyMap<string, LaunchSkip>>(() => new Map());
 
   const [records, setRecords] = useState<Map<string, LaunchRecord | null>>(() => new Map());
   const [draft, setDraft] = useState<LaunchEntry[] | null>(null);
@@ -142,7 +163,15 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     const exit = rec.exit ?? 1;
     const prev = prevExit.current.get(entry.slug ?? '') ?? null;
     if (!launchNotifies(prev, exit, origin)) return;
-    notifyDone(`loom-deck · ${entry.label}`, `${name}: ${exit === 0 ? 'ok' : `fallito (exit ${exit})`}`);
+    // T266 — il giro della potatura nomina le task rimaste: un exit 3 o 4 è una
+    // decisione da prendere, non un comando fallito.
+    const body =
+      entry.builtin === 'purge' && entry.slug
+        ? purgeRoundNotice(exit, readLaunchLog(cwd, entry.slug))
+        : exit === 0
+          ? 'ok'
+          : `fallito (exit ${exit})`;
+    notifyDone(`loom-deck · ${entry.label}`, `${name}: ${body}`);
   }
 
   /**
@@ -182,11 +211,23 @@ export function useLaunchPage(deps: LaunchPageDeps) {
       }
       return;
     }
+    const blocked = guard.current?.(entry) ?? null;
+    if (blocked) {
+      setSkips((m) => new Map(m).set(slug, { at: Date.now(), reason: blocked }));
+      if (origin === 'tasto') setNote(`${keyLabel} → ${entry.label} saltata: ${blocked}`);
+      return;
+    }
     const run = runCaptured(entry, cwd, origin);
     if (!run) {
       setNote(offNote(keyLabel, 'launch'));
       return;
     }
+    setSkips((m) => {
+      if (!m.has(slug)) return m;
+      const next = new Map(m);
+      next.delete(slug);
+      return next;
+    });
     prevExit.current.set(slug, lastTrueRecord(current, entry.noOutcome)?.exit ?? null);
     const { child, record } = run;
     children.current.set(slug, child);
@@ -259,6 +300,25 @@ export function useLaunchPage(deps: LaunchPageDeps) {
   // ── La testata ────────────────────────────────────────────────────────────
   const indicator = useMemo<LaunchIndicator | null>(() => launchIndicatorOf(entries, records), [entries, records]);
 
+  // T266 — accanto all'esito, ciò che il record non dice: il giro saltato dalla
+  // guardia, e le task che la potatura ha lasciato, lette dal log del giro.
+  const asides = useMemo<ReadonlyMap<string, string>>(() => {
+    const out = new Map<string, string>();
+    for (const e of entries) {
+      if (!e.slug) continue;
+      const parts: string[] = [];
+      const rec = records.get(e.slug) ?? null;
+      if (e.builtin === 'purge' && rec && rec.exit !== null && rec.exit !== 0) {
+        const summary = purgeRoundSummary(readLaunchLog(cwd, e.slug));
+        if (summary) parts.push(`restano ${summary}`);
+      }
+      const skip = skips.get(e.slug);
+      if (skip) parts.push(`saltata ${fmtTime(skip.at)}: ${skip.reason}`);
+      if (parts.length > 0) out.set(e.slug, parts.join(' · '));
+    }
+    return out;
+  }, [cwd, entries, records, skips]);
+
   // ── La pagina ─────────────────────────────────────────────────────────────
   const open = draft !== null;
   const table = draft ?? entries;
@@ -292,6 +352,13 @@ export function useLaunchPage(deps: LaunchPageDeps) {
   }
 
   function update(patch: Partial<LaunchEntry>) {
+    // T266 — la voce del giro non sta nel file: la regola `purgeDays`, e una
+    // bozza cambiata qui non si potrebbe scrivere.
+    const e = table[sel];
+    if (e?.builtin) {
+      setNote(`«${e.label}» è del deck: la regola purgeDays in .claude/loom-works.json`);
+      return;
+    }
     setDraft((d) => (d ? d.map((e, i) => (i === sel ? { ...e, ...patch } : e)) : d));
     setDirty(true);
   }
@@ -448,6 +515,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     open,
     table,
     records,
+    asides,
     slots: digits.slots,
     sel,
     top,

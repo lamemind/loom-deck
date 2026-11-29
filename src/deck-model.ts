@@ -17,7 +17,6 @@ import { loadArchivableDays, loadIdentity, type LaunchEntry } from './config.js'
 import {
   useArchivable,
   useCommitTimes,
-  useDirtyFolders,
   useEpicHierarchy,
   useSessions,
   useTaskDetail,
@@ -312,12 +311,6 @@ export function useDeckModel({
   );
   const archivableDays = useMemo(() => loadArchivableDays(cwd), [cwd]);
   const archivable = useArchivable(doneSig, tasksDir, cwd, archivableDays);
-  // T112 — secondo asse di stato della vista `archiviabili`: quali fra le
-  // eliminabili hanno una folder che `git rm` non svuoterebbe. Si misura solo
-  // su quelle, non su tutta la lista: fuori da quella vista `CANC` agisce su
-  // una task sola e il dato lo ricalcola al momento.
-  const archivableSig = useMemo(() => [...archivable].sort().join(','), [archivable]);
-  const dirtyFolders = useDirtyFolders(archivableSig, tasksDir, cwd);
 
   // T100 — le task effettivamente a schermo: la vista principale coincide con
   // `viewTasks` (nessun ricalcolo sul cammino di default), le altre due passano
@@ -374,7 +367,6 @@ export function useDeckModel({
   const taskRowData: TaskRowData = {
     childCount,
     live: taskLive,
-    dirty: dirtyFolders,
     epics: epicHierarchy.epics,
     epicRollup: epicRollupMap,
     customLists: epicHierarchy.customLists,

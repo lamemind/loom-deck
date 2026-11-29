@@ -1,13 +1,13 @@
 // T134 — dove sta il plugin loom-works su questa macchina, e quale versione.
 //
-// Terza volta che il deck incontra l'assenza di `CLAUDE_PLUGIN_ROOT`: è una env
-// che esiste solo dentro un processo Claude Code, e il deck è un binario npm
-// spawnato da Ptyxis. Le prime due volte (età delle task archiviabili in
-// `archivable.ts`, gate `--ignored-files` in `purge.ts`) hanno RIPLICATO un
-// criterio di poche righe. Qui si risolve invece di duplicare, perché la
-// superficie da replicare sarebbe troppo grande — le due guardie di
-// `bump-gitlink.sh`, sul verso e sul remote — e una divergenza fra le due copie
-// non si vedrebbe finché non pinna il cappello su un commit sbagliato.
+// Il deck non riceve `CLAUDE_PLUGIN_ROOT`: è una env che esiste solo dentro un
+// processo Claude Code, e il deck è un binario npm spawnato da Ptyxis. Qui si
+// risolve la cache invece di replicare nel deck i criteri degli script: le due
+// guardie di `bump-gitlink.sh`, sul verso e sul remote (T134), e da T266 la
+// potatura, il cui gate `--ignored-files` il deck replicava in `purge.ts`.
+// Una divergenza fra due copie dello stesso criterio non si vede finché non
+// produce un esito sbagliato, giorni dopo. Resta replicata la sola età delle
+// task archiviabili in `archivable.ts`, che è il contatore di preavviso.
 //
 // L'allow `Read(~/.claude/plugins/cache/…/**)` che `init` scrive in
 // `.claude/settings.json` non c'entra: è un permesso per gli agent di Claude
