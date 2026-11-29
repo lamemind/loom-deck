@@ -1,22 +1,22 @@
 // T61 — conteggio delle task Done potabili ("archiviabili").
 //
-// Il deck ORDINA la potatura, non la esegue (T112): questo modulo dice quante
-// e quali Done hanno superato la soglia d'età, `CANC` sul pane task apre la
-// conferma, e la rimozione vera resta `loom-works:clean-tasks` — invocata da un
-// umano allora come adesso, con la sola differenza che ora la superficie da cui
-// la ordina è il deck. La sequenza distruttiva (task file + folder + riga in
-// tasks.md, un commit per task) è implementata una volta sola, nello script:
-// averne una seconda qui darebbe due `git rm` capaci di divergere.
-// La policy di retention resta manuale per scelta, nessuna GC automatica.
+// Questo modulo dice quante e quali Done hanno superato la soglia d'età del
+// contatore (`archivableDays`). La rimozione non sta qui: `CANC` sul pane task
+// esegue `clean-tasks.sh` del plugin (T266), e il giro periodico esegue
+// `cleanup-done-tasks.sh --days <purgeDays>` una volta al giorno sui progetti
+// che dichiarano `purgeDays` (`purge-round.ts`). La sequenza distruttiva (task
+// file + folder + riga in tasks.md, un commit per task) è implementata una
+// volta sola, negli script: averne una seconda qui darebbe due `git rm` capaci
+// di divergere. Con `archivableDays` minore di `purgeDays`, la vista
+// `archiviabili` mostra anche le task che il giro poterà nei giorni successivi.
 //
-// D1 (preflight) — la regola d'età è RICALCOLATA qui, non delegata a
-// `cleanup-done-tasks.sh`: il deck è un binario npm globale spawnato da Ptyxis,
-// fuori dal processo Claude Code, quindi non riceve `CLAUDE_PLUGIN_ROOT` e non
-// ha modo di ricavare il path dello script — che vive sotto
-// `~/.claude/plugins/cache/…/<version>/`, version-pinned e riscritto a ogni
-// `plugin update`. La duplicazione della regola fra i due è un costo accettato:
-// è una data meno un'altra. Il prezzo è che le due implementazioni devono
-// concordare sul confine — vedi `ageDays` e `DEFAULT_ARCHIVABLE_DAYS`.
+// D1 (preflight T61) — la regola d'età è RICALCOLATA qui, non chiesta a
+// `cleanup-done-tasks.sh`. È nata quando il deck non trovava lo script nella
+// cache del plugin, che oggi risolve (`plugin-cache.ts`), e resta perché un
+// dry-run dello script a ogni scan del contatore costerebbe uno spawn per una
+// data meno un'altra. La duplicazione della regola fra i due è un costo
+// accettato. Il prezzo è che le due implementazioni devono concordare sul
+// confine — vedi `ageDays` e `DEFAULT_ARCHIVABLE_DAYS`.
 
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';

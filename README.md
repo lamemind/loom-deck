@@ -48,7 +48,7 @@ Ne discende che il comando in-tab arriva **asincrono**, qualche millisecondo dop
 
 Su un terminale stretto il taglio è **al mezzo** (`…`), non dalla coda: in un comando di spawn è la coda a distinguere un'invocazione dall'altra, e tagliare da lì la butterebbe via per intero.
 
-Restano fuori gli spawn che non aprono una sessione Claude interattiva: terminale (`t`), voci `launch` (`1`-`9`) e le skill headless (`C` create-task, `CANC` clean-tasks), dove la riga di stato serve a riportare l'**esito** di un'operazione asincrona.
+Restano fuori gli spawn che non aprono una sessione Claude interattiva: terminale (`t`), voci `launch` (`1`-`9`), la skill headless `C` create-task e lo script `clean-tasks.sh` di `CANC`, dove la riga di stato serve a riportare l'**esito** di un'operazione asincrona.
 
 ## Stato
 
@@ -138,7 +138,7 @@ Due conseguenze visibili di come è fatto:
 
 ### `CANC` — eliminare task
 
-Il deck **ordina** la potatura, non la esegue: la fa `loom-works:clean-tasks`, invocato da un processo Claude headless. Nessun `git rm` e nessuna riscrittura di `tasks.md` vivono qui — quella sequenza (task file + folder dot-prefixed + riga in `tasks.md`, un commit atomico per task, righe orfane riconciliate) è implementata una volta sola, e averne una seconda darebbe due rimozioni capaci di divergere.
+Il deck esegue `clean-tasks.sh <id…> --apply --ignored-files skip` dalla cache del plugin, senza una sessione Claude, e ne legge l'esito. Nessun `git rm` e nessuna riscrittura di `tasks.md` vivono qui — quella sequenza (task file + folder dot-prefixed + riga in `tasks.md`, un commit atomico per task, righe orfane riconciliate) è implementata una volta sola nello script, e averne una seconda darebbe due rimozioni capaci di divergere.
 
 Lo **stesso tasto ha due bersagli di taglia diversa**, e a discriminarli è la **selezione prima della vista**:
 
@@ -149,13 +149,28 @@ Lo **stesso tasto ha due bersagli di taglia diversa**, e a discriminarli è la *
 
 Con una riga task sotto il caret il tasto tocca **sempre e solo quella task**. Il bulk richiede quindi di essere usciti da ogni riga task, cioè un movimento in più: l'azione di massa non è mai a un tasto di distanza da quella singola, e non la si preme guardando una task evidenziata credendo che il bersaglio sia lei. Il costo è che la regola non si legge dallo schermo — la legenda la dice (`CANC elimina` contro `CANC elimina tutte`), ed è il solo canale che la rende visibile prima della conferma.
 
-Da qui la forma della conferma: nomina il bersaglio (quante e quali ID, troncando con `+N`) invece dell'azione, e dice l'**effetto sul disco** — mai «archiviare», che prometterebbe uno spostamento in un archivio che non esiste. I commit restano **locali**: `clean-tasks` non pusha, quindi finché nessuno lo fa un altro worktree continua a vedere le task potate.
+Da qui la forma della conferma: nomina il bersaglio (quante e quali ID, troncando con `+N`) invece dell'azione, e dice l'**effetto sul disco** — mai «archiviare», che prometterebbe uno spostamento in un archivio che non esiste. I commit restano **locali**: lo script non pusha, quindi finché nessuno lo fa un altro worktree continua a vedere le task potate.
 
 - **`CANC` è anche Backspace.** Ink battezza `delete` sia `\x7f` sia `\x1b[3~` e azzera `input`: a valle non resta nulla da cui distinguerli. Il binding vive nel modo `normal`, che non ha campi di testo, e ogni modo che ne ha uno cattura l'input e non vede quel ramo — la conferma è la rete contro chi usa Backspace come «indietro».
-- **Le folder con file non tracciati si scartano a monte.** `clean-tasks.sh` esce 2 appena trova una task folder con file che `git rm` non rimuove, e lo fa *prima* di potare qualsiasi cosa: in un bulk su N target, uno solo non conforme annullerebbe il lavoro sugli altri N-1. Il deck replica il predicato del gate (`git ls-files -o`), marca quelle task con `⚠` nella vista `archiviabili` e le esclude dal bulk — nominandole nella conferma, perché promettere 7 e farne 5 sarebbe una bugia invisibile. Una folder che lo script lascia sul disco mentre la sua task parte — dichiarata da un'altra task fuori dal bersaglio (la stessa folder, una sua sottocartella o una che la contiene), o col campo `Folder` fuori dalla forma `.YY-MM-DD-slug` con slug ASCII — è fuori dal gate, e il deck non la misura.
-- **Una task col materiale 💎 nella folder non parte.** Una voce di `## Materiale` marcata 💎 fa rifiutare la task intera alla skill, che pota le altre. Il deck non legge `## Materiale`: lo scopre dall'esito, e la riga di stato chiude con `⚠ N/M eliminate · restano <ID> ·` seguita dalla prima riga della risposta della skill, che nomina le task non rimosse col motivo. La task resta nella vista `archiviabili` finché l'oggetto non esce dalla folder o la voce non perde 💎.
-- **Sulla singola task sporca la conferma ha tre uscite**: `⏎` su `keep` (snapshot in git prima del purge), `⏎` su `purge` (file persi), `esc`. La scelta viaggia come `--ignored-files` ed è rara: nasconderla dentro un binario `⏎`/`esc` la mascherebbe.
+- **Una task con file non tracciati nella folder resta.** Col modo `skip` lo script lascia intera una task la cui folder contiene file che `git rm` non rimuove, e pota le altre: senza, una sola folder sporca annullerebbe la potatura dell'intero bersaglio. Il deck non misura quei file prima della conferma, quindi la conferma non dice quali task resteranno: dice che una task con 💎 o con file non tracciati nella folder resta, e la riga di stato a potatura finita le nomina, `⚠ N/M eliminate · restano <ID> · non tracciati <ID>`. La scelta fra `keep` (snapshot in git prima del purge) e `purge` (file persi) resta alla skill `loom-works:clean-tasks` invocata in chat.
+- **Una task col materiale 💎 nella folder non parte.** Una voce di `## Materiale` marcata 💎 fa rifiutare la task intera allo script, che pota le altre. Il deck non legge `## Materiale`: lo scopre dall'esito, e la riga di stato lo dice con `💎 <ID>` accanto agli ID che restano. La task resta nella vista `archiviabili` finché l'oggetto non esce dalla folder o la voce non perde 💎.
+- **Una folder usata da una task che resta non parte.** Lo script la lascia sul disco e in git quando un'altra task la dichiara nel campo `Folder` o ne cita il nome, e la toglie col purge dell'ultima task che la usa: il deck passa il bersaglio intero e non ne replica la regola.
 - **`CANC` col focus sul pane Sessions è inerte e lo dice**, come `F` fuori dalla vista principale.
+
+### La potatura periodica delle task chiuse
+
+Quando `.claude/loom-works.json` porta `purgeDays`, il deck esegue al più una volta al giorno `cleanup-done-tasks.sh --days <purgeDays> --apply --ignored-files skip` dalla cache del plugin: lo script pota le task chiuse da almeno `purgeDays` giorni, con le regole di `CANC` sulle folder in uso, sul materiale 💎 e sui file non tracciati. Senza la chiave il giro è spento. La skill `init` scrive `purgeDays: 60` quando crea il file di progetto; su un progetto che esiste già la chiave si aggiunge a mano, dopo aver portato fuori dalle task folder ciò che deve sopravvivere. `archivableDays` resta la soglia del contatore delle archiviabili, e con un valore minore di `purgeDays` il contatore fa da preavviso.
+
+Il giro è la voce `🧹 potatura` della pagina `^L`, che il deck aggiunge alle voci del file: fuori dalla riga launch, con esito e scadenza di un giorno misurata dall'ultimo giro registrato in `.claude/loom/launch/`, quindi il limite vale anche con due deck aperti sullo stesso progetto. La pagina ne mostra l'esito e il log e la lancia con `⏎`, ma non ne cambia gli attributi: li decide `purgeDays`. Una task rimasta, per 💎 o per file non tracciati, accende `🚨 potatura` in testata, e la riga in `^L` e la notifica la nominano col motivo.
+
+Il giro salta, e la riga in `^L` dice quando e perché, se:
+
+- una sessione del progetto, tab o turno headless, non è ferma (`idle` nel registro dei vivi): i commit di purge su `tasks.md` andrebbero in gara con un checkpoint. Una sessione ferma non lo blocca, o con una tab aperta sul progetto il giro non partirebbe quasi mai;
+- HEAD non sta sul branch di default (`origin/HEAD`, altrimenti `main` o `master`);
+- è in corso un merge, un rebase, un cherry-pick o un revert;
+- `tasks.md` ha modifiche non committate, che lo script porterebbe nel commit di purge.
+
+Un giro saltato non scrive niente sul disco: la scadenza resta passata e il deck riprova ogni 30 secondi.
 
 ### I cinque modi di entrare in una task
 
