@@ -1,8 +1,8 @@
 // Contabilità UNICA della larghezza — fonte di verità per «quanto è larga
 // questa stringa sullo schermo».
 //
-// PERCHÉ ESISTE. Nel frame convivevano tre unità di misura diverse, e nessuna
-// era la colonna del terminale:
+// PERCHÉ ESISTE. Senza questo modulo il frame misurerebbe con tre unità
+// diverse (voci 1-3), e nessuna è la colonna che il terminale disegna (voce 4):
 //
 //   1. `string-width` — quella con cui Ink misura per il layout (Yoga) e per il
 //      troncamento. Conta 2 ogni emoji, VS16 o no.

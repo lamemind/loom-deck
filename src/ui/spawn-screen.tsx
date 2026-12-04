@@ -16,7 +16,7 @@ import type { FieldsCursor } from '../fields.js';
 /**
  * Il glifo della riga configurata.
  *
- * Non è riusato da nessun'altra superficie del deck: `●`/`◍` dicono la liveness
+ * Non è riusato da nessun'altra superficie del deck: `●`/`◍`/`◐` dicono la liveness
  * di un processo, `📌`/`🔗`/`○` l'appartenenza di una conversazione, `✎` il
  * titolo — un falso amico costa più di un simbolo nuovo. Concorde alle due
  * contabilità di larghezza (`agrees('◆')`), quindi `sanitize` lo lascia passare

@@ -264,8 +264,8 @@ function withTaskFiles(files: Record<string, string>, run: (dir: string) => void
 
 // Il titolo di una conversazione è il TEMPLATE della riga di catalogo
 // dell'azione, interpolato coi buchi della task e ridotto all'alfabeto
-// di `_sane_note`. Quello che qui si fissa è il risultato di quella catena,
-// perché è la forma che il gate bash di `deck-run.test.ts` si aspetta.
+// di `saneNote`. Quello che qui si fissa è il risultato di quella catena,
+// perché è la forma che il gate di `deck-run.test.ts` si aspetta.
 
 function titleOf(dir: string, id: string, action: SpawnActionId): string | null {
   return resolveSpawnId(action, new Map(), loadPromptCatalog(), {
@@ -289,10 +289,10 @@ test('titolo: ogni azione del detail produce un titolo distinto', () => {
   });
 });
 
-// Il prefisso è fatto di caratteri che `_sane_note` toglierebbe, se non
+// Il prefisso è fatto di caratteri che `saneNote` toglierebbe, se non
 // li avesse in whitelist: senza la whitelist il titolo della tab
 // perderebbe il prefisso mentre la lista del deck lo tiene. Il gate che lo
-// misura sul vero script bash sta in `deck-run.test.ts`; qui si fissa la FORMA
+// misura sul vero `deck-run` sta in `deck-run.test.ts`; qui si fissa la FORMA
 // che quel gate si aspetta, così un cambio di formato fatto da un lato solo
 // rompe subito invece di produrre due titoli divergenti in silenzio.
 test('titolo: il prefisso è la sola emoji, staccata dallo slug da uno spazio', () => {
@@ -352,7 +352,7 @@ test('titolo → deckArgs: il titolo risolto viaggia in --title-note', () => {
 // `·` ogni glifo su cui string-width e la larghezza del terminale divergono, e
 // le emoji del BMP a presentazione testo divergono sempre. Un'emoji che non
 // sopravvive qui arriverebbe intera nella tab Ptyxis (la whitelist di
-// `_sane_note` la nomina) e `·` nella lista del deck: la stessa divergenza fra
+// `saneNote` la nomina) e `·` nella lista del deck: la stessa divergenza fra
 // i due titoli descritta sopra, nel verso opposto.
 test('titolo: le emoji del prefisso sopravvivono a sanitize', () => {
   withTaskFiles({ 'T150-deck-titolo-conversazione-auto.md': '# Task: x\n' }, (dir) => {

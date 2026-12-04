@@ -7,8 +7,7 @@
 //
 // Il gate legge il sorgente come TESTO, che è l'unico modo di verificare DOVE
 // vive una funzione: un test che importasse `MODE_KEYS` vedrebbe funzioni
-// identiche qualunque sia il file che le ospita. Stesso pattern di
-// `deck-run.test.ts`, che ispeziona uno script bash allo stesso modo.
+// identiche qualunque sia il file che le ospita.
 //
 // Cosa fa fallire questo gate, e cosa fare: una voce di `MODE_KEYS` scritta
 // come funzione locale (`create: onCreateKey`) invece che come metodo di un

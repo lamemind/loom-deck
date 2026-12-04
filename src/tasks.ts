@@ -64,7 +64,7 @@ export interface TaskColumns {
  *
  * Solo `pri` e `prog` si cercano per nome; la descrizione è per costruzione la
  * colonna successiva a Prog, quindi rinominarla non rompe il parse. `null` = la
- * riga non è l'header — l'header della tabella Lane (`| Lane | …`) cade qui.
+ * riga non è l'header — l'header delle Cross Deps (`| Task | Parent | …`) cade qui.
  */
 export function headerColumns(line: string): TaskColumns | null {
   const t = line.trim();

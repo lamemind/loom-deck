@@ -719,13 +719,15 @@ const SANE_CASES: string[] = [
   '',
 ];
 
+// Il gate misura il cablaggio: il titolo della tab che `deck-run` compone porta
+// la nota ridotta da `saneNote`, la stessa funzione del deck. La regola della
+// riduzione la collauda `sane-note.test.ts`.
 for (const raw of SANE_CASES) {
-  test(`_sane_note ≡ saneNote · ${JSON.stringify(raw).slice(0, 40)}`, () => {
+  test(`deck-run riduce la nota con saneNote · ${JSON.stringify(raw).slice(0, 40)}`, () => {
     assert.equal(
       saneFromDeckRun(raw),
       saneNote(raw),
-      `la riduzione bash e quella TypeScript divergono su ${JSON.stringify(raw)}: ` +
-        'la whitelist va cambiata in ENTRAMBE le sedi (scripts/deck-run e src/sane-note.ts)',
+      `il titolo composto da deck-run non porta la nota ridotta da saneNote su ${JSON.stringify(raw)}`,
     );
   });
 }
@@ -740,7 +742,7 @@ test('le emoji dei titoli del catalogo passano tutte da deck-run', () => {
     assert.equal(
       saneFromDeckRun(reso),
       reso,
-      `il titolo di '${action.id}' non sopravvive a _sane_note: ${reso}`,
+      `il titolo di '${action.id}' non sopravvive a saneNote: ${reso}`,
     );
   }
 });
