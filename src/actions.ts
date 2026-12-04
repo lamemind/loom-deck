@@ -2,19 +2,17 @@
 // processo — una tab spawnata, un record nel sidecar, una riga riscritta su
 // disco, un commit.
 //
-// T131 — è la casella che l'asse di T104 non aveva. `spawn.ts` è la fase
-// «effetti esterni» ed è PURA: compone argv, lancia, restituisce il figlio, e
-// il suo test non conosce React. Portarci dentro `setNote` e la selezione
-// metterebbe React nella fase più a monte e ucciderebbe quel test. Gli overlay
-// non possono ospitarli per la deroga di T104: un hook di overlay non esce dal
-// deck, chiama un callback. Resta lo scalino in mezzo, ed è questo file: sa
-// cosa è selezionato e cosa deve partire, non sa come si compone un argv né
-// cosa c'è a schermo.
+// `spawn.ts` è la fase «effetti esterni» ed è PURA: compone argv, lancia,
+// restituisce il figlio, e il suo test non conosce React. Portarci dentro
+// `setNote` e la selezione metterebbe React nella fase più a monte e
+// ucciderebbe quel test. Gli overlay non possono ospitarli: un hook di overlay
+// non esce dal deck, chiama un callback. Resta lo scalino in mezzo, ed è questo
+// file: sa cosa è selezionato e cosa deve partire, non sa come si compone un
+// argv né cosa c'è a schermo.
 //
 // Le stringhe di `setNote` di questo file sono ASSERITE dai gate
-// `test/modes-smoke*.test.ts` (`seleziona una task`, `terminale su`, `deck-run`,
-// `nessun push`, `eliminare N task?`, `scartate`): si copiano verbatim, non si
-// migliorano di passaggio.
+// `test/modes-smoke*.test.ts` (`terminale su`, `deck-run`): si copiano
+// verbatim, non si migliorano di passaggio.
 import { useRef } from 'react';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -63,7 +61,7 @@ import { refuse } from './platform.js';
 import type { DeckModel } from './deck-model.js';
 
 /**
- * T181 — l'attesa massima di un passo del restore prima di passare al
+ * L'attesa massima di un passo del restore prima di passare al
  * successivo. Un `deck-run` esce appena `ptyxis --tab` ha consegnato la tab
  * all'istanza già aperta, cioè ben sotto questa soglia: il timeout esiste per il
  * figlio che non esce mai, non per scandire la serie.
@@ -85,7 +83,7 @@ export function useDeckActions({
   tasksDir: string;
   columns: number;
   model: DeckModel;
-  /** T161 — gli override di spawn del progetto e il catalogo dati dei prompt: i
+  /** Gli override di spawn del progetto e il catalogo dati dei prompt: i
    *  due gradini del default di ogni azione. Scendono qui come VALORI e non si
    *  rileggono da disco a ogni spawn — la pagina che li scrive vive nello stesso
    *  processo, e il suo saver ricarica. */
@@ -141,13 +139,8 @@ export function useDeckActions({
   }
 
   /**
-   * T161 — la TERNA di un'azione: default del deck ← override di progetto, coi
+   * La TERNA di un'azione: default del deck ← override di progetto, coi
    * buchi già riempiti.
-   *
-   * Un punto solo. Prima di T161 ogni sede di chiamata sceglieva da sé il
-   * proprio modello — `modelFor(catalog, kind)` dentro `spawnTaskSession` — e
-   * nessuna poteva essere indirizzata da una
-   * configurazione, perché non esisteva un nome con cui nominarla.
    */
   function spawnDefaults(
     id: SpawnActionId,
@@ -156,8 +149,6 @@ export function useDeckActions({
     return resolveSpawnId(id, overrides, catalog, holes);
   }
 
-  /** I buchi di un'azione su task (`taskHoles`, `spawn-config.ts`), sulla
-   *  cartella task del deck. */
   function taskHoles(id: string): Record<string, string> {
     return taskHolesOf(tasksDir, id);
   }
@@ -169,16 +160,17 @@ export function useDeckActions({
     return spawnDefaults(id, taskHoles(taskId));
   }
 
-  // T66 — la guardia dello spawn bound, con due chiamanti: gli acceleratori
-  // della lista e l'apertura del detail. Le tre uscite sono le stesse (pane
-  // sbagliato, riga meta, task sparita), e duplicarle vorrebbe dire tenerne
-  // allineati i messaggi a mano. `verb` è l'unica cosa che cambia fra i due usi.
+  // La guardia di un'azione sulla task selezionata, con tre chiamanti: gli
+  // acceleratori della lista, l'apertura del detail e `CANC` sulle task. Le tre
+  // uscite sono le stesse (pane sbagliato, riga meta, task sparita), e duplicarle
+  // vorrebbe dire tenerne allineati i messaggi a mano. `verb` è l'unica cosa che
+  // cambia fra gli usi.
   function selectedTaskOr(keyLabel: string, verb: string): Task | null {
     if (model.focus !== 'tasks') {
       setNote(`${keyLabel} → ${verb}: seleziona una task (← per il pane)`);
       return null;
     }
-    // T59 — la guardia è "non è una task", non "è spot": le righe meta sono due
+    // La guardia è "non è una task", non "è spot": le righe meta sono due
     // e nessuna delle due ha una task da aprire. Il messaggio dice quale delle
     // due, perché il motivo è diverso (vista di sola lettura vs sessioni libere).
     if (model.isAll || model.isSpot) {
@@ -195,30 +187,26 @@ export function useDeckActions({
   // Lo spawn vero, su una task GIÀ risolta. Separato dalla guardia perché il
   // detail passa l'id fotografato all'apertura e non la selezione corrente: la
   // lista lì sotto non è più a schermo, quindi non è più la fonte dell'oggetto.
-  // T111 — `spawnNote` arriva dal campo sempre attivo del detail ed è vuota per
-  // ogni altro percorso. Si scrive nel sidecar PRIMA dello spawn, accanto al
-  // binding e per la stessa ragione: la conversazione deve risultare figlia
-  // della task e portare la propria maniglia appena il suo JSONL compare, o per
-  // il tempo di un tick la riga in lista comparirebbe nuda. Due record separati
-  // sullo stesso `sessionId` sono la forma normale di un file append-only
-  // last-wins, non una scrittura da fondere.
-  // T117 — `prompt` è il testo LETTERALE quando lo spawn arriva dal detail, dove
-  // il campo è editabile: quello che l'utente legge è quello che parte. Assente
-  // per gli acceleratori della lista, che non hanno un campo da cui prenderlo e
-  // viaggiano col simbolo.
-  // T150 — il vuoto si riempie QUI, prima che i due canali si separino: il
+  // `spawnNote` arriva dal campo titolo del detail, dal titolo risolto
+  // dell'azione di catalogo o dalla richiesta all'endpoint. Si scrive nel sidecar
+  // PRIMA dello spawn, accanto al binding e per la stessa ragione: la
+  // conversazione deve risultare figlia della task e portare la propria maniglia
+  // appena il suo JSONL compare, o per il tempo di un tick la riga in lista
+  // comparirebbe nuda. Due record separati sullo stesso `sessionId` sono la forma
+  // normale di un file append-only last-wins, non una scrittura da fondere. Il
   // sidecar (`appendNote`, sotto) e il titolo tab (`--title-note`, dentro
   // `spawnDeck`) devono vedere lo STESSO valore, o le due superfici mostrano
-  // nomi diversi per la stessa conversazione. Vale anche sugli acceleratori
-  // della lista (^K/^P/^R), che passano di qui con `spawnNote` sul proprio
-  // default '' (P1 preflight) — nascono quindi titolati anche loro.
-  // T196 — restituisce il `sessionId` e il figlio, o `null` se la piattaforma
+  // nomi diversi per la stessa conversazione.
+  // `prompt` è il testo LETTERALE: dal detail è quello del campo editabile,
+  // quindi quello che l'utente legge è quello che parte; dagli acceleratori della
+  // lista è il prompt risolto dal catalogo.
+  // Restituisce il `sessionId` e il figlio, o `null` se la piattaforma
   // rifiuta: l'endpoint del deck risponde a chi ha chiesto lo spawn con l'uno e
   // l'annuncio dell'altro. I chiamanti da tasto ignorano il valore.
-  // T204 — `origin` marca nel sidecar da dove è nata la conversazione; lo passa
+  // `origin` marca nel sidecar da dove è nata la conversazione; lo passa
   // solo l'endpoint (`endpoint`), e rende la conversazione chiudibile col verbo
   // `close`.
-  // T220 — `orchestrator` la passa solo l'endpoint, quando la richiesta dichiara
+  // `orchestrator` la passa solo l'endpoint, quando la richiesta dichiara
   // l'orchestrator che la chiede: perimetro orchestrabile e sessione nel sidecar,
   // `--orchestrator` a `deck-run`, che esporta `LOOM_ORCHESTRATOR`.
   function spawnForTask(
@@ -231,21 +219,21 @@ export function useDeckActions({
     orchestrator?: OrchestratorOrigin | null,
     sessionId?: string,
   ): { sessionId: string; spawned: Spawned } | null {
-    // T175 — prima del sidecar: un binding scritto per una tab che non si apre
+    // Prima del sidecar: un binding scritto per una tab che non si apre
     // sarebbe una conversazione figlia della task che non esiste.
     if (refuse('spawn', '⏎', setNote)) return null;
-    // T229 — una richiesta uscita dalla coda arriva col `sessionId` che la
+    // Una richiesta uscita dalla coda arriva col `sessionId` che la
     // risposta «in coda» ha già annunciato: binding e tab lo usano tale e
     // quale, e chi ha chiesto riconosce la conversazione quando nasce.
     const sid = sessionId ?? randomUUID();
     const note = spawnNote;
     appendTaskBinding(cwd, sid, id);
-    // T204 — subito dopo il binding e prima della tab (P9 preflight).
+    // Subito dopo il binding e prima della tab.
     if (origin) appendOrigin(cwd, sid, origin);
-    // T220 — accanto al binding e prima della tab, come `origin`.
+    // Accanto al binding e prima della tab, come `origin`.
     if (orchestrator) appendOrchestrator(cwd, sid, orchestrator.orchestrator, orchestrator.session);
     if (note) appendNote(cwd, sid, note);
-    // T158 — la marca si appende NELLO STESSO momento del binding, prima che la
+    // La marca si appende NELLO STESSO momento del binding, prima che la
     // tab esista: il `sessionId` è già noto (lo pinna `deck-run`), quindi il primo
     // cambio di stato della conversazione trova la marca già su disco. Scriverla
     // dopo lo spawn sarebbe una corsa contro il primo `Stop`.
@@ -256,24 +244,24 @@ export function useDeckActions({
     const spawned = spawnDeck(id, cwd, sid, modelKind, note, prompt, orchestrator?.orchestrator);
     spawned.child.on('error', () => setNote(`⚠ spawn ${id} fallito (${DECK_RUN})`));
     // Il modello resta SEMPRE visibile anche quando è il default, perché è un
-    // argomento esplicito del comando (T108): gli acceleratori della lista non
-    // passano dal selettore del detail e usano il default fisso, quindi senza
+    // argomento esplicito del comando: gli acceleratori della lista non
+    // passano dal selettore del detail e usano il default dell'azione, quindi senza
     // vederlo l'utente crederebbe di aver ereditato la scelta dell'ultimo
     // detail aperto.
     noteSpawn(spawned);
     return { sessionId: sid, spawned };
   }
 
-  // T56 — i quattro tasti (⏎/^K/^P/^R) passano tutti di qui: fra loro cambia
-  // solo il prompt iniziale, tutto il resto è identico. Quattro copie sarebbero
-  // quattro posti dove dimenticare il `child.on('error')`, e uno spawn fallito è
+  // I tre acceleratori (^K/^P/^R) passano tutti di qui: fra loro cambia
+  // solo il kind, tutto il resto è identico. Tre copie sarebbero
+  // tre posti dove dimenticare il `child.on('error')`, e uno spawn fallito è
   // async: senza handler diventa uncaughtException e ucciderebbe il deck, che
   // invece deve restare vivo.
   function spawnTaskSession(kind: PromptKind, keyLabel: string) {
     if (refuse('spawn', keyLabel, setNote)) return;
     const task = selectedTaskOr(keyLabel, 'spawnare');
     if (!task) return;
-    // T212/P4 — su una lista custom `run-task` rifiuta per costruzione: la nota lo
+    // Su una lista custom `run-task` rifiuta per costruzione: la nota lo
     // dice subito, senza una tab e un turno di modello per un rifiuto certo. La
     // lista delle task le conosce dallo stesso scan che le dà le epiche. Gli altri
     // kind passano: `^K` resta sul dispatcher, che riconosce già `Size: Custom`.
@@ -281,7 +269,7 @@ export function useDeckActions({
       setNote(`${keyLabel}: ${task.id} è una lista custom — niente run`);
       return;
     }
-    // T161 — stessa risoluzione del detail, sullo stesso id di catalogo: senza,
+    // Stessa risoluzione del detail, sullo stesso id di catalogo: senza,
     // `^R` e l'azione `run` del detail partirebbero su due terne diverse per lo
     // stesso comando. Il kind NON si specializza qui: gli acceleratori leggono
     // solo `tasks.md`, dove il `Size` non c'è, quindi `recap` resta il
@@ -291,27 +279,11 @@ export function useDeckActions({
     spawnForTask(task.id, d.model, d.title ?? '', d.prompt ?? '');
   }
 
-  // T49 — resume di una conversazione in una nuova tab. Unico punto dello spawn,
-  // con due chiamanti: `openSession` (il `⏎` della lista sessioni e quello
-  // sulla riga-sessione della ricerca) quando la conversazione NON è viva, e il
-  // restore di T181 (`restoreSessions`).
-  // T184 — riprende SEMPRE, e non chiede se la conversazione è viva: quella
-  // domanda è del chiamante, e i due chiamanti la pongono in modo diverso. Il
-  // `⏎` la pone a ogni pressione (`openSession`); il restore l'ha già posta
-  // per l'insieme intero, che `restoreSet` svuota appena una conversazione è
-  // viva. Il ramo di focus resta fuori da qui anche per il contratto di
-  // ritorno: il restore scandisce la serie sull'uscita del `deck-run` che
-  // questa funzione restituisce, e un focus non ha nessun figlio da aspettare.
-  // T148 — il modello lo decide il CHIAMANTE, non questa funzione: la lista
-  // principale passa il selettore della preview (`model.resumeModel`), la
-  // ricerca e il restore il modello ereditato dalla sessione senza superficie
-  // di scelta (D1 preflight). I chiamanti restano la stessa azione perché è
-  // lo spawn a essere identico, non la sorgente del valore.
   /**
-   * T176 — la cartella della tab di una ripresa o di un fork: la root su Linux,
-   * la cwd registrata dalla conversazione su Windows (`conversationCwd`, P7
-   * preflight). Una cartella che non esiste più ricade sulla root: lo spawn
-   * fallirebbe prima ancora di aprire la tab.
+   * La cartella della tab di una ripresa o di un fork: la root su Linux,
+   * la cwd registrata dalla conversazione su Windows (`conversationCwd`). Una
+   * cartella che non esiste più ricade sulla root: lo spawn fallirebbe prima
+   * ancora di aprire la tab.
    */
   function tabCwdOf(sessionId: string): string {
     const s = model.sessions.find((x) => x.sessionId === sessionId);
@@ -320,6 +292,22 @@ export function useDeckActions({
     return dir === cwd || existsSync(dir) ? dir : cwd;
   }
 
+  // Resume di una conversazione in una nuova tab. Unico punto dello spawn,
+  // con due chiamanti: `openSession` (il `⏎` della lista sessioni e quello
+  // sulla riga-sessione della ricerca) quando la conversazione NON è viva, e il
+  // restore (`restoreSessions`).
+  // Riprende SEMPRE, e non chiede se la conversazione è viva: quella
+  // domanda è del chiamante, e i due chiamanti la pongono in modo diverso. Il
+  // `⏎` la pone a ogni pressione (`openSession`); il restore l'ha già posta
+  // per l'insieme intero, che `restoreSet` svuota appena una conversazione è
+  // viva. Il ramo di focus resta fuori da qui anche per il contratto di
+  // ritorno: il restore scandisce la serie sull'uscita del `deck-run` che
+  // questa funzione restituisce, e un focus non ha nessun figlio da aspettare.
+  // Il modello lo decide il CHIAMANTE, non questa funzione: la lista
+  // principale passa il selettore della preview (`model.resumeModel`), la
+  // ricerca e il restore il modello ereditato dalla sessione senza superficie
+  // di scelta. I chiamanti restano la stessa azione perché è
+  // lo spawn a essere identico, non la sorgente del valore.
   function resumeSession(sessionId: string, modelKind: ModelKind): Spawned {
     const bound = model.bindings.get(sessionId) ?? null;
     const spawned = spawnDeckResume(
@@ -335,12 +323,12 @@ export function useDeckActions({
   }
 
   /**
-   * T184 — `⏎` su una conversazione, dalla lista sessioni e dalla riga-sessione
-   * della ricerca: la stessa azione dai due posti, come chiede T49.
+   * `⏎` su una conversazione, dalla lista sessioni e dalla riga-sessione
+   * della ricerca: la stessa azione dai due posti.
    *
    * Viva → compass porta davanti la sua tab, e nessun `deck-run` parte: un
    * secondo resume aprirebbe un secondo processo `claude` sullo stesso
-   * transcript. Non viva → `resumeSession`, come prima di T184. La scelta e il
+   * transcript. Non viva → `resumeSession`. La scelta e il
    * canale vivono in `focus-session.ts`; qui si cablano coi valori del deck.
    *
    * Il nome della nota viene dal registro (`LiveSession.name`, il titolo della
@@ -348,8 +336,8 @@ export function useDeckActions({
    */
   function openSession(sessionId: string, modelKind: ModelKind) {
     if (refuse('spawn', '⏎', setNote, 'resume')) return;
-    // T176 — il resume vuole sapere se la conversazione è viva, non solo poter
-    // aprire una tab (D4 preflight): senza liveness un `⏎` su una conversazione
+    // Il resume vuole sapere se la conversazione è viva, non solo poter
+    // aprire una tab: senza liveness un `⏎` su una conversazione
     // aperta in un'altra tab avvierebbe un secondo `claude` sullo stesso
     // transcript. Spento finché la piattaforma non ha le sessioni vive.
     if (refuse('liveSessions', '⏎', setNote, 'resume')) return;
@@ -364,17 +352,17 @@ export function useDeckActions({
   }
 
   /**
-   * T181 — `^T` e il bottone in testata: riapre le conversazioni dell'ultimo
+   * `^T` e il bottone in testata: riapre le conversazioni dell'ultimo
    * insieme vivo, una tab per conversazione, ognuna col proprio binding di
    * task, la propria nota e il modello con cui girava.
    *
-   * Passa da `resumeSession` diretto, non da `openSession` come il `⏎` (T184):
+   * Passa da `resumeSession` diretto, non da `openSession` come il `⏎`:
    * l'insieme è vuoto appena una conversazione è viva, quindi qui non c'è
    * nessuna viva da portare davanti. Come la ricerca non ha una superficie di
    * scelta del modello: lo eredita dalla conversazione
-   * (`modelAlias(session.model) ?? MODEL_DEFAULT`, T148/D1).
+   * (`modelAlias(session.model) ?? MODEL_DEFAULT`).
    *
-   * IN SERIE, e non tutte insieme (P7 preflight): la tab successiva parte
+   * IN SERIE, e non tutte insieme: la tab successiva parte
    * quando il `deck-run` della precedente è uscito, così le tab si aprono
    * nell'ordine dell'insieme e la finestra riaperta ricalca da sinistra a
    * destra quella chiusa. Il timeout per passo tiene la serie in moto anche se
@@ -384,14 +372,14 @@ export function useDeckActions({
    * La tenuta (`holdLive`) va due volte: su tutte all'avvio, perché il bottone
    * sparisca subito e un secondo `^T` non riapra tutto di nuovo; su ognuna alla
    * partenza della sua tab, perché la scadenza si conti da lì. Nessuna
-   * conferma (P6): ricostruisce uno stato che l'utente aveva, ed è reversibile
+   * conferma: ricostruisce uno stato che l'utente aveva, ed è reversibile
    * chiudendo le tab.
    */
   function restoreSessions() {
-    // T176 — la guardia delle sessioni vive PRIMA di quella dello spawn (P8
-    // preflight): l'insieme da riaprire è l'ultimo insieme vivo, e senza
-    // liveness sarebbe vuoto — «nessuna conversazione da riaprire» direbbe uno
-    // stato dove manca una funzione.
+    // La guardia delle sessioni vive PRIMA di quella dello spawn: l'insieme da
+    // riaprire è l'ultimo insieme vivo, e senza liveness sarebbe vuoto —
+    // «nessuna conversazione da riaprire» direbbe uno stato dove manca una
+    // funzione.
     if (refuse('liveSessions', '^T', setNote, 'restore delle conversazioni')) return;
     if (refuse('spawn', '^T', setNote, 'restore delle conversazioni')) return;
     const list = model.restorable;
@@ -428,17 +416,15 @@ export function useDeckActions({
     step(0);
   }
 
-  /** T148/T154(P2,P3) — `m` col bersaglio RESUME: `input.ts` instrada qui solo
-   *  quando il focus è sulle sessioni E una riga è selezionata (P2), quindi il
+  /** `m` col bersaglio RESUME: `input.ts` instrada qui solo
+   *  quando il focus è sulle sessioni E una riga è selezionata, quindi il
    *  solo caso residuo è il pin STALE — l'id c'è ma il transcript no, quindi
-   *  non c'è un bottone da cambiare (P3): resta sul selettore di resume con la
+   *  non c'è un bottone da cambiare: resta sul selettore di resume con la
    *  propria nota, invece di spostare di soppiatto il selettore della nuda
    *  mentre il caret è su una riga sessione.
    *
-   *  La nota sul SUCCESSO nomina bersaglio e valore (`m → resume: opus`, P2):
-   *  rovescia la scelta di T148 di non scriverne nessuna, perché lì `m` aveva
-   *  un bersaglio solo e il bottone che cambiava era l'unico a schermo — da
-   *  T154 i due selettori possono stare a schermo insieme. */
+   *  La nota sul SUCCESSO nomina bersaglio e valore (`m → resume: opus`),
+   *  perché i due selettori possono stare a schermo insieme. */
   function cycleResumeModel() {
     if (!model.selSessionObj) {
       setNote('m → pin stale: nessun modello da cambiare');
@@ -448,14 +434,14 @@ export function useDeckActions({
     setNote(`m → resume: ${next}`);
   }
 
-  /** T154 — `m` col bersaglio NUDA (`c`): il selettore che governa sta sempre
+  /** `m` col bersaglio NUDA (`c`): il selettore che governa sta sempre
    *  a schermo sulla riga launch, quindi il tasto non è mai inerte qui. */
   function cycleBareModel() {
     const next = model.cycleBareModel();
     setNote(`m → nuda: ${next}`);
   }
 
-  // T53 — scrive il sidecar e ricarica subito, senza attendere il tick del poll
+  // Scrive il sidecar e ricarica subito, senza attendere il tick del poll
   // (stesso feedback immediato del pin).
   //
   // Il campo VUOTO non è un annullamento: è la CANCELLAZIONE della nota. Sono
@@ -476,8 +462,6 @@ export function useDeckActions({
 
 
 
-  // T57 — riscrive il binding nel sidecar e ricarica subito.
-  //
   // Il binding retroattivo governa il FUTURO della conversazione, non il suo
   // passato: il titolo della tab è stato deciso allo spawn da `claude --name` e
   // vive nel transcript, la `LOOM_TASK` di un processo già partito non si
@@ -485,7 +469,7 @@ export function useDeckActions({
   // sidecar. La nota lo dice: senza, la promessa implicita è «ho spostato la
   // conversazione» e il titolo che non cambia sembra un bug.
   //
-  // Dove atterra la selezione (D6): il pane task non si muove, quindi la
+  // Dove atterra la selezione: il pane task non si muove, quindi la
   // sessione appena assegnata esce dal gruppo contestuale → si scende alla riga
   // SUCCESSIVA, catturata PRIMA della riscrittura (dopo, la riga non c'è più).
   // Due eccezioni in cui invece resta dov'è, perché non sparisce affatto: una
@@ -503,9 +487,8 @@ export function useDeckActions({
     );
   }
 
-  // T28 — fork della sessione selezionata. Vive solo sul pane sessioni: il fork
-  // ha per oggetto una conversazione, e senza focus lì non ce n'è una
-  // selezionata su cui agire.
+  // Il fork vive solo sul pane sessioni: ha per oggetto una conversazione, e
+  // senza focus lì non ce n'è una selezionata su cui agire.
   function forkSession() {
     if (refuse('spawn', 'f', setNote, 'fork')) return;
     if (model.focus !== 'sessions') {
@@ -532,17 +515,15 @@ export function useDeckActions({
       ...(bound ? { taskId: bound } : {}),
       forkOf: s.sessionId,
     });
-    // T148 — il fork è l'altra continuità che condivide la stessa riga
+    // Il fork è l'altra continuità che condivide la stessa riga
     // selezionata: porta via lo stesso `model.resumeModel` del resume, non un
-    // default fisso (P2 preflight).
+    // default fisso.
     const spawned = spawnDeckFork(bound, tabCwdOf(s.sessionId), s.sessionId, newId, model.resumeModel);
     spawned.child.on('error', () => setNote(`⚠ fork fallito (${DECK_RUN})`));
     noteSpawn(spawned);
   }
 
-  // T50 — pin/unpin della conversazione selezionata, gemella di `f`. Vale anche
-  // su una pinnata STALE (l'unico modo di spinnarla). Scrive il sidecar e
-  // ricarica subito, senza attendere il tick del poll.
+  // Vale anche su una pinnata STALE (l'unico modo di spinnarla).
   function togglePin() {
     if (model.focus !== 'sessions') {
       setNote('p → pin: seleziona una sessione (→ per il pane)');
@@ -554,7 +535,7 @@ export function useDeckActions({
       return;
     }
     const isPinned = model.pinned.has(sid);
-    // T133 D12 — il caret si sposta solo quando la riga ESCE dalla lista, e
+    // Il caret si sposta solo quando la riga ESCE dalla lista, e
     // succede nella sola vista `📌` (spinnare toglie la riga dall'insieme che
     // la vista mostra). Altrove pin e unpin non riordinano niente: la riga è
     // in lista perché è figlia del parent, e ci resta al suo posto. Il vicino
@@ -568,7 +549,7 @@ export function useDeckActions({
   }
 
   /**
-   * T158 — `a`: marca/smarca la conversazione selezionata come PRIORITARIA.
+   * `a`: marca/smarca la conversazione selezionata come PRIORITARIA.
    *
    * Gemella di `togglePin` nella forma (azione immediata, scrive il sidecar,
    * ricarica subito) ma non nell'effetto: la marca non sposta e non filtra
@@ -602,14 +583,14 @@ export function useDeckActions({
    * lì si esce spinnando, non eliminando); conversazione VIVA — un processo
    * `claude` ci sta scrivendo, e togliergli il file da sotto lascia un
    * processo che continua a scrivere su un inode sganciato, invisibile a tutti;
-   * turno headless in corso (T206), per la stessa ragione.
+   * turno headless in corso, per la stessa ragione.
    */
   function dropDraftFor(): DropDraft | null {
     if (model.focus !== 'sessions') {
       setNote('CANC → eliminare: seleziona una conversazione (→ per il pane)');
       return null;
     }
-    // T175 — il rifiuto della VIVA qui sotto legge `model.live`, e dove la
+    // Il rifiuto della VIVA qui sotto legge `model.live`, e dove la
     // liveness manca la mappa è sempre vuota: il rifiuto non scatterebbe mai, e
     // `CANC` toglierebbe il transcript a una conversazione aperta. Spento finché
     // la liveness non c'è, non degradato a «nessuna è viva».
@@ -629,7 +610,7 @@ export function useDeckActions({
       setNote(`CANC → ${sid.slice(0, 8)} è viva (pid ${alive.pid}): chiudila prima`);
       return null;
     }
-    // T206/P6 — la stessa guardia per un turno headless in corso: il processo
+    // La stessa guardia per un turno headless in corso: il processo
     // `claude -p` sta scrivendo il transcript, e toglierglielo da sotto è lo
     // stesso inode sganciato della viva.
     const turn = model.headless.get(sid);
@@ -659,7 +640,7 @@ export function useDeckActions({
       setNote(`⚠ ${short}: eliminazione fallita: ${e instanceof Error ? e.message : String(e)}`);
       return;
     }
-    // T206/P1 — i file di stato di `loom-deck-headless` vanno col transcript:
+    // I file di stato di `loom-deck-headless` vanno col transcript:
     // senza, `status` descriverebbe una conversazione che non c'è più. Dopo il
     // transcript e fuori dal suo try: il transcript è già andato, e un file di
     // stato rimasto lo toglie il prossimo `open`.
@@ -683,7 +664,7 @@ export function useDeckActions({
     setNote(`t → terminale su ${model.projectName}`);
   }
 
-  /** `c` — sessione claude a mani nude, senza task e senza prompt. T154 — il
+  /** `c` — sessione claude a mani nude, senza task e senza prompt. Il
    *  modello è quello del selettore proprio della nuda (`model.bareModel`),
    *  passato SEMPRE nell'argv anche sul default. */
   function openClaude() {
@@ -704,10 +685,10 @@ export function useDeckActions({
     }
   }
 
-  // T168 — le voci launch (cifre, startup, scadenza, esito) non partono più da
-  // qui: vivono in `overlays/launch.ts`, che è l'unico a conoscere i record di
-  // esito e la guardia. Un lancio da tasto e uno a scadenza passano dalla stessa
-  // funzione, e un secondo attuatore qui divergerebbe al primo attributo.
+  // Le voci launch (cifre, startup, scadenza, esito) partono da
+  // `overlays/launch.ts`, che è l'unico a conoscere i record di esito e la
+  // guardia. Un lancio da tasto e uno a scadenza passano dalla stessa funzione,
+  // e un secondo attuatore qui divergerebbe al primo attributo.
 
   // Le operazioni sulla task list vivono in `task-ops.ts` e si ricompongono
   // qui, non nel chiamante: chi consuma gli attuatori ne vuole uno solo, e la

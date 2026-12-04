@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// T204 — l'ingresso di `loom-deck-close`, terza voce `bin` del pacchetto. La
+// L'ingresso di `loom-deck-close`, terza voce `bin` del pacchetto. La
 // logica sta in `close-client.ts`, che si testa senza lanciare un processo.
 import { runCloseClient } from './close-client.js';
 

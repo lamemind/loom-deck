@@ -5,7 +5,7 @@
 // le derivazioni che la schermata consuma. Non spawna, non scrive su disco, non
 // legge la tastiera: chi agisce è `actions.ts`, chi dispaccia è `input.ts`.
 //
-// T131 — la superficie di ritorno è larga (~35 campi), e va dichiarato invece
+// La superficie di ritorno è larga (~35 campi), e va dichiarato invece
 // che nascosto. La ragione per cui va bene qui e non altrove è che questo È il
 // modello: l'insieme di ciò che la vista consuma, e un modello con trenta campi
 // resta tale che sia scritto in un `return` o sparso nel corpo di un
@@ -75,7 +75,7 @@ import { projectBaseName } from './project-path.js';
  * Conteggio dei figli per task, più il rollup delle VIVE e le conversazioni
  * senza binding.
  *
- * T124 — il rollup delle vive si deriva NELLO STESSO CICLO del conteggio, non
+ * Il rollup delle vive si deriva NELLO STESSO CICLO del conteggio, non
  * da un secondo passaggio sul registry dei processi: quel registry conosce una
  * conversazione PRIMA che abbia scritto il suo primo record di transcript,
  * quindi due derivazioni indipendenti renderebbero producibile `1/0` — una viva
@@ -102,7 +102,7 @@ export function rollupChildren(
     }
     childCount.set(bound, (childCount.get(bound) ?? 0) + 1);
     const entry = live.get(s.sessionId);
-    // T206 — un turno headless in corso conta fra le vive del contatore
+    // Un turno headless in corso conta fra le vive del contatore
     // (`(vive/totali`): la domanda della colonna è «qui sta succedendo qualcosa
     // adesso?», e un `claude -p` che lavora sulla task è proprio quello. Non
     // tocca `status`, che è lo stato di una TAB; la riga lo sa da `tabs`.
@@ -120,7 +120,7 @@ export function rollupChildren(
 }
 
 /**
- * T60 — larghezze delle colonne fisse della lista sessioni, misurate sulla
+ * Larghezze delle colonne fisse della lista sessioni, misurate sulla
  * lista INTERA e non sulla finestra visibile: derivarle dalle sole righe a
  * schermo le farebbe cambiare a ogni scroll, cioè l'opposto di una tabella.
  *
@@ -135,9 +135,6 @@ export function sessionColumns(
   let task = 0;
   let age = 2;
   for (const r of rows) {
-    // T133 D10 — la colonna serve dove l'appartenenza NON è già scritta
-    // altrove sullo schermo, cioè nella sola vista "tutte": ogni altra lista
-    // contiene le figlie del parent selezionato, che l'header nomina.
     if (isAll) {
       const b = bindings.get(r.sessionId);
       if (b) task = Math.max(task, termWidth(b));
@@ -178,35 +175,35 @@ export function useDeckModel({
   cwd: string;
   tasksPath: string;
   tasksDir: string;
-  /** T161 — il modello con cui il selettore della sessione nuda APRE, dalla riga
-   *  `bare` del catalogo delle azioni. Vale al mount e basta (P4 preflight): la
+  /** Il modello con cui il selettore della sessione nuda APRE, dalla riga
+   *  `bare` del catalogo delle azioni. Vale al mount e basta: la
    *  pagina configura il valore iniziale dei selettori vivi, non li vincola, e
    *  un valore che si riallineasse a metà sessione sposterebbe il bottone sotto
    *  le dita di chi l'ha appena ciclato con `m`. */
   bareModel: ModelKind;
-  /** T168 — le voci launch del progetto arrivano da `useLaunchConfig`
+  /** Le voci launch del progetto arrivano da `useLaunchConfig`
    *  (`cli.tsx`), non da una lettura qui: la pagina `^L` le riscrive, e la riga
    *  launch deve vedere subito quello che il file dice. */
   launch: LaunchEntry[];
   setNote: (s: string) => void;
 }) {
   const { tasks, loadError } = useTasks(tasksPath);
-  // Identità (T37): titolo delle tab terminale spawnate col tasto `t`.
+  // Identità: titolo delle tab terminale spawnate col tasto `t`.
   const identity = useMemo(() => loadIdentity(cwd), [cwd]);
-  // T53 — il core che ogni titolo di tab porta, quindi la colonna costante da
+  // Il core che ogni titolo di tab porta, quindi la colonna costante da
   // togliere quando serve spazio. Hoistato perché lo consumano DUE schermate
   // (lista e ricerca): calcolarlo su ogni call site è il modo in cui le due
   // smettono di togliere la stessa cosa.
-  // T58 — il core è il solo `name`, non `<emoji> <name>` come la chiave di match
+  // Il core è il solo `name`, non `<emoji> <name>` come la chiave di match
   // di compass: qui non serve entropia (è un taglio cosmetico, non un matcher) e
   // il nome nudo ripulisce anche i titoli storici, scritti quando la formula
   // includeva l'owner.
-  // T162 — sta SOPRA `useSessions` perché ora è anche un suo ingresso: il deck
+  // Sta SOPRA `useSessions` perché è anche un suo ingresso: il deck
   // scrive nel sidecar il residuo del titolo, e quel residuo si ottiene
-  // togliendo questo stesso core (§Riempimento dei buchi in `hooks.ts`).
+  // togliendo questo stesso core (il commento di `useSessions` in `hooks.ts`).
   const projectCore = identity ? identity.name : null;
-  // T175 — `projectBaseName` e non uno split su `/`: su Windows restituiva il
-  // path intero.
+  // `projectBaseName` e non uno split su `/`: su Windows lo split restituirebbe
+  // il path intero.
   const projectName = projectBaseName(cwd);
   // `notes` esce dall'indice come `sessionNotes`: nel deck `note` è già la riga
   // di STATO in fondo al frame (il feedback di un'azione). Due concetti diversi
@@ -228,50 +225,48 @@ export function useDeckModel({
   } = useSessions(cwd, projectCore);
 
   const [focus, setFocus] = useState<Focus>('tasks');
-  // T39 — selezione KEYED SU ID, non su indice. Con una vista trasformata
+  // Selezione KEYED SU ID, non su indice. Con una vista trasformata
   // (filtro/sort) l'indice non identifica più la stessa task: leggere l'array
   // grezzo per posizione spawnerebbe la task sbagliata, in silenzio.
-  // T59 — e le righe meta sono sentinelle, non `null`: gli stati sono tre.
-  // D4 — si apre su `≡ tutte`: la vista più ampia in cima, poi si scende verso
-  // i sottoinsiemi. La selezione non è persistita (a differenza di `view`, T39),
+  // Le righe meta sono sentinelle, non `null`: gli stati sono tre.
+  // Si apre su `≡ tutte`: la vista più ampia in cima, poi si scende verso
+  // i sottoinsiemi. La selezione non è persistita (a differenza di `view`),
   // quindi questo atterraggio vale a ogni avvio.
   const [sel, setSel] = useState<Parent>(ALL);
-  // T50 — selezione del pane sessioni KEYED SU sessionId (non indice): la lista
-  // a due gruppi + separatore è una vista trasformata, un indice grezzo punterebbe
-  // alla riga sbagliata dopo un pin o un cambio di contesto (stesso trap T39).
+  // Selezione del pane sessioni KEYED SU sessionId (non indice): la lista
+  // è una vista trasformata, e un indice grezzo punterebbe alla riga sbagliata
+  // dopo un cambio di vista o di contesto (stessa trappola della selezione task).
   const [selSessionId, setSelSessionId] = useState<string | null>(null);
-  // T148/P8 — il modello con cui la riga selezionata riprenderà (resume/fork).
+  // Il modello con cui la riga selezionata riprenderà (resume/fork).
   // UN SOLO valore, non una mappa sessionId → scelta: si ri-inizializza a ogni
   // cambio di riga (l'effect qui sotto, keyed su `selSessionId`), quindi
   // tornare su una riga già visitata NON ricorda la scelta fatta lì — è lo
-  // stesso costo che T108 ha già accettato per il selettore del detail.
+  // stesso costo già accettato per il selettore del detail.
   const [resumeModel, setResumeModel] = useState<ModelKind>(MODEL_DEFAULT);
-  // T154 — il modello con cui la sessione NUDA (`c`) apre. Stato PROPRIO,
+  // Il modello con cui la sessione NUDA (`c`) apre. Stato PROPRIO,
   // indipendente da `resumeModel`: non segue nessuna riga selezionata (`c` non
   // ha una riga, è un'azione sulla surface del cappello) e quindi non si
   // azzera mai — resta quello scelto finché non si sceglie altro, per tutta la
   // vita del deck.
   const [bareModel, setBareModel] = useState<ModelKind>(bareModelDefault);
-  // T39 — vista corrente (filtri + sort). Vive nel modello e non nell'hook dei
+  // Vista corrente (filtri + sort). Vive nel modello e non nell'hook dei
   // modali che la editano: è ciò che `applyView` consuma per produrre la lista,
   // è persistita su disco e la rilegge il tasto `w`. È stato del modello che due
   // overlay scrivono, non stato di un overlay.
   const [view, setView] = useState<ViewState>(() => loadView(cwd));
-  // T100 — vista attiva di ciascun pane, navigata con `tab`. VOLATILE per
-  // decisione (D3 create): non entra in `deck-view.json`, il deck riapre sempre
+  // Vista attiva di ciascun pane, navigata con `tab`. VOLATILE per
+  // decisione: non entra in `deck-view.json`, il deck riapre sempre
   // su `Tasks` e su `{parent}`. Il criterio è il rischio di leggere una lista
   // parziale credendola completa — un filtro salvato lo si è scelto, una vista
   // riaperta a freddo si legge come la lista intera.
   const [taskViewId, setTaskViewId] = useState<TaskViewId>('tasks');
   const [sessionViewId, setSessionViewId] = useState<SessionViewId>('context');
 
-  // T136 — data dell'ultimo commit di ogni task file, per la chiave `commit`
-  // della chain di sort.
   const commitAt = useCommitTimes(tasksDir, cwd);
-  // T67 — cappello/figlie (`**Parent Task**`, `Size: Epic`) per il grouping
+  // Cappello/figlie (`**Parent Task**`, `Size: Epic`) per il grouping
   // gerarchico del Tasks pane, sullo stesso poll di `commitAt`.
   const epicHierarchy = useEpicHierarchy(tasksDir);
-  // T67/P9 — rollup {chiuse/totali} di ogni cappello: sulla lista GREZZA come
+  // Rollup {chiuse/totali} di ogni cappello: sulla lista GREZZA come
   // `doneSig` più sotto, cieco a filtri e viste — altrimenti il numero
   // cambierebbe filtrando senza che nessuna figlia sia davvero comparsa o
   // sparita.
@@ -279,7 +274,7 @@ export function useDeckModel({
     () => epicRollup(tasks, epicHierarchy.epicOf),
     [tasks, epicHierarchy],
   );
-  // T212/P1 — gemello del precedente per le liste custom: membri di `## Membri` con
+  // Gemello del precedente per le liste custom: membri di `## Membri` con
   // una riga in `tasks.md`, sulla lista GREZZA per la stessa ragione.
   const customRollupMap = useMemo(
     () => customRollup(tasks, epicHierarchy.membersOf),
@@ -302,7 +297,7 @@ export function useDeckModel({
     [tasks, view, commitAt, epicHierarchy],
   );
 
-  // T61 — il conteggio guarda la lista GREZZA, non `viewTasks`: le Done fuori
+  // Il conteggio guarda la lista GREZZA, non `viewTasks`: le Done fuori
   // dai filtri della vista restano archiviabili, e un contatore che cambiasse
   // filtrando direbbe qualcosa sulla vista invece che sulla task list.
   const doneSig = useMemo(
@@ -312,19 +307,17 @@ export function useDeckModel({
   const archivableDays = useMemo(() => loadArchivableDays(cwd), [cwd]);
   const archivable = useArchivable(doneSig, tasksDir, cwd, archivableDays);
 
-  // T100 — le task effettivamente a schermo: la vista principale coincide con
-  // `viewTasks` (nessun ricalcolo sul cammino di default), le altre due passano
-  // dal predicato del catalogo. I CONTATORI restano misurati sulla vista di
-  // default, o navigare cambierebbe i numeri che si sta navigando.
+  // I CONTATORI restano misurati sulla vista di default, o navigare cambierebbe
+  // i numeri che si sta navigando.
   const taskCounts: TaskViewCounts = {
     filtered: viewTasks.length,
     total: tasks.length,
     hidden: hiddenTasks,
     archivable: archivable.size,
   };
-  // T67 — la vista `tasks` riusa `viewTasks`/`viewBlockMark` già calcolati
+  // La vista `tasks` riusa `viewTasks`/`viewBlockMark` già calcolati
   // sopra (nessun ricalcolo sul cammino di default); le altre due passano da
-  // `selectTasks`, che le dà piatte per id↓ (T251): chain e grouping valgono
+  // `selectTasks`, che le dà piatte per id↓: chain e grouping valgono
   // solo sulla prima vista.
   const { paneTasks, paneBlockMark } = useMemo(() => {
     if (taskViewId === 'tasks') return { paneTasks: viewTasks, paneBlockMark: viewBlockMark };
@@ -340,7 +333,7 @@ export function useDeckModel({
 
   const isSpot = sel === SPOT;
   const isAll = sel === ALL;
-  // T112 — quando `CANC` pota in BLOCCO invece della sola task selezionata.
+  // Quando `CANC` pota in BLOCCO invece della sola task selezionata.
   //
   // La SELEZIONE batte la vista, non il contrario: con una riga task sotto il
   // caret il tasto tocca quella task e basta, in ogni vista. Il bulk vive solo
@@ -360,7 +353,7 @@ export function useDeckModel({
   const selIndex = selTask ? paneTasks.indexOf(selTask) + META_ROWS : isAll ? ROW_ALL : ROW_SPOT;
   const detail = useTaskDetail(tasksDir, selectedTaskId ?? undefined);
   // Il parent delle conversazioni: l'asse che sceglie il pane task, ortogonale
-  // alla vista che sceglie l'header (D2 create).
+  // alla vista che sceglie l'header.
   const parentLabel = isAll ? 'tutte' : isSpot ? 'spot' : selectedTaskId ?? '—';
 
   const { childCount, taskLive, spotCount } = rollupChildren(sessions, bindings, live, headless);
@@ -373,7 +366,7 @@ export function useDeckModel({
     customRollup: customRollupMap,
   };
 
-  // T118 — colonne fisse della lista task, misurate su `paneTasks` (la vista
+  // Colonne fisse della lista task, misurate su `paneTasks` (la vista
   // attiva INTERA) e non sulla finestra visibile: gemelle di `sessionCols` e
   // per la stessa ragione, che una larghezza derivata dallo schermo si muove a
   // ogni scroll.
@@ -385,7 +378,7 @@ export function useDeckModel({
     () => childSessionsOf(sessions, bindings, selectedTaskId, isAll),
     [sessions, bindings, selectedTaskId, isAll],
   );
-  // T133 — lista unica: le figlie del parent, ordine di `compareSessions`, cap su tutte. Le
+  // Lista unica: le figlie del parent, ordine di `compareSessions`, cap su tutte. Le
   // pinnate del progetto escono a parte (`pinnedRows`), per la sola vista `📌`.
   // Core PURO in session-list.ts (testabile senza Ink).
   const assembled = useMemo(
@@ -398,20 +391,20 @@ export function useDeckModel({
       ),
     [childSessions, sessions, pinned, isAll],
   );
-  // T62 — contato sulla lista INTERA (stessa ragione delle larghezze di colonna
+  // Contato sulla lista INTERA (stessa ragione delle larghezze di colonna
   // qui sotto): derivarlo dalla finestra visibile lo farebbe cambiare a ogni
   // scroll, cioè un contatore che conta lo schermo invece della lista.
-  // T100 — «intera» ora vuol dire la lista della vista di DEFAULT (`assembled`),
+  // «Intera» vuol dire la lista della vista di DEFAULT (`assembled`),
   // non quella a schermo: il contatore di una voce del catalogo non può
   // dipendere da quale voce è selezionata, o navigare muoverebbe i numeri.
-  // T206/P5 — la vista «vive» risponde a «cosa gira adesso»: un turno headless
+  // La vista «vive» risponde a «cosa gira adesso»: un turno headless
   // in corso ci sta, col suo glifo. Un predicato solo per contatore e righe.
   const isRunning = useCallback((id: string) => live.has(id) || headless.has(id), [live, headless]);
   const liveCount = useMemo(
     () => assembled.rows.filter((r) => isRunning(r.sessionId)).length,
     [assembled, isRunning],
   );
-  // T181 — le conversazioni che il bottone di restore riapre, nell'ordine di
+  // Le conversazioni che il bottone di restore riapre, nell'ordine di
   // riapertura. L'insieme vivo è lo stesso incrocio `live ∩ sessions` che la
   // convergenza usa per scrivere la marca (`aliveIds`): due definizioni
   // diverse farebbero comparire il bottone accanto a una conversazione che per
@@ -426,7 +419,6 @@ export function useDeckModel({
     pinned: assembled.pinnedRows.length,
     older: assembled.overflowRows.length,
   };
-  // T100 — le righe a schermo sono quelle della vista attiva.
   const sessionRows = useMemo(
     () => selectSessionRows(sessionViewId, { assembled, isLive: isRunning }),
     [sessionViewId, assembled, isRunning],
@@ -437,7 +429,7 @@ export function useDeckModel({
     [sessionRows, bindings, isAll],
   );
 
-  // T39 — selezione stabile sotto trasformazione. Se la task selezionata esce
+  // Selezione stabile sotto trasformazione. Se la task selezionata esce
   // dalla vista (filtro appena attivato, oppure sparita da tasks.md), si cade
   // sulla prima visibile — fallback deterministico, mai una posizione a caso.
   useEffect(() => {
@@ -445,17 +437,17 @@ export function useDeckModel({
       setSel(paneTasks[0]?.id ?? ALL);
     }
   }, [paneTasks, sel]);
-  // T50 — la selezione (id) resta valida sotto la vista a due gruppi: se l'id
+  // La selezione (id) resta valida sotto la vista: se l'id
   // non è più una riga selezionabile (cambio parent, lista mutata, pin rimosso,
   // sessione sparita) cade sulla prima riga — fallback deterministico, mai una
-  // posizione a caso. Sostituisce il reset-a-0 e il clamp index-based.
+  // posizione a caso.
   useEffect(() => {
     if (rowIndexOf(sessionRows, selSessionId) < 0) {
       setSelSessionId(firstSelectableId(sessionRows));
     }
   }, [sessionRows, selSessionId]);
-  // T148/P8 — reset del selettore modello all'evento «la riga selezionata è
-  // cambiata». Il selettore del detail (T108) si azzera all'APERTURA
+  // Reset del selettore modello all'evento «la riga selezionata è
+  // cambiata». Il selettore del detail si azzera all'APERTURA
   // dell'overlay; questo blocco non apre e non chiude mai, quindi il suo
   // evento equivalente è il cambio di `selSessionId`. Keyed SOLO su quello (non
   // su `selSessionObj`, che cambia identità a ogni poll delle sessioni anche
@@ -467,7 +459,7 @@ export function useDeckModel({
   }, [selSessionId]);
 
   /** Selezione per INDICE nella vista, riconvertita subito in sentinella o id.
-   *  T21 — la chiama anche il click su una riga del pane task. */
+   *  La chiama anche il click su una riga del pane task. */
   function selectTaskRow(index: number) {
     if (index === ROW_ALL) setSel(ALL);
     else if (index === ROW_SPOT) setSel(SPOT);
@@ -481,7 +473,7 @@ export function useDeckModel({
     selectTaskRow(Math.max(0, Math.min(paneTasks.length + META_ROWS - 1, selIndex + delta)));
   }
 
-  // T21 — per VISTA e non per passo: il click sull'header nomina una voce, e
+  // Per VISTA e non per passo: il click sull'header nomina una voce, e
   // `tab` la raggiunge ciclando. Sulla vista già attiva non si fa niente — un
   // click che azzerasse la selezione alla riga in alto sarebbe un effetto che
   // la tastiera non ha mai avuto, perché `tab` non può restare ferma.
@@ -499,9 +491,9 @@ export function useDeckModel({
     setNote(`vista sessioni: ${sessionView(next).label(sessionCounts, parentLabel)}`);
   }
 
-  // T100 — `tab` naviga il catalogo viste del pane in focus. Il reset della
+  // `tab` naviga il catalogo viste del pane in focus. Il reset della
   // selezione è la regola letterale «prima riga in alto», senza eccezioni: sul
-  // pane task è `ROW_ALL` (D2 preflight — le righe meta non si saltano, e il
+  // pane task è `ROW_ALL` (le righe meta non si saltano, e il
   // parent delle sessioni che torna a `tutte` è un effetto accettato); sul pane
   // sessioni basta invalidare l'id, e l'effect di validità atterra sulla prima
   // riga selezionabile della vista nuova.
@@ -510,12 +502,12 @@ export function useDeckModel({
     else selectSessionView(cycleSessionView(sessionViewId, delta));
   }
 
-  /** T148 — `m` scorre il selettore modello della riga sessione selezionata al
+  /** `m` scorre il selettore modello della riga sessione selezionata al
    *  valore SUCCESSIVO del catalogo (ciclico), gemella di `cycleView` ma su un
    *  asse diverso: qui non c'è una vista da cambiare, solo un valore da far
    *  avanzare. Il guard (nessuna sessione, focus altrove) sta nell'attuatore
    *  `actions.ts`, come per `f`/`p`: qui c'è solo la meccanica dello stato.
-   *  T154/P2 — ritorna il valore NUOVO: il chiamante lo scrive nella nota di
+   *  Ritorna il valore NUOVO: il chiamante lo scrive nella nota di
    *  conferma prima che il render con lo stato aggiornato arrivi. */
   function cycleResumeModel(): ModelKind {
     const next = MODELS[(MODELS.indexOf(resumeModel) + 1) % MODELS.length]!;
@@ -523,9 +515,9 @@ export function useDeckModel({
     return next;
   }
 
-  /** T154 — gemella di `cycleResumeModel`, sullo stato della sessione NUDA:
-   *  `m` ci finisce quando il focus non è su una riga sessione vera (P2, D4/D5
-   *  degli AC). Nessun guard qui: il bersaglio non è mai inerte — il selettore
+  /** Gemella di `cycleResumeModel`, sullo stato della sessione NUDA:
+   *  `m` ci finisce quando il focus non è su una riga sessione vera. Nessun
+   *  guard qui: il bersaglio non è mai inerte — il selettore
    *  che governa è sempre a schermo sulla riga launch. */
   function cycleBareModel(): ModelKind {
     const next = MODELS[(MODELS.indexOf(bareModel) + 1) % MODELS.length]!;
@@ -534,7 +526,7 @@ export function useDeckModel({
   }
 
   /**
-   * T169/P7 — il salto dal finder: la task `id` selezionata nel pane task e il
+   * Il salto dal finder: la task `id` selezionata nel pane task e il
    * fuoco sul pane conversazioni, dove `⏎` apre una conversazione come sempre.
    *
    * Un mutatore solo, e non `selectTaskView` più `setSel` dal chiamante:
@@ -576,7 +568,6 @@ export function useDeckModel({
   }
 
   return {
-    // fonti
     tasks,
     loadError,
     sessions,
@@ -589,16 +580,13 @@ export function useDeckModel({
     headless,
     reloadSessions,
     detail,
-    // T181 — restore delle conversazioni dell'ultimo insieme vivo
     restorable,
     restoring,
     holdLive,
-    // progetto
     launch,
     identity,
     projectCore,
     projectName,
-    // stato di navigazione
     focus,
     setFocus,
     sel,
@@ -608,7 +596,6 @@ export function useDeckModel({
     setView,
     taskViewId,
     sessionViewId,
-    // derivazioni del pane task
     viewTasks,
     hiddenTasks,
     taskCounts,
@@ -624,7 +611,6 @@ export function useDeckModel({
     taskRowData,
     taskCols,
     spotCount,
-    // derivazioni del pane sessioni
     sessionRows,
     sessionCounts,
     selSessionObj,
@@ -633,7 +619,6 @@ export function useDeckModel({
     cycleResumeModel,
     bareModel,
     cycleBareModel,
-    // mutatori di navigazione
     selectTaskRow,
     moveTaskSel,
     selectTaskView,

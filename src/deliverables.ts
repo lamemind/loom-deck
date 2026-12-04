@@ -1,4 +1,4 @@
-// T189 — i DELIVERABLE di un task file, e le due regole del plugin che il deck
+// I DELIVERABLE di un task file, e le due regole del plugin che il deck
 // replica per offrirli nel detail.
 //
 // Il deck non esegue niente qui: legge i DLV per mostrarli e per comporre il
@@ -18,13 +18,10 @@
 //     vive nella prosa di una skill e non ha un presidio eseguibile: se cambia
 //     lì, va cambiata qui a mano.
 //
-// D6 (preflight T189) — parser TypeScript e non lo script del plugin lanciato
-// dal deck: il deck gira anche su Windows, dove un `.sh` del plugin oggi non
-// parte (T178), e il detail si apre a ogni `⏎` — uno spawn di bash lì dentro
-// sarebbe un costo per tasto. La parità la garantisce il test, non la fonte
-// comune.
-//
-// Logica pura, zero React/Ink.
+// Parser TypeScript e non lo script del plugin lanciato dal deck: il detail si
+// apre a ogni `⏎`, e uno spawn di bash lì dentro sarebbe un costo per tasto,
+// più alto su Windows, dove un `.sh` del plugin passa dal bash di Git. La
+// parità la garantisce il test, non la fonte comune.
 import { taskIsCustom, taskSizeWord } from './tasks.js';
 
 export interface Deliverable {
@@ -36,10 +33,8 @@ export interface Deliverable {
   text: string;
 }
 
-/** Un heading di livello 2 apre una sezione nuova; `###` e oltre no. */
 const SECTION_RE = /^## /;
 const DLV_SECTION_RE = /^## Deliverables Checklist/;
-/** Checkbox a colonna zero: `- [ ]`, `- [x]`, `- [X]`, e nient'altro. */
 const CHECKBOX_RE = /^- \[[ xX]\]/;
 
 /**
@@ -97,7 +92,6 @@ export function dlvLaunchable(gate: DlvGate): boolean {
   return gate.kind !== 'off';
 }
 
-/** L'esito dei blocchi `### Preflight` dentro `## Decisions`. */
 export type PreflightState = 'none' | 'done' | 'decayed';
 
 const DECISIONS_RE = /^## Decisions\b/;
@@ -157,10 +151,10 @@ export const DLV_REASON = {
  * testo che il detail ha in mano è già sanificato — il glifo di Done lì non è
  * più quello scritto su disco.
  *
- * `Size: Epic` non esclude (D2): un'epica con DLV propri resta lanciabile, e se
+ * `Size: Epic` non esclude: un'epica con DLV propri resta lanciabile, e se
  * `run-task` si rifiuta il rifiuto è della skill, non del deck.
  *
- * `Size: Custom` sì (P3 preflight T212), e per primo: una lista custom non ha
+ * `Size: Custom` sì, e per primo: una lista custom non ha
  * mai lavoro proprio, anche se il file porta una checklist, e il detail le toglie
  * già l'azione `run`. Il motivo dice dove sta il lavoro, che su una lista custom
  * chiusa conta più di «chiusa».
@@ -184,7 +178,7 @@ export function dlvGate(
 }
 
 /**
- * D3 — il prompt che parte da `⏎` nel modo DLV.
+ * Il prompt che parte da `⏎` nel modo DLV.
  *
  * Con una selezione: il prompt dell'azione `run` GIÀ RISOLTO (default del deck ←
  * override di progetto, buchi riempiti) con `DLV` e il perimetro eseguibile in

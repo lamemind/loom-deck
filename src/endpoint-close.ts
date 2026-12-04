@@ -1,4 +1,4 @@
-// T204 — dalla RICHIESTA di chiusura alla fine del processo: una conversazione
+// Dalla RICHIESTA di chiusura alla fine del processo: una conversazione
 // chiede al deck del progetto di chiudere una conversazione viva, e il deck
 // risponde dopo averne verificato la fine.
 //
@@ -12,15 +12,15 @@
 //
 //  1. la piattaforma ha la liveness — senza, la mappa delle vive è vuota per
 //     costruzione, e «nessuna viva» sarebbe una risposta falsa;
-//  2. il bersaglio è UNA viva del progetto — `sessionId` intero o prefisso
-//     (P1 preflight). T206 — una conversazione col turno headless in corso non
+//  2. il bersaglio è UNA viva del progetto — `sessionId` intero o prefisso.
+//     Una conversazione col turno headless in corso non
 //     è una viva: non c'è una tab da chiudere, e la risposta dice il motivo
 //     vero invece di «nessuna viva»;
-//  3. non è la conversazione che chiede (P2);
-//  4. è nata da una richiesta `spawn` sull'endpoint (D2), o è un orchestrator che ha
-//     passato le consegne (`origin: orchestrator`, T221): le altre conversazioni
+//  3. non è la conversazione che chiede;
+//  4. è nata da una richiesta `spawn` sull'endpoint, o è un orchestrator che ha
+//     passato le consegne (`origin: orchestrator`): le altre conversazioni
 //     aperte a mano le chiude solo l'umano;
-//  5. è ferma: `idle`, o `waiting` su un permesso che nessuno darà (D3).
+//  5. è ferma: `idle`, o `waiting` su un permesso che nessuno darà.
 //     `busy` e `shell` si rifiutano, e nessuna forzatura.
 //
 // Nessuno stato React e nessun processo vero: la terminazione per piattaforma
@@ -29,17 +29,16 @@ import type { LiveSession } from './live-sessions.js';
 import type { CloseReply, CloseRequest } from './spawn-endpoint.js';
 
 /** Quanto il deck aspetta la fine del processo dopo averlo terminato. Su Linux
- *  `claude` ha impiegato fino a 6,6 s a uscire dopo il SIGHUP con la macchina
+ *  `claude` può impiegare diversi secondi a uscire dopo il SIGHUP con la macchina
  *  carica: un'attesa stretta risponderebbe «non terminato» su un processo che
  *  sta uscendo. Il client aspetta di più (`REPLY_TIMEOUT_MS`): il motivo di
  *  un'attesa scaduta lo dice il deck, non il timeout del client. */
 export const CLOSE_WAIT_MS = 30_000;
 
-/** Ogni quanto si rimisura la liveness durante l'attesa. */
 export const CLOSE_POLL_MS = 200;
 
 /**
- * Gli stati del registro in cui una conversazione si chiude (D3 preflight): una
+ * Gli stati del registro in cui una conversazione si chiude: una
  * lista di valori AMMESSI, non di esclusi. Un valore che una versione futura del
  * CLI introducesse resta fuori finché qualcuno non lo aggiunge qui.
  *
@@ -48,7 +47,6 @@ export const CLOSE_POLL_MS = 200;
  */
 export const CLOSABLE_STATES: readonly string[] = ['idle', 'waiting'];
 
-/** La terminazione di una conversazione su una piattaforma. */
 export interface Terminator {
   /** Come la risposta nomina la terminazione (`SIGHUP`). */
   how: string;
@@ -67,17 +65,17 @@ export interface CloseRequestDeps {
   /** Le vive del progetto ADESSO, lette dal registro al momento della
    *  richiesta: la mappa del poll può avere un giro di ritardo. */
   live: () => ReadonlyMap<string, LiveSession>;
-  /** T206 — i turni headless in corso del progetto, letti allo stesso modo.
+  /** I turni headless in corso del progetto, letti allo stesso modo.
    *  Servono solo al rifiuto: un turno headless non si chiude da qui. */
   headless?: () => ReadonlyMap<string, LiveSession>;
   /** Dal sidecar: le conversazioni nate dall'endpoint, gli orchestrator che hanno
-   *  passato le consegne (T221; assente = nessuna) e i binding alle task. */
+   *  passato le consegne (assente = nessuna) e i binding alle task. */
   sidecar: () => {
     endpointBorn: ReadonlySet<string>;
     orchestratorHanded?: ReadonlySet<string>;
     bindings: ReadonlyMap<string, string>;
   };
-  /** Ritira la marca `live` della conversazione chiusa (P3 preflight). */
+  /** Ritira la marca `live` della conversazione chiusa. */
   retire: (sessionId: string) => void;
   /** Le chiusure in corso, per `sessionId`: condiviso fra le richieste. */
   inFlight?: Set<string>;
@@ -98,7 +96,7 @@ export async function handleCloseRequest(req: CloseRequest, deps: CloseRequestDe
   const side = deps.sidecar();
   const found = resolveTarget(req.session, deps.live());
   if ('none' in found) {
-    // T206 — prima di «nessuna viva»: un turno headless in corso. Il processo
+    // Prima di «nessuna viva»: un turno headless in corso. Il processo
     // c'è, ma non ha una tab, e lo chiude la fine del turno; chi lo vuole
     // fermare prima ha il pid.
     const turn = deps.headless ? resolveTarget(req.session, deps.headless()) : null;
@@ -192,16 +190,12 @@ async function terminateAndWait(
   return base;
 }
 
-/** Le conversazioni che un'altra conversazione può far chiudere: le nate
- *  dall'endpoint e gli orchestrator che hanno passato le consegne (T221). */
 function closableIds(side: ReturnType<CloseRequestDeps['sidecar']>): Set<string> {
   return new Set([...side.endpointBorn, ...(side.orchestratorHanded ?? [])]);
 }
 
 type Resolved = { target: LiveSession } | { none: true } | { ambiguous: string[] };
 
-/** Il bersaglio fra le vive del progetto: il `sessionId` intero, o l'unica viva
- *  il cui `sessionId` comincia col prefisso. */
 export function resolveTarget(session: string, live: ReadonlyMap<string, LiveSession>): Resolved {
   const exact = live.get(session);
   if (exact) return { target: exact };

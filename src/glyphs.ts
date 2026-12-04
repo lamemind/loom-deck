@@ -1,10 +1,8 @@
 // Glifi letterali del frame e formatter di display. Fase VISTA, ma senza JSX:
 // tutto qui è puro e testabile, e nessun sito di render scrive un glifo nudo.
 import { sanitize } from './width.js';
-// T161 — il catalogo dei modelli è DATO PURO (`spawn-catalog.ts`) e non importa
-// nessuno: la fase vista può leggerlo senza ciclo. Prima di T161 la stessa riga
-// prendeva `MODELS` da `spawn.ts`, cioè dalla fase «effetti esterni» — costo
-// accettato allora (T148/P3) e caduto adesso.
+// Il catalogo dei modelli è DATO PURO (`spawn-catalog.ts`) e non importa
+// nessuno: la fase vista può leggerlo senza ciclo.
 import { MODELS, type ModelKind } from './spawn-catalog.js';
 
 // Glifi LETTERALI del JSX. I dati passano dai loader, che sanificano al
@@ -19,12 +17,12 @@ export const WARN = sanitize('⚠');
 // occhio.
 export const SID_CHARS = 8;
 
-/** T60 — segnaposto della colonna task su una riga senza binding. Una cella
+/** Segnaposto della colonna task su una riga senza binding. Una cella
  *  vuota di soli spazi lascerebbe un buco che si legge come "colonna finita",
  *  e la riga tornerebbe a sembrare disallineata pur non essendolo. */
 export const TASK_EMPTY = '·';
 
-/** T110 — colonna modello della lista sessioni. Larghezza COSTANTE e non
+/** Colonna modello della lista sessioni. Larghezza COSTANTE e non
  *  misurata come `taskW`/`ageW`: il dominio è chiuso e le short sono tutte
  *  larghe 3, quindi farla passare per `sessionCols` ricalcolerebbe a ogni
  *  render un numero già noto. */
@@ -53,7 +51,7 @@ export const MODEL_EMPTY = TASK_EMPTY;
  *  nel blocco preview. */
 export const MODEL_UNKNOWN = '?';
 
-/** T154 — le short di `MODEL_SHORT` nell'ordine POSIZIONALE di `MODELS`, non
+/** Le short di `MODEL_SHORT` nell'ordine POSIZIONALE di `MODELS`, non
  *  quello di inserimento dell'oggetto sopra: il blocco selettore della nuda
  *  sulla riga launch cicla su questo elenco, e `index`/`originIndex` restano
  *  indici in `MODELS` — derivarlo da lì invece di scriverlo a mano evita una
@@ -70,7 +68,7 @@ export function modelShort(id: string): string {
 }
 
 /**
- * T148/P3 — id di modello → alias del CLI, stesso catalogo di `modelShort`
+ * Id di modello → alias del CLI, stesso catalogo di `modelShort`
  * (`MODEL_SHORT`): un id vuoto o fuori famiglia (gli stessi due casi che qui
  * rendono `·` e `?`) torna `null` invece di un valore inventato — il chiamante
  * degrada a `MODEL_DEFAULT` senza marcare nessun bottone come provenienza,
@@ -85,7 +83,7 @@ export function modelAlias(id: string): ModelKind | null {
   return null;
 }
 
-// T62 — colonna liveness, larga 1, incollata al sessionId senza gutter proprio:
+// Colonna liveness, larga 1, incollata al sessionId senza gutter proprio:
 // il glifo qualifica QUELL'id, e uno spazio in mezzo lo farebbe leggere come una
 // colonna a sé. Entrambi Ambiguous (EAW) → 1 colonna per il terminale e 1 cella
 // per Ink, quindi concordi (invariante ① di width.ts): il pieno/vuoto del
@@ -95,24 +93,23 @@ export function modelAlias(id: string): ModelKind | null {
 // maggioranza di ogni lista, e marcarle vorrebbe dire disegnare N volte «niente
 // da dire» — la colonna diventerebbe rumore invece di un segnale.
 //
-// T124 — non sono più il vocabolario di una superficie sola: la riga del pane
-// task adotta la stessa coppia, nella stessa forma (glifo attaccato all'id che
-// qualifica, colore e grassetto sull'id) e con lo stesso significato. L'unica
-// differenza ammessa è la POPOLAZIONE su cui il glifo si pronuncia — una
-// conversazione di là, le N conversazioni di una task di qua, con un rollup che
-// fa vincere `busy`. Riusarli con un significato spostato sarebbe un falso
-// amico, peggio di un glifo nuovo.
+// La riga del pane task adotta la stessa coppia, nella stessa forma (glifo
+// attaccato all'id che qualifica, colore e grassetto sull'id) e con lo stesso
+// significato. L'unica differenza ammessa è la POPOLAZIONE su cui il glifo si
+// pronuncia — una conversazione di là, le N conversazioni di una task di qua,
+// con un rollup che fa vincere `busy`. Riusarli con un significato spostato
+// sarebbe un falso amico, peggio di un glifo nuovo.
 export const LIVE_IDLE = '●';
 export const LIVE_BUSY = '◍';
 export const LIVE_NONE = ' ';
-/** T206 — un turno headless in corso (`claude -p`): un processo scrive sul
+/** Un turno headless in corso (`claude -p`): un processo scrive sul
  *  transcript, ma non c'è nessuna tab a cui tornare. Glifo nuovo e non `◍`
  *  ricolorato: `◍` promette una tab che lavora, e il `⏎` su una headless non
  *  porta da nessuna parte. Stessa famiglia di cerchi, stessa larghezza 1 e
  *  concorde (`agrees`), quindi la colonna resta scandibile in verticale. */
 export const LIVE_HEADLESS = '◐';
 
-/** T206 — il glifo e il colore della colonna liveness per UNA conversazione o
+/** Il glifo e il colore della colonna liveness per UNA conversazione o
  *  per il rollup di una task: un posto solo per la scelta, che lista sessioni,
  *  riga task e preview leggono uguale. `null` = chiusa. */
 export function liveCell(
@@ -125,7 +122,7 @@ export function liveCell(
 }
 
 /**
- * T189 — colonna di stato di un DLV nella lista del detail, larga 3 in tutte e
+ * Colonna di stato di un DLV nella lista del detail, larga 3 in tutte e
  * tre le forme: il numero e il testo che seguono restano incolonnati.
  *
  * La selezione è `[•]` e non `[x]`: nel task file `[x]` vuol dire FATTO, e sulla
@@ -147,7 +144,7 @@ export const DLV_MARK_W = 3;
 // riscrive sul file: è una chiave semantica, non testo. Qui `sanitize` lo
 // traduce nel suo gemello concorde (`✅`) solo per finire nel frame.
 //
-// T67/D4 — `blank` spegne la cella su un'epica: il glifo di stato descrive il
+// `blank` spegne la cella su un'epica: il glifo di stato descrive il
 // cappello, che non si esegue, non le task che ne realizzano il piano. Due
 // spazi e non stringa vuota, o la colonna successiva slitterebbe di 2 sulle
 // sole righe cappello.
@@ -156,21 +153,18 @@ export function displayProg(prog: string, blank = false): string {
 }
 
 /**
- * T118 — coda della riga task: il contatore di conversazioni, nella colonna
+ * Coda della riga task: il contatore di conversazioni, nella colonna
  * ancorata al bordo destro del pane — la colonna è resa `pad(…, 'right')`,
  * quindi ciò che sta in fondo alla stringa cade sempre nella stessa colonna.
  *
- * T266 — il marker ⚠ della folder con file non tracciati non c'è più: lo
- * misurava una replica del gate degli script di potatura, tolta col modo `skip`
- * (le task rimaste le nomina l'esito del CANC e del giro periodico).
- *
  * Vive qui e non nel sito di render perché la STESSA stringa serve due volte —
- * a misurare la larghezza della colonna (sulla vista completa, in `deck-model.ts`) e
- * a disegnarla (sulla finestra, in `panes.tsx`). Due formattazioni gemelle
+ * a misurare la larghezza della colonna (sulla vista completa, `taskColumns` in
+ * `view.ts`) e a disegnarla (sulla finestra, `TaskRow` in `ui/task-row.tsx`),
+ * entrambe via `rowTail`. Due formattazioni gemelle
  * divergerebbero alla prima modifica, e la colonna risulterebbe larga quanto
  * una stringa che nessuno scrive.
  *
- * T124 — il contatore spezza vive e totali (`(1/5`) invece di sommarle: un
+ * Il contatore spezza vive e totali (`(1/5`) invece di sommarle: un
  * numero solo cresce e non torna più indietro, quindi dice quanta storia ha la
  * task e non se lì sta succedendo qualcosa adesso. A zero vive resta il solo
  * totale (`(5`): scrivere `(0/5` metterebbe uno zero su quasi tutte le righe di
@@ -187,17 +181,16 @@ export function taskTail(live: number, total: number): string {
 }
 
 /**
- * T67/P9 — coda della riga CAPPELLO: rollup delle figlie dichiarate, cieco a
+ * Coda della riga CAPPELLO: rollup delle figlie dichiarate, cieco a
  * filtri e viste (come `total` di `taskTail` sopra) — cieco anche a quale
  * cappello sta guardando la selezione, perché conta TUTTE le figlie dichiarate
  * ovunque nel progetto, non solo quelle nella vista corrente.
  *
  * Graffa e non tonda, per non confondersi col contatore conversazioni che
- * questa cella SOSTITUISCE sul cappello (D2 preflight). Nessuna chiusa, come
+ * questa cella SOSTITUISCE sul cappello. Nessuna chiusa, come
  * `taskTail`: la colonna è ancorata a destra, il bordo del pane chiude già il
  * gruppo. Un cappello senza figlie (`total === 0`) rende coda VUOTA — non
- * `{0/0}`, che scriverebbe uno zero rumoroso su ogni epica ancora senza figlie
- * (P9).
+ * `{0/0}`, che scriverebbe uno zero rumoroso su ogni epica ancora senza figlie.
  */
 export function epicTail(rollup: { closed: number; total: number } | undefined): string {
   if (!rollup || rollup.total === 0) return '';
@@ -205,7 +198,7 @@ export function epicTail(rollup: { closed: number; total: number } | undefined):
 }
 
 /**
- * T212/P1 — coda della riga LISTA CUSTOM: membri chiusi sui membri elencati in
+ * Coda della riga LISTA CUSTOM: membri chiusi sui membri elencati in
  * `## Membri`, cieca a filtri e viste come quella del cappello.
  *
  * Quadra e non graffa: tonda = conversazioni, graffa = figlie, quadra = membri.
@@ -219,7 +212,7 @@ export function customTail(rollup: { closed: number; total: number } | undefined
 }
 
 /**
- * T67/D3 — spina di blocco: connette visivamente cappello e figlie nel Tasks
+ * Spina di blocco: connette visivamente cappello e figlie nel Tasks
  * pane. Tratti di box (`┌ │ └`), non nell'alfabeto concorde dichiarato in testa
  * al file ma verificati concordi a sé (`agrees()` vale per tutti e tre) —
  * `sanitize` qui è quindi un no-op, applicato per la stessa disciplina delle
@@ -232,13 +225,13 @@ const BLOCK_GLYPH: Record<'┌' | '│' | '└', string> = {
 };
 
 /** Cella della spina per una riga: vuota per una task normale, che NON
- *  riserva le 2 colonne (D3 — la lista ha due punti di partenza della
+ *  riserva le 2 colonne (la lista ha due punti di partenza della
  *  descrizione, uno per le righe di blocco e uno per le altre). */
 export function blockCell(mark: '┌' | '│' | '└' | undefined): string {
   return mark ? BLOCK_GLYPH[mark] : '';
 }
 
-/** T124 — contatore di una riga META del pane task (`≡ tutte`, `○ spot`), che
+/** Contatore di una riga META del pane task (`≡ tutte`, `○ spot`), che
  *  non è una colonna ancorata a niente. Prende comunque la grafia senza chiusa:
  *  due forme dello stesso oggetto a due righe di distanza si leggono come un
  *  errore, mentre una forma sola applicata anche dove la sua ragione non serve
@@ -247,15 +240,12 @@ export function metaCount(n: number): string {
   return n > 0 ? ` (${n}` : '';
 }
 
-// T49 — size umana compatta per il detail pane sessione.
 export function fmtSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// T49 — ultima attività ESTESA (giorno/mese ora:minuti) per il detail pane;
-// nella riga di lista resta il relTime compatto.
 export function fmtDateTime(ts: number): string {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -270,8 +260,8 @@ export function fmtDateTimeOr(ts: number, absent = '-'): string {
   return ts > 0 ? fmtDateTime(ts) : absent;
 }
 
-// T121 — sola ora del giorno: l'ora del giro di una voce launch. Il giorno non ci sta, e su un dato che si rimisura in giornata
-// non servirebbe.
+// Sola ora del giorno: l'ora del giro di una voce launch. Il giorno non ci
+// sta, e su un dato che si rimisura in giornata non servirebbe.
 export function fmtTime(ts: number): string {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -295,7 +285,7 @@ export function relTime(ts: number): string {
  * `useInput` consegna il CHUNK letto da stdin, non un tasto: un incollaggio — o
  * una raffica piu' veloce di una read — arriva come stringa unica, byte di
  * controllo compresi. Non si vedono a schermo, ma Ink li conta nella larghezza
- * della riga, e in un campo che finisce su disco (la nota, T53) resterebbero
+ * della riga, e in un campo che finisce su disco (la nota) resterebbero
  * li' per sempre. Le newline diventano SPAZIO invece di sparire: incollare due
  * righe deve separare le parole, non fonderle.
  */

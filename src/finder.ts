@@ -1,8 +1,8 @@
-// T169 — il MOTORE del finder delle task: dalla lista intera di `tasks.md` e da
+// Il MOTORE del finder delle task: dalla lista intera di `tasks.md` e da
 // ciò che si è digitato, le righe da mostrare e quella da cui partire.
 //
 // Puro: nessun Ink, nessun filesystem, nessuna vista del pane. Lavora sulle
-// sole righe di `tasks.md` (P8 preflight): il corpo dei task file e il titolo
+// sole righe di `tasks.md`: il corpo dei task file e il titolo
 // intero dall'H1 restano fuori, e con loro la lettura di cento file a ogni
 // carattere digitato.
 //
@@ -10,16 +10,16 @@
 // separa:
 //
 //  - un NUMERO (`142`, `T142`, `t142`) cerca un id — «il 99% delle volte mi
-//    serve per numero» (D2). L'id esatto sta in testa e diventa la selezione
+//    serve per numero». L'id esatto sta in testa e diventa la selezione
 //    iniziale, poi gli id che cominciano con quelle cifre. Il titolo non si
 //    guarda: `142` non deve tirare dentro ogni task che nomina T142 in prosa,
 //    o `T` `142` `⏎` rischierebbe di cadere su un'altra riga;
-//  - tutto il resto è TESTO, sottostringa letterale del titolo senza maiuscole
-//    (P2). Passa da `scanText`, lo stesso compilatore della ricerca nel detail:
+//  - tutto il resto è TESTO, sottostringa letterale del titolo senza maiuscole.
+//    Passa da `scanText`, lo stesso compilatore della ricerca nel detail:
 //    stessa soglia (`MIN_DETAIL_QUERY`, un carattere), stessa resa dei caratteri
 //    speciali, che un `includes` scritto qui avrebbe potuto divergere.
 //
-// L'ordine è quello di `tasks.md` — id decrescente, lista piatta (P3) — e non
+// L'ordine è quello di `tasks.md` — id decrescente, lista piatta — e non
 // quello del pane: la sort chain del pane chiede date di commit e gerarchia
 // delle epiche, cioè due scan che il motore non deve conoscere.
 import { scanText } from './text-search.js';

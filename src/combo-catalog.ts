@@ -1,4 +1,4 @@
-// T194 — il CATALOGO delle combo del deck: quali voci il modale su `H` elenca e
+// Il CATALOGO delle combo del deck: quali voci il modale su `H` elenca e
 // come le dispone a schermo.
 //
 // Modulo PURO — nessun React, nessuno stato: prende quel che il deck sa del
@@ -12,22 +12,18 @@
 import { LAUNCH_DIGITS } from './config.js';
 import { pad, sanitize, termWidth } from './width.js';
 
-/** T181 — la voce del restore: la portano il modale e la riga due. */
+/** La voce del restore: la portano il modale e la riga due. */
 const RESTORE_VOICE = '^T restore';
 
 export type ComboList = {
-  /** Il nome della lista, scritto sopra le sue voci. */
   title: string;
   /** Una voce per tasto: il tasto, uno spazio, ciò che fa. */
   voices: string[];
 };
 
 export type DeckLegend = {
-  /** Le azioni che non dipendono da un pane: la riga in alto del modale. */
   general: ComboList;
-  /** Le azioni del pane sinistro: la lista task. */
   left: ComboList;
-  /** Le azioni del pane destro: le conversazioni. */
   right: ComboList;
 };
 
@@ -42,33 +38,33 @@ export type DeckLegend = {
 export function deckLegend(state: {
   /** `CANC` sul pane task pota in blocco invece della sola selezionata. */
   purgeBulk: boolean;
-  /** T155 — il progetto ha submodule: senza, `^U` non ha bersaglio. */
+  /** Il progetto ha submodule: senza, `^U` non ha bersaglio. */
   gitlink: boolean;
-  /** T181 — il bottone di restore è a schermo in testata: senza, `^T` non ha
+  /** Il bottone di restore è a schermo in testata: senza, `^T` non ha
    *  niente da riaprire. */
   restore: boolean;
-  /** T168 — le cifre in uso sulla riga launch (`launchDigitsOf`), nell'ordine
-   *  di lettura: con le `key` pinnate non sono più `1..N`. */
+  /** Le cifre in uso sulla riga launch (`launchDigitsOf`), nell'ordine
+   *  di lettura: con le `key` pinnate non sono `1..N`. */
   launchDigits: readonly string[];
 }): DeckLegend {
   const general = [
-    // T181/P5 — in TESTA, perché questa voce vale proprio nel momento in cui il
+    // In TESTA, perché questa voce vale proprio nel momento in cui il
     // deck si è appena riaperto: è il primo gesto che si vuole fare, non uno fra
     // venti.
     ...(state.restore ? [RESTORE_VOICE] : []),
     'tab vista',
     '←→ pane',
-    // T169 — il finder è la via d'accesso a ogni task, nascoste dai filtri
-    // comprese. Non legge la selezione del pane task (P6), come `^F`.
+    // Il finder è la via d'accesso a ogni task, nascoste dai filtri
+    // comprese. Non legge la selezione del pane task, come `^F`.
     'T trova',
     '^F cerca',
-    // T155 — la voce nomina il GESTO e non l'oggetto: «gitlink» da solo direbbe
+    // La voce nomina il GESTO e non l'oggetto: «gitlink» da solo direbbe
     // l'oggetto e non che il tasto lo allinea con un commit.
     ...(state.gitlink ? ['^U bumpa gitlink'] : []),
-    // T161 — l'OGGETTO e non il gesto, al contrario di `^U`: lì il tasto fa
+    // L'OGGETTO e non il gesto, al contrario di `^U`: lì il tasto fa
     // qualcosa, qui apre una pagina e basta.
     '^S azioni',
-    // T168 — l'OGGETTO, come `^S`: la pagina delle voci launch, con esito e
+    // L'OGGETTO, come `^S`: la pagina delle voci launch, con esito e
     // attributi. Sempre annunciata, anche senza voci: la pagina si apre comunque
     // e dice dove aggiungerle.
     '^L launch',
@@ -82,7 +78,7 @@ export function deckLegend(state: {
     left: voiceList('task', [
       '⏎ detail',
       '^K/^P/^R spawn',
-      // T112 — la voce nomina il BERSAGLIO, che cambia di taglia senza che cambi il
+      // La voce nomina il BERSAGLIO, che cambia di taglia senza che cambi il
       // tasto. Legge `purgeBulk`, la stessa condizione del ramo di apertura: una
       // voce che annunciasse «tutte» dove il tasto ne pota una sola sarebbe peggio
       // di nessuna voce.
@@ -100,7 +96,7 @@ export function deckLegend(state: {
       'CANC elimina',
       'p pin',
       'a priorità',
-      // T117 · D3 — «titolo» anche qui: è lo stesso valore che il detail chiede
+      // «titolo» anche qui: è lo stesso valore che il detail chiede
       // allo spawn. Rename di sola ETICHETTA: il dato resta `note` nel sidecar e
       // `--title-note` in deck-run.
       'N titolo',
@@ -114,7 +110,7 @@ function voiceList(title: string, voices: string[]): ComboList {
 }
 
 /**
- * T168 — la voce delle cifre. Un prefisso contiguo di `LAUNCH_DIGITS` si
+ * La voce delle cifre. Un prefisso contiguo di `LAUNCH_DIGITS` si
  * scrive come intervallo (`1-3`, e `1-9,0` a dieci slot); con le `key` pinnate
  * le cifre possono essere sparse, e allora si elencano.
  */
@@ -128,11 +124,11 @@ export function launchVoice(digits: readonly string[]): string[] {
 }
 
 /**
- * T194 — la legenda di RIGA DUE in modalità normale: la voce che apre il modale
+ * La legenda di RIGA DUE in modalità normale: la voce che apre il modale
  * delle combo e, col bottone di restore a schermo, `^T restore`.
  *
  * `^T` resta qui anche se il modale lo elenca: il bottone in testata non porta la
- * combo nel testo (P5 di T181), e vale appena il deck si è riaperto, cioè quando
+ * combo nel testo, e vale appena il deck si è riaperto, cioè quando
  * nessuno ha ancora motivo di aprire un modale per scoprirla.
  *
  * `H combo` sta in testa perché la riga tronca dalla coda: è la voce da cui si
@@ -164,7 +160,6 @@ export function comboRows(voices: readonly string[]): ComboRow[] {
 
 export type ComboSpan = { text: string; style: 'title' | 'key' | 'label' | 'separator' };
 
-/** Una riga del modale: i pezzi nell'ordine in cui si disegnano. */
 export type ComboLine = ComboSpan[];
 
 const VOICE_SEPARATOR = ' · ';
@@ -219,7 +214,6 @@ function generalLines(rows: ComboRow[], width: number): ComboLine[] {
 type ColumnShape = {
   title: string;
   rows: ComboRow[];
-  /** Larghezza della colonna dei tasti, misurata su tutte le voci della lista. */
   keyWidth: number;
   /** Larghezza minima della lista: la voce più larga, o il titolo. */
   width: number;

@@ -1,14 +1,13 @@
-// T204 — il MARCATORE di una chiusura chiesta, su Windows: il canale fra il deck
+// Il MARCATORE di una chiusura chiesta, su Windows: il canale fra il deck
 // che termina una conversazione e il wrapper della sua tab (`tab-wrapper.ts`).
 //
 // Su Windows `process.kill(pid)` termina `claude` di forza, e il processo esce
 // con un codice ≠ 0. Il wrapper esce col codice del figlio, e Windows Terminal
 // lascia aperta la tab di un programma uscito male (`closeOnExit: graceful` nel
 // profilo `loom-deck`): proprio ciò che serve davanti a un crash, con l'errore a
-// schermo (D3 di T176), e ciò che non serve davanti a una chiusura chiesta. Il
-// deck, prima di terminare, scrive un file nella temporanea; il wrapper, quando
-// il figlio esce, lo cerca, lo cancella, ed esce 0: la tab si chiude (P5
-// preflight).
+// schermo, e ciò che non serve davanti a una chiusura chiesta. Il deck, prima di
+// terminare, scrive un file nella temporanea; il wrapper, quando il figlio esce,
+// lo cerca, lo cancella, ed esce 0: la tab si chiude.
 //
 // Due nomi per la stessa chiusura, il pid e il `sessionId`: il wrapper conosce il
 // pid del figlio che ha lanciato e il `sessionId` dal proprio argv, il deck li
@@ -32,7 +31,6 @@ export const CLOSE_MARKER_TTL_MS = 60_000;
 
 const PREFIX = 'loom-deck-close-';
 
-/** I path dei marcatori di una chiusura: per pid e, se c'è, per `sessionId`. */
 export function closeMarkerPaths(pid: number | null, sessionId: string | null, dir: string = tmpdir()): string[] {
   const out: string[] = [];
   if (pid !== null && Number.isInteger(pid) && pid > 0) out.push(join(dir, `${PREFIX}${pid}`));

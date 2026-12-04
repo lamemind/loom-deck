@@ -1,10 +1,9 @@
-// T175 — il bash di Git for Windows: dove sta, e come lo riceve un `claude`
-// lanciato dal deck.
+// Il bash di Git for Windows: dove sta, e come lo riceve un `claude`
+// lanciato dal deck. Lo stesso bash esegue gli script `.sh` del plugin
+// (`scriptCommand`).
 //
-// T178 — lo stesso bash esegue gli script `.sh` del plugin (`scriptCommand`).
-//
-// Serve già qui e non solo agli script `.sh` del plugin, per il verdetto
-// 9 di T174: un `claude` che eredita il `PATH` di Git Bash esegue gli hook del
+// Serve anche a `claude`, e non solo agli script `.sh` del plugin: un `claude`
+// che eredita il `PATH` di Git Bash esegue gli hook del
 // plugin in PowerShell — `cat` diventa `Get-Content`, lo script `.sh` una
 // stringa stampata — e la task non arriva in contesto. Con
 // `CLAUDE_CODE_GIT_BASH_PATH` nell'env, la variabile con cui Claude Code sceglie
@@ -27,17 +26,15 @@ export const GIT_BASH_ENV = 'CLAUDE_CODE_GIT_BASH_PATH';
 const MAX_UP = 3;
 
 /**
- * Il bash di Git, o `null`.
- *
- * Cascata (P6 preflight): la variabile, se impostata e se il file esiste — è la
+ * Cascata: la variabile, se impostata e se il file esiste — è la
  * scelta esplicita di chi ha configurato Claude Code; poi ogni `git.exe` del
  * `PATH`, nell'ordine,
  * risalendo da lì fino a trovare `bin\bash.exe`. Mai `bash` dal `PATH`: Git
  * aggiunge solo `Git\cmd`, e `C:\Windows\System32\bash.exe` è il lanciatore di
  * WSL. Mai un path cablato: Git può stare fuori da `C:\Program Files\Git`
- * (sulla macchina di T174 sta in `C:\Dev\Tools\Git`).
+ * (per esempio in `C:\Dev\Tools\Git`).
  *
- * T178 — una variabile che punta a un file che non c'è non chiude la cascata:
+ * Una variabile che punta a un file che non c'è non chiude la cascata:
  * restituita così, accenderebbe le funzioni che il bash richiede (`REQUIRES` in
  * `platform.ts`) con un interprete che non parte, e l'indicatore del gitlink
  * direbbe `?` invece di `n/d` con la causa.
@@ -74,17 +71,16 @@ export function gitBash(): string | null {
   return cached;
 }
 
-/** Come si lancia un processo: l'eseguibile e i suoi argomenti. */
 export interface ScriptCommand {
   cmd: string;
   args: string[];
 }
 
 /**
- * T178 — come si esegue uno script `.sh` del plugin, o `null` se qui non si può.
+ * Come si esegue uno script `.sh` del plugin, o `null` se qui non si può.
  *
  * Su Linux lo script si lancia da sé: lo shebang `#!/bin/bash` e l'exec bit
- * scelgono l'interprete, come prima di T178 (P2 preflight). Su win32 nessuno dei
+ * scelgono l'interprete. Su win32 nessuno dei
  * due vale, e l'interprete è il bash di Git (`gitBash`), con lo script come primo
  * argomento; senza bash di Git lo script non si può eseguire, e il chiamante lo
  * tratta come la funzione spenta.
@@ -110,9 +106,6 @@ export function scriptCommand(
 }
 
 /**
- * L'env di uno script del plugin lanciato dal deck: quello del deck, con
- * `PROJECT_ROOT` sulla root del progetto del deck.
- *
  * Gli script cercano la root con `lw_find_project_root`, dove `PROJECT_ROOT`
  * batte la cartella di lavoro. Un deck che la eredita da una shell o da una
  * conversazione di un altro progetto farebbe lavorare lo script su quel
@@ -135,8 +128,7 @@ export function projectRootEnv(
  * L'env di un `claude` lanciato dal deck.
  *
  * Su win32, quello del deck più `CLAUDE_CODE_GIT_BASH_PATH` quando non c'è già e
- * il bash si trova; senza bash il figlio parte con l'env del deck, come prima.
- * Altrove `undefined`, cioè l'env ereditato di `spawn`: nessun cambio su Linux.
+ * il bash si trova; negli altri casi `undefined`, cioè l'env ereditato di `spawn`.
  */
 export function claudeEnv(
   platform: NodeJS.Platform = process.platform,

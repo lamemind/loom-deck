@@ -1,5 +1,6 @@
-// T136 — data dell'ultimo commit che ha toccato ogni task file, in UNA
-// passata di `git log` invece di uno spawn per file (vedi Description T136).
+// Data dell'ultimo commit che ha toccato ogni task file, in UNA
+// passata di `git log` invece di uno spawn per file
+// (runtime/reference/loom-deck/loom-deck-commit-times.md).
 //
 // `--format=#%ct` mette un prefisso che nessun path porta: la riga vuota
 // compare anche FRA il timestamp e i path (non solo a fine blocco), quindi non
@@ -25,18 +26,18 @@ const TASK_FILE_RE = /^(T\d+)-.*\.md$/;
 const EMPTY_MAP: ReadonlyMap<string, number> = new Map();
 
 /**
- * T153 — gate module-level: `git log` gira solo se lo sha di HEAD è cambiato
+ * Gate module-level: `git log` gira solo se lo sha di HEAD è cambiato
  * dall'ultima chiamata su questa stessa coppia (tasksDir, projectRoot). Le
- * date di ultimo commit cambiano SOLO se HEAD si muove (§Implementation
- * Notes T153): uno sha non risolvibile degrada come degradava il log, mai un
- * throw. `key` tiene le due coppie separate — un test che passa tmpdir
- * diversi a chiamate successive non deve leggere la cache dell'altro.
+ * date di ultimo commit cambiano SOLO se HEAD si muove; con uno sha non
+ * risolvibile il gate viene saltato, mai un throw. `key` tiene le due coppie
+ * separate — un test che passa tmpdir diversi a chiamate successive non deve
+ * leggere la cache dell'altro.
  */
 let cache: { key: string; sha: string; map: ReadonlyMap<string, number> } | null = null;
 let logSpawns = 0;
 
-/** T153/DLV6 — quante volte è partito lo spawn COSTOSO (`git log`), non il
- *  gate. Il gate (`rev-parse`) gira a ogni chiamata per costruzione: contarlo
+/** Quante volte è partito lo spawn COSTOSO (`git log`), non il
+ *  gate. Il gate gira a ogni chiamata per costruzione: contarlo
  *  renderebbe il numero inutile a dimostrare il no-op. */
 export function commitLogSpawnCount(): number {
   return logSpawns;
@@ -44,7 +45,7 @@ export function commitLogSpawnCount(): number {
 
 let headSpawns = 0;
 
-/** T191 — quante volte il gate ha dovuto chiedere lo sha a `git rev-parse`
+/** Quante volte il gate ha dovuto chiedere lo sha a `git rev-parse`
  *  invece di leggerlo dal filesystem. Su un repo ordinario resta fermo: è il
  *  numero che dimostra «nessun processo per tick». */
 export function headSpawnCount(): number {
@@ -82,7 +83,6 @@ async function findGitDir(start: string): Promise<string | null> {
         return m ? resolve(dir, m[1]!.trim()) : null;
       }
     } catch {
-      // nessun `.git` qui: si sale
     }
     const parent = dirname(dir);
     if (parent === dir) return null;
@@ -107,7 +107,7 @@ async function readRef(gitDir: string, commonDir: string, refname: string): Prom
 }
 
 /**
- * T191 — lo sha di HEAD letto dal filesystem, senza processi: `.git` (o il
+ * Lo sha di HEAD letto dal filesystem, senza processi: `.git` (o il
  * gitdir che il file `.git` nomina), `HEAD`, il ref che HEAD nomina nella
  * cartella comune (`commondir` di un worktree), `packed-refs`. `null` = il
  * filesystem non basta: unborn branch, reftable, file a metà scrittura, env che
@@ -139,11 +139,11 @@ export async function headShaFromFs(projectRoot: string): Promise<string | null>
 }
 
 /**
- * Lo sha di HEAD per il gate. T191: dal filesystem, perché su Windows un
- * `git rev-parse HEAD` lanciato da node sono due processi e circa un decimo di
- * secondo di CPU, e il gate gira a ogni tick. Quando il filesystem non risolve,
- * decide git, come prima di T191: il ripiego costa come il gate di T153, mai
- * di più, e non produce mai uno sha diverso da quello di git.
+ * Lo sha di HEAD per il gate. Dal filesystem, perché su Windows un
+ * `git rev-parse HEAD` lanciato da node sono due processi, e il gate gira a
+ * ogni tick. Quando il filesystem non risolve, decide git: il ripiego costa
+ * un `git rev-parse`, mai di più, e non produce mai uno sha diverso da quello
+ * di git.
  */
 async function headSha(projectRoot: string): Promise<string | null> {
   const fromFs = await headShaFromFs(projectRoot);
@@ -180,7 +180,7 @@ export function parseCommitLog(output: string): Map<string, number> {
     const idm = TASK_FILE_RE.exec(basename(line));
     if (!idm) continue;
     const id = idm[1]!;
-    if (!out.has(id)) out.set(id, epoch); // primo hit = il più recente
+    if (!out.has(id)) out.set(id, epoch);
   }
   return out;
 }
@@ -195,11 +195,9 @@ export function parseCommitLog(output: string): Map<string, number> {
  * `desc` finiscono in coda — dove un timestamp assente e uno vecchio si
  * confonderebbero.
  *
- * T153 — gate sullo sha di HEAD, letto dal filesystem da T191 (`headSha`:
- * nessun processo per tick, `git rev-parse` solo dove il filesystem non
- * basta): a sha invariato torna la STESSA istanza di mappa, non una ricostruita — è
- * ciò che rende inutile il confronto per firma in `useCommitTimes` (P1
- * preflight).
+ * Gate sullo sha di HEAD (`headSha`): a sha invariato torna la STESSA istanza
+ * di mappa, non una ricostruita — è ciò che rende inutile il confronto per
+ * firma in `useCommitTimes`.
  */
 export async function commitTimes(
   tasksDir: string,

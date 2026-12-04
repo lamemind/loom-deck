@@ -1,7 +1,5 @@
-// Fase ACQUISIZIONE DATI: i cinque hook che portano dentro il componente ciò
-// che sta fuori — dimensioni del terminale, tasks.md, sessioni del progetto,
-// task archiviabili, task file selezionato. Ognuno possiede la propria cadenza
-// di refresh e non sa nulla della vista che li consuma.
+// Gli hook che portano dentro il componente ciò che sta fuori: ognuno possiede
+// la propria cadenza di refresh e non sa nulla della vista che li consuma.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStdout } from 'ink';
 import { statSync } from 'node:fs';
@@ -24,8 +22,6 @@ import {
 import { POLL_MS } from './model.js';
 import { isAvailable } from './platform.js';
 
-// Dimensioni del terminale, live sul resize.
-//
 // Non è una comodità di layout: senza `rows` il frame non ha tetto, e un frame
 // più alto del terminale fa cadere Ink nel ramo `clearTerminal` (ink.js:121)
 // che su VTE/Ptyxis riversa ogni redraw nello scrollback.
@@ -48,8 +44,7 @@ export function useTerminalSize() {
   return size;
 }
 
-// Carica tasks.md e lo ri-legge quando cambia sotto (poll su mtime). Poll
-// (non fs.watch) perché i writer di tasks.md — checkpoint-task/create-task —
+// Poll su mtime (non fs.watch) perché i writer di tasks.md — checkpoint-task/create-task —
 // riscrivono il file (probabile replace atomico), che rompe il watch sull'inode
 // originale; statSync(path) segue sempre il file corrente al path.
 export function useTasks(tasksPath: string) {
@@ -61,7 +56,7 @@ export function useTasks(tasksPath: string) {
     const reload = () => {
       try {
         const mtime = statSync(tasksPath).mtimeMs;
-        if (mtime === lastMtime) return; // invariato → niente re-read
+        if (mtime === lastMtime) return;
         lastMtime = mtime;
         setTasks(loadTasks(tasksPath));
         setLoadError('');
@@ -80,15 +75,15 @@ export function useTasks(tasksPath: string) {
 }
 
 /**
- * T136 — data dell'ultimo commit di ogni task file, per la chiave di sort
- * `commit`. D1 (preflight): sullo STESSO poll di `tasks.md` (`POLL_MS`), non
+ * Data dell'ultimo commit di ogni task file, per la chiave di sort
+ * `commit`, sullo STESSO poll di `tasks.md` (`POLL_MS`), non
  * su una scala propria come `useArchivable`.
  *
- * T153 — `commitTimes` gatea da sé sullo sha di HEAD (davanti allo spawn
- * caro del log, vedi `commit-times.ts`; letto dal filesystem da T191) e a sha invariato torna la STESSA
- * istanza di mappa. L'hook confronta quindi per IDENTITÀ, non più per firma
- * ricostruita: la firma evitava solo il re-render, il gate a monte evita il
- * lavoro. `lastMtime` in `useTasks` resta il gemello sullo stesso schema.
+ * `commitTimes` gatea da sé sullo sha di HEAD (davanti allo spawn
+ * caro del log, vedi `commit-times.ts`) e a sha invariato torna la STESSA
+ * istanza di mappa. L'hook confronta quindi per IDENTITÀ, non per firma
+ * ricostruita: la firma eviterebbe solo il re-render, il gate a monte evita il
+ * lavoro. `lastMtime` in `useTasks` è il gemello sullo stesso schema.
  */
 export function useCommitTimes(tasksDir: string, projectRoot: string): ReadonlyMap<string, number> {
   const [commitAt, setCommitAt] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -116,15 +111,15 @@ export function useCommitTimes(tasksDir: string, projectRoot: string): ReadonlyM
 }
 
 /**
- * T67 — mappa cappello/figlie (`**Parent Task**`, `Size: Epic`), sullo STESSO
+ * Mappa cappello/figlie (`**Parent Task**`, `Size: Epic`), sullo STESSO
  * poll di `tasks.md` e non su una scala propria.
  *
- * T153 — `scanEpicHierarchy` gatea da sé sulla mtime massima dei task file
+ * `scanEpicHierarchy` gatea da sé sulla mtime massima dei task file
  * (davanti al read+parse caro, vedi `epic-hierarchy.ts`) e a mtime invariata
  * torna la STESSA istanza: la parentela editata a mano dentro un file già in
  * tabella resta vista, perché il gate è sulla mtime e non sugli id. L'hook
- * confronta quindi per IDENTITÀ, non più per firma ricostruita, gemello di
- * `useCommitTimes` per lo stesso motivo (P1 preflight).
+ * confronta quindi per IDENTITÀ, non per firma ricostruita, gemello di
+ * `useCommitTimes` per lo stesso motivo.
  */
 export function useEpicHierarchy(tasksDir: string): EpicHierarchy {
   const [hierarchy, setHierarchy] = useState<EpicHierarchy>(EMPTY_EPIC_HIERARCHY);
@@ -150,7 +145,7 @@ export function useEpicHierarchy(tasksDir: string): EpicHierarchy {
 // re-render inutile con una signature (sessionId:ts + binding entries): setState
 // solo quando cambia davvero qualcosa.
 //
-// T162 — è anche il posto dove il deck RIEMPIE I BUCHI dei campi derivati del
+// È anche il posto dove il deck RIEMPIE I BUCHI dei campi derivati del
 // sidecar (`title`, `model`): qui le due fonti sono già in mano nello stesso
 // giro, la corrente (le `Session`) e quella su disco (l'indice). Il `core` del
 // progetto arriva per argomento e non si rilegge qui: la stessa derivazione
@@ -158,7 +153,7 @@ export function useEpicHierarchy(tasksDir: string): EpicHierarchy {
 // titolo scritto nel sidecar una stringa diversa da quella che la lista toglie
 // dalle proprie righe.
 //
-// T181 — ed è il posto dove CONVERGE la marca `live` del sidecar, per la stessa
+// Ed è il posto dove CONVERGE la marca `live` del sidecar, per la stessa
 // ragione: l'insieme vivo e la marca su disco sono in mano nello stesso giro.
 export function useSessions(projectRoot: string, core: string | null) {
   const [state, setState] = useState<{
@@ -169,7 +164,7 @@ export function useSessions(projectRoot: string, core: string | null) {
     notes: Map<string, string>;
     priority: Set<string>;
     live: Map<string, LiveSession>;
-    /** T206 — i turni headless in corso, accanto alle tab vive e mai dentro
+    /** I turni headless in corso, accanto alle tab vive e mai dentro
      *  `live`: chi legge `live` presuppone una tab. */
     headless: Map<string, LiveSession>;
     liveMarks: Map<string, number>;
@@ -186,18 +181,18 @@ export function useSessions(projectRoot: string, core: string | null) {
     liveMarks: new Map(),
     restoring: false,
   });
-  // T50 — pin/unpin scrive il sidecar e vuole feedback IMMEDIATO, non al
+  // Pin/unpin scrive il sidecar e vuole feedback IMMEDIATO, non al
   // prossimo tick del poll (1.5s): la reload è esposta via ref così il toggle la
   // richiama senza risottoscrivere l'intervallo.
   const reloadRef = useRef<() => void>(() => {});
-  // T181 — le conversazioni che il restore sta riaprendo, con la scadenza della
+  // Le conversazioni che il restore sta riaprendo, con la scadenza della
   // tenuta. In un ref e non nell'effect perché chi le scrive è un gesto
   // (`holdLive`, dal restore), non il giro del poll.
   const holds = useRef(new Map<string, number>());
 
   useEffect(() => {
     let lastSig = '';
-    // T181 — l'isteresi del ritiro (P3 preflight): le marcate viste mancare al
+    // L'isteresi del ritiro: le marcate viste mancare al
     // giro precedente. È l'unico stato in memoria della convergenza, e parte
     // vuoto a ogni avvio: un deck che riparte senza vive non scrive niente, e
     // con delle vive rimisura da capo — un ritiro ritardato di un tick, mai perso.
@@ -223,15 +218,15 @@ export function useSessions(projectRoot: string, core: string | null) {
           orchestratorHanded: new Set(),
         };
       }
-      // T62 — le vive stanno sullo STESSO tick delle altre fonti, non su una
+      // Le vive stanno sullo STESSO tick delle altre fonti, non su una
       // scala propria come `useArchivable`: `status` cambia a ogni turno, quindi
       // un refresh più lento mostrerebbe `idle` su una sessione che lavora.
       // Il try è separato perché il registry è una fonte indipendente: se manca
       // (versione del CLI che non lo scrive) la lista deve restare, senza vive.
-      // T175 — dove la liveness manca non si interroga nemmeno il registry: la
+      // Dove la liveness manca non si interroga nemmeno il registry: la
       // mappa vuota è il dato onesto, e chi ne dipende per una guardia (`CANC`)
       // legge la mappa delle funzioni, non questa.
-      // T206 — tab e turni headless nella stessa lettura del registry: due mappe
+      // Tab e turni headless nella stessa lettura del registry: due mappe
       // da due letture potrebbero vedere lo stesso processo in tutte e due, o in
       // nessuna, se il turno parte o finisce fra l'una e l'altra.
       let live: Map<string, LiveSession>;
@@ -245,7 +240,7 @@ export function useSessions(projectRoot: string, core: string | null) {
         headless = new Map();
       }
       const { bindings, forkOf, pinned, notes, priority } = index;
-      // T162 — i campi derivati delle PINNATE, allineati prima della signature.
+      // I campi derivati delle PINNATE, allineati prima della signature.
       //
       // Gira a ogni giro e non solo al cambio di stato, perché il buco può
       // nascere senza che nulla nel deck si muova: a pinnare può essere compass,
@@ -272,7 +267,7 @@ export function useSessions(projectRoot: string, core: string | null) {
         models: index.models,
         core,
       });
-      // T181 — la marca `live`: il piano dei buchi, poi la scrittura. Fuori dal
+      // La marca `live`: il piano dei buchi, poi la scrittura. Fuori dal
       // gate della signature come i campi derivati sopra, e per la stessa
       // ragione: un append fallito si ritenta al giro dopo, e la signature
       // invariata non lo farebbe mai ripartire.
@@ -324,7 +319,7 @@ export function useSessions(projectRoot: string, core: string | null) {
         liveSig(live) +
         '#' +
         liveSig(headless) +
-        // T181 — la marca e il restore in corso decidono il bottone in testata.
+        // La marca e il restore in corso decidono il bottone in testata.
         '#' +
         [...liveMarks.entries()].map(([k, v]) => `${k}@${v}`).sort().join(',') +
         (restoring ? '#restoring' : '');
@@ -339,7 +334,7 @@ export function useSessions(projectRoot: string, core: string | null) {
   }, [projectRoot, core]);
 
   /**
-   * T181 — tiene fuori dal ritiro le conversazioni che il restore sta per
+   * Tiene fuori dal ritiro le conversazioni che il restore sta per
    * riaprire, per `RESTORE_HOLD_MS` da adesso. Il restore la chiama due volte:
    * su tutte all'avvio, così il bottone sparisce subito e un secondo `^T` non
    * riapre tutto una seconda volta; e su ognuna quando parte la sua tab, così la
@@ -354,7 +349,7 @@ export function useSessions(projectRoot: string, core: string | null) {
   return { ...state, reload: () => reloadRef.current(), holdLive };
 }
 
-// T61 — conteggio delle Done oltre soglia, su una scala di refresh TUTTA SUA.
+// Conteggio delle Done oltre soglia, su una scala di refresh TUTTA SUA.
 //
 // Non è appeso a POLL_MS (1,5s) come tasks.md e le sessioni: l'età di una task
 // cambia una volta al giorno, e ogni giro costa la lettura di N task file più
@@ -370,7 +365,7 @@ export function useSessions(projectRoot: string, core: string | null) {
 // di tasks.md, e usarlo come dipendenza rimetterebbe lo scan sul tick da 1,5s
 // per la via di dietro.
 //
-// T100 — tiene gli ID e non più il conteggio: `archiviabili` è una vista del
+// Tiene gli ID e non il conteggio: `archiviabili` è una vista del
 // pane, quindi servono le righe. Il contatore dell'header è `.size` dello stesso
 // insieme che disegna la lista — un numero e una lista che non possono divergere.
 export function useArchivable(doneSig: string, tasksDir: string, projectRoot: string, days: number) {
@@ -399,8 +394,8 @@ export function useArchivable(doneSig: string, tasksDir: string, projectRoot: st
   return ids;
 }
 
-// Legge il task file della task selezionata (Q1+B T20). On-id-change: navigare
-// con ↑↓ ricarica il dettaglio; leggere un singolo file 4-9KB è I/O triviale,
+// On-id-change: navigare
+// con ↑↓ ricarica il dettaglio; leggere un singolo task file è I/O triviale,
 // niente debounce serve per la tastiera. Il refresh del contenuto a file fermo
 // (es. checkpoint aggiorna Progress) è lasciato al prossimo cambio selezione.
 export function useTaskDetail(tasksDir: string, id: string | undefined) {
@@ -412,7 +407,7 @@ export function useTaskDetail(tasksDir: string, id: string | undefined) {
 }
 
 /**
- * T161 — gli OVERRIDE di spawn del progetto, tenuti vivi per la durata del deck.
+ * Gli OVERRIDE di spawn del progetto, tenuti vivi per la durata del deck.
  *
  * Lettura una volta al mount, e da lì in poi lo stato in memoria è la fonte: la
  * pagina delle azioni è l'unico scrittore, e rileggere il file a ogni tick del
@@ -461,7 +456,7 @@ export function useSpawnConfig({
 export type SpawnConfig = ReturnType<typeof useSpawnConfig>;
 
 /**
- * T168 — le voci `launch[]` del progetto coi loro attributi, e il saver con cui
+ * Le voci `launch[]` del progetto coi loro attributi, e il saver con cui
  * la pagina `^L` li riscrive. Gemello di `useSpawnConfig`: lette una volta per
  * vita del deck, avvisi al mount una volta sola, e dopo `w` si ricarica dal
  * disco quello che si è appena scritto — ciò che la riga launch e la pagina

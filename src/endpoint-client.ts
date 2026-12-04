@@ -1,9 +1,8 @@
-// T204 — lo SCAMBIO col deck, lato client: una connessione, una riga di
-// richiesta, una riga di risposta. Lo usano i due comandi del pacchetto che
-// parlano con l'endpoint, `loom-deck-spawn` (T196) e `loom-deck-close` (T204)
-// (P6 preflight): due copie del trasporto darebbero due classificazioni diverse
-// degli stessi errori, e la skill che legge le uscite non saprebbe più cosa vuol
-// dire un 3.
+// Lo SCAMBIO col deck, lato client: una connessione, una riga di richiesta, una
+// riga di risposta. Lo usano i due comandi del pacchetto che parlano con
+// l'endpoint, `loom-deck-spawn` e `loom-deck-close`: due copie del trasporto
+// darebbero due classificazioni diverse degli stessi errori, e la skill che legge
+// le uscite non saprebbe più cosa vuol dire un 3.
 import net from 'node:net';
 import { addressProblem, type Endpoint, type EndpointRequest } from './spawn-endpoint.js';
 
@@ -21,13 +20,11 @@ export interface ClientIo {
   stdout: (s: string) => void;
   stderr: (s: string) => void;
   timeoutMs?: number;
-  /** L'orologio, per i minuti che mancano a una scadenza (T229). Assente =
+  /** L'orologio, per i minuti che mancano a una scadenza. Assente =
    *  `Date.now`. */
   now?: () => number;
 }
 
-/** L'esito di uno scambio: la risposta del deck, nessuno in ascolto, o un
- *  guasto della connessione. */
 export type Outcome<R> = { reply: R } | { unreachable: string } | { failed: string };
 
 /** Errori di connessione che vogliono dire «nessuno ascolta qui»: niente file
@@ -80,7 +77,6 @@ function parseReply<R extends { ok: boolean }>(line: string): Outcome<R> {
     const r = JSON.parse(line) as R;
     if (r && typeof r === 'object' && typeof r.ok === 'boolean') return { reply: r };
   } catch {
-    // sotto
   }
   return { failed: `risposta del deck illeggibile: ${line.slice(0, 200)}` };
 }

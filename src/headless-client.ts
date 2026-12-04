@@ -1,8 +1,8 @@
-// T205 — `loom-deck-headless`, la riga di comando del turno headless: tre
+// `loom-deck-headless`, la riga di comando del turno headless: tre
 // sottocomandi, `open`, `reply`, `status`.
 //
 // Un comando a sé del pacchetto, accanto a `loom-deck-spawn` e
-// `loom-deck-close` (D1 preflight), e non un verbo dell'endpoint: un canale
+// `loom-deck-close`, e non un verbo dell'endpoint: un canale
 // headless non deve dipendere dalla TUI accesa, né da un socket che un deck
 // riavviato può lasciare orfano. Qui i sottocomandi sono ammessi: il comando è
 // nuovo, e su un pacchetto che non lo ha risponde «command not found».
@@ -70,7 +70,6 @@ Uscite  open, reply  0 turno avviato · 1 rifiuto · 2 errore d'uso
 /** Tetto di `--wait`: oltre l'ora è un errore di battitura. */
 export const WAIT_MAX_S = 3600;
 
-/** Le uscite di `status`, per classe d'esito. */
 export const STATUS_EXIT: Readonly<Record<Outcome['cls'], number>> = {
   'turno chiuso': 0,
   errore: 1,
@@ -102,7 +101,7 @@ type Parsed =
 const CLIENT_VALUE_OPTIONS = new Set(['--model', '--note', '--orchestrator', '--root']);
 
 /**
- * T245 — l'argv di `open`: `--context` qui, il resto a `parseClientArgs`.
+ * L'argv di `open`: `--context` qui, il resto a `parseClientArgs`.
  *
  * `--context` è di `loom-deck-headless` soltanto: `parseClientArgs` è anche il
  * parser di `loom-deck-spawn`, dove il prompt lo compone il deck e un testo
@@ -148,7 +147,6 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!;
     if (a === '-h' || a === '--help') return { help: true };
-    // Dopo `--` tutto è messaggio, anche una parola che comincia con `--`.
     if (a === '--') {
       positional.push(...rest.slice(i + 1));
       break;
@@ -281,7 +279,6 @@ function seconds(ms: number): string {
   return `${Math.round(ms / 1000)} s`;
 }
 
-/** L'esito in righe, per chi lo legge: l'orchestrator o l'utente. */
 export function statusText(st: HeadlessState, o: Outcome, now: Date): string {
   const lines = [
     `sessionId: ${st.sessionId}`,

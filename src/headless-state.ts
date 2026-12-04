@@ -1,7 +1,7 @@
-// T205 — lo STATO di un turno headless su disco, e il suo ESITO.
+// Lo STATO di un turno headless su disco, e il suo ESITO.
 //
 // Un turno headless è un processo `claude -p` staccato: chi lo lancia torna
-// subito (P2 preflight) e non resta nessun padre ad aspettarne la fine. L'esito
+// subito e non resta nessun padre ad aspettarne la fine. L'esito
 // lo scrive quindi il processo stesso, nel file su cui il lanciatore gli ha
 // rediretto lo stdout (`--output-format json`: un solo oggetto, l'evento
 // `result`, scritto a turno finito). Accanto, il file di stato che il
@@ -9,7 +9,7 @@
 //
 // Sede: `<root>/.claude/loom/headless/`, accanto al sidecar
 // `session-tasks.jsonl` e come lui fuori da git. Tre file per conversazione,
-// riscritti a ogni turno — la storia dei turni sta nel transcript. T206 — li
+// riscritti a ogni turno — la storia dei turni sta nel transcript. Li
 // toglie l'`open` successivo quando il turno è finito da più di sette giorni o
 // il transcript non c'è più (`pruneHeadless`), e `CANC` nel deck insieme al
 // transcript:
@@ -17,7 +17,7 @@
 //   <sessionId>.out.json  lo stdout di claude: l'evento `result`
 //   <sessionId>.err       lo stderr di claude
 //
-// L'esito ha tre classi meccaniche più «in corso» (P3 preflight): se un turno
+// L'esito ha tre classi meccaniche più «in corso»: se un turno
 // chiuso sia una domanda o una fine lo giudica chi legge il testo finale, non
 // un pattern su `D{N}` o 🚦 che sbaglierebbe in silenzio alla prima skill che
 // cambia forma.
@@ -41,13 +41,12 @@ export function errPath(root: string, sessionId: string): string {
   return join(headlessDir(root), `${sessionId}.err`);
 }
 
-/** T206 — i tre file di una conversazione headless, nell'ordine di nascita. */
 export function headlessFiles(root: string, sessionId: string): string[] {
   return [statePath(root, sessionId), outPath(root, sessionId), errPath(root, sessionId)];
 }
 
 /**
- * T206 — l'ultimo momento in cui uno dei tre file è stato scritto, in ms; `0`
+ * L'ultimo momento in cui uno dei tre file è stato scritto, in ms; `0`
  * se non ce n'è nessuno. Lo stato nasce al lancio, l'esito e lo stderr li
  * scrive il processo fino all'uscita: su un turno finito è l'ora della fine.
  */
@@ -63,7 +62,7 @@ export function headlessTouchedMs(root: string, sessionId: string): number {
   return last;
 }
 
-/** T206 — toglie i tre file di una conversazione headless; quanti c'erano. */
+/** Toglie i tre file di una conversazione headless; quanti c'erano. */
 export function dropHeadlessState(root: string, sessionId: string): number {
   let removed = 0;
   for (const path of headlessFiles(root, sessionId)) {
@@ -103,7 +102,7 @@ export interface HeadlessState {
   prompt: string;
   /** Il processo non è partito: il motivo. */
   launchError?: string;
-  /** T220 — l'orchestrator di QUESTO turno, come `LOOM_ORCHESTRATOR`: dichiarato
+  /** L'orchestrator di QUESTO turno, come `LOOM_ORCHESTRATOR`: dichiarato
    *  dall'`open` o dal `reply` che lo ha avviato. Assente se nessuno. */
   orchestrator?: string;
 }
@@ -131,8 +130,6 @@ export function readState(root: string, sessionId: string): HeadlessState | null
   }
 }
 
-/** Gli id delle conversazioni con uno stato headless, che cominciano con
- *  `prefix`. */
 export function headlessIds(root: string, prefix = ''): string[] {
   let files: string[];
   try {
@@ -227,8 +224,6 @@ function toResult(r: Record<string, unknown>): TurnResult {
   };
 }
 
-/** L'input di uno strumento in una riga: il comando di Bash, il path di un
- *  file, altrimenti il JSON. */
 function describeInput(input: unknown): string {
   if (!input || typeof input !== 'object') return '';
   const o = input as Record<string, unknown>;
@@ -242,7 +237,6 @@ function oneLine(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/** Le quattro classi dell'esito. */
 export type OutcomeClass = 'in corso' | 'turno chiuso' | 'permesso negato' | 'errore';
 
 export interface Outcome {

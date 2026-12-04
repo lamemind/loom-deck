@@ -1,4 +1,4 @@
-// T196 — dalla RICHIESTA allo spawn: una richiesta arrivata sull'endpoint
+// Dalla RICHIESTA allo spawn: una richiesta arrivata sull'endpoint
 // diventa la stessa chiamata che parte dal tasto del deck.
 //
 // Il percorso è quello di `spawnForTask` (`actions.ts`), non una sua copia: la
@@ -36,8 +36,8 @@ import type { WindowCheck } from './window-check.js';
 export const ANNOUNCE_TIMEOUT_MS = 15_000;
 
 /** Ciò che serve a risolvere una richiesta in un'azione di catalogo: la task, il
- *  suo file, la terna dell'azione. Lo usano l'endpoint e `loom-deck-headless`
- *  (T205), che apre lo stesso turno senza una tab. */
+ *  suo file, la terna dell'azione. Lo usano l'endpoint e `loom-deck-headless`,
+ *  che apre lo stesso turno senza una tab. */
 export interface SpawnPlanDeps {
   /** La task ha una riga in `tasks.md`. */
   taskExists: (id: string) => boolean;
@@ -51,8 +51,8 @@ export interface SpawnRequestDeps extends SpawnPlanDeps {
   /** Il motivo per cui lo spawn è spento su questa piattaforma, o `null`. */
   spawnOff: () => string | null;
   /** Lo spawn del tasto: sidecar, poi `deck-run`. `null` se rifiutato.
-   *  T220 — `orchestrator` è l'orchestrator che chiede, già verificata, o `null`.
-   *  T229 — `sessionId` è quello già annunciato da una richiesta in coda;
+   *  `orchestrator` è l'orchestrator che chiede, già verificato, o `null`.
+   *  `sessionId` è quello già annunciato da una richiesta in coda;
    *  assente = lo sceglie lo spawn. */
   spawn: (
     id: string,
@@ -62,22 +62,22 @@ export interface SpawnRequestDeps extends SpawnPlanDeps {
     orchestrator: OrchestratorOrigin | null,
     sessionId?: string,
   ) => { sessionId: string; spawned: Spawned } | null;
-  /** T198 — la finestra in focus è del progetto? Assente = nessun controllo,
+  /** La finestra in focus è del progetto? Assente = nessun controllo,
    *  dove la piattaforma non ce l'ha (`windowCheck` in `platform.ts`). Gira
    *  dopo le verifiche della richiesta e prima dello spawn: un `no` non apre
    *  la tab e non scrive il binding nel sidecar, che scrive `spawn`. */
   windowCheck?: () => Promise<WindowCheck>;
-  /** T221 — scrive la marca `origin: orchestrator` sull'orchestrator che passa le consegne,
+  /** Scrive la marca `origin: orchestrator` sull'orchestrator che passa le consegne,
    *  dopo lo spawn vero del successore. Assente = nessuna marca. */
   markHandoff?: (sessionId: string) => void;
-  /** T229 — la coda degli spawn (`spawn-queue.ts`): sul `no` del controllo la
-   *  richiesta va in coda invece di essere rifiutata. Assente = rifiuto, come
-   *  in T198. T234 — anche a schermo bloccato, con la causa `locked`. */
+  /** La coda degli spawn (`spawn-queue.ts`): sul `no` del controllo la
+   *  richiesta va in coda invece di essere rifiutata, e anche a schermo bloccato,
+   *  con la causa `locked`. Assente = rifiuto. */
   queue?: { enqueue: (req: SpawnRequest, plan: OkPlan, cause?: QueueCause) => Promise<SpawnReply> };
   announceTimeoutMs?: number;
 }
 
-/** T220 — l'orchestrator che chiede uno spawn: l'id del perimetro orchestrabile, che diventa
+/** L'orchestrator che chiede uno spawn: l'id del perimetro orchestrabile, che diventa
  *  `LOOM_ORCHESTRATOR`, e il `sessionId` dell'orchestrator quando il client lo conosce. I
  *  due finiscono nel sidecar (`appendOrchestrator`) come provenienza. */
 export interface OrchestratorOrigin {
@@ -95,7 +95,7 @@ export type SpawnPlan =
       note: string;
       prompt: string;
       orchestrator: OrchestratorOrigin | null;
-      /** T221 — l'orchestrator che passa le consegne, da marcare `origin: orchestrator`
+      /** L'orchestrator che passa le consegne, da marcare `origin: orchestrator`
        *  allo spawn del successore; solo col kind `orchestrator`. */
       handoff?: string;
     }
@@ -115,12 +115,12 @@ export async function handleSpawnRequest(req: SpawnRequest, deps: SpawnRequestDe
   // spawn che avverrebbe davvero.
   const check = deps.windowCheck ? await deps.windowCheck() : { ok: true as const };
   if ('refuse' in check) {
-    // T229 — il `no` mette in coda: la tab nasce al ritorno del focus, e la
+    // Il `no` mette in coda: la tab nasce al ritorno del focus, e la
     // risposta porta subito il `sessionId` che avrà la conversazione.
     if (deps.queue) return deps.queue.enqueue(req, plan);
     return { ok: false, reason: check.refuse };
   }
-  // T234 — schermo bloccato con compass abilitato: nessuna tab, che nascerebbe
+  // Schermo bloccato con compass abilitato: nessuna tab, che nascerebbe
   // nella finestra attiva mentre l'utente non c'è. Con la coda la richiesta
   // aspetta lo sblocco; senza, si rifiuta.
   if ('locked' in check) {
@@ -134,7 +134,7 @@ export async function handleSpawnRequest(req: SpawnRequest, deps: SpawnRequestDe
  * Lo spawn di una richiesta già pianificata: binding e tab via `deps.spawn`,
  * poi la risposta all'annuncio di `deck-run`.
  *
- * T229 — un percorso solo per lo spawn immediato e per quello che esce dalla
+ * Un percorso solo per lo spawn immediato e per quello che esce dalla
  * coda al ritorno del focus: con `sessionId` la conversazione nasce col
  * `sessionId` che la risposta «in coda» ha già annunciato.
  */
@@ -150,12 +150,12 @@ export async function spawnPlanned(
   if (!out) return { ok: false, reason: 'spawn rifiutato dal deck' };
   const announced = await awaitAnnounce(out.spawned.child, deps.announceTimeoutMs ?? ANNOUNCE_TIMEOUT_MS);
   if ('error' in announced) return { ok: false, reason: announced.error };
-  // T221 — la marca sull'orchestrator che passa le consegne, a successore annunciato:
+  // La marca sull'orchestrator che passa le consegne, a successore annunciato:
   // esiste solo se un passaggio è partito davvero. Da una richiesta in coda si
   // scrive qui, allo spawn vero, come il binding.
   if (handoff && deps.markHandoff) deps.markHandoff(handoff);
-  // T220/P4 — `orchestrator` sempre nella risposta, anche `null`: è ciò che separa un
-  // deck che la conosce da uno più vecchio, che la ignorerebbe in silenzio.
+  // `orchestrator` sempre nella risposta, anche `null`: è ciò che separa un
+  // deck che lo conosce da uno più vecchio, che lo ignorerebbe in silenzio.
   const base = {
     ok: true as const,
     sessionId: out.sessionId,
@@ -176,7 +176,7 @@ export async function spawnPlanned(
  * run non cade su una lista custom, il perimetro eseguibile è fatto di DLV aperti; poi l'azione di catalogo, la sua
  * terna e il prompt col perimetro eseguibile in coda.
  *
- * T205 — separata dallo spawn perché la stessa richiesta apre anche un turno
+ * Separata dallo spawn perché la stessa richiesta apre anche un turno
  * headless (`loom-deck-headless open`): due copie di questi rifiuti
  * divergerebbero al primo ritocco, e il turno headless partirebbe dove la tab
  * è rifiutata.
@@ -184,7 +184,7 @@ export async function spawnPlanned(
  * `refusals` è la tabella dei kind rifiutati per canale, `CHANNEL_REFUSALS` per
  * ogni chiamante del deck. Un parametro e non solo la costante perché un test
  * deve poter arrivare alle regole che stanno dietro un rifiuto — l'orchestrator
- * scartata sul kind `orchestrator` (T220/P3) — senza dipendere dalla tabella del
+ * scartato sul kind `orchestrator` — senza dipendere dalla tabella del
  * momento.
  */
 export function planSpawnRequest(
@@ -193,7 +193,7 @@ export function planSpawnRequest(
   channel: RequestChannel,
   refusals: ChannelRefusals = CHANNEL_REFUSALS,
 ): SpawnPlan {
-  // T203/P3 — un kind che il canale non accetta (l'orchestrator, sul turno headless):
+  // Un kind che il canale non accetta (l'orchestrator, sul turno headless):
   // `PROMPT_KINDS` è la lista di `deck-run`, e la richiesta valida sulla stessa
   // lista. La regola sta in `kindRefusal`, che fa anche l'elenco dell'help dei
   // client. Prima della task: il motivo non dipende dalla task chiesta.
@@ -201,14 +201,14 @@ export function planSpawnRequest(
   if (refused) return { ok: false, reason: refused };
   if (!deps.taskExists(req.task)) return { ok: false, reason: `${req.task} non è nella lista task del progetto` };
   const text = deps.taskText(req.task);
-  // T220/P1 — prima del resto della task chiesta: un orchestrator che non è un
+  // Prima del resto della task chiesta: un orchestrator che non è un
   // perimetro orchestrabile è un errore di chi chiama, qualunque sia il membro.
   if (req.orchestrator) {
     const bad = orchestratorRefusal(req.orchestrator, deps);
     if (bad) return { ok: false, reason: bad };
   }
 
-  // T212/P4 — una lista custom non ha lavoro proprio: il run si rifiuta qui, senza
+  // Una lista custom non ha lavoro proprio: il run si rifiuta qui, senza
   // aprire una tab che `run-task` chiuderebbe con lo stesso rifiuto un turno di
   // modello dopo. Prima del perimetro eseguibile, perché il motivo vero è questo e
   // non i DLV che il file potrebbe portare.
@@ -216,10 +216,10 @@ export function planSpawnRequest(
     return { ok: false, reason: `${req.task} è una lista custom: il lavoro sta nei membri, niente run` };
   }
 
-  // T221 — l'orchestrator che una richiesta apre è il successore di un passaggio di
+  // L'orchestrator che una richiesta apre è il successore di un passaggio di
   // consegne: un perimetro orchestrabile, come dal detail, e la richiesta porta chi passa le
-  // consegne. Senza `from` l'orchestrator vecchio resterebbe non chiudibile dalla
-  // nuova, e il passaggio a metà.
+  // consegne. Senza `from` l'orchestrator vecchio resterebbe non chiudibile dal
+  // nuovo, e il passaggio a metà.
   if (req.kind === 'orchestrator') {
     if (!taskIsPerimeter(req.task, text)) return { ok: false, reason: `orchestrator ${req.task}: non è un'epica né una lista custom` };
     if (channel === 'endpoint' && !req.from) {
@@ -237,7 +237,7 @@ export function planSpawnRequest(
 
   // `recap` → la sotto-skill giusta, come fa il detail: il task file è già
   // letto, quindi il dispatcher non serve. Senza task file resta il dispatcher.
-  // T212 — una lista custom va a `recap-epic` come un'epica: è il recap del perimetro orchestrabile.
+  // Una lista custom va a `recap-epic` come un'epica: è il recap del perimetro orchestrabile.
   const kind = text === null ? req.kind : specializeRecap(req.kind, taskIsPerimeter(req.task, text));
   const d = deps.defaults(kind, req.task);
   // Il perimetro eseguibile in coda al prompt dell'azione `run` GIÀ RISOLTO, nella forma
@@ -246,10 +246,10 @@ export function planSpawnRequest(
   const prompt = req.scope ? dlvPrompt(d.prompt, req.scope) : (d.prompt ?? '');
   const model = req.model ?? d.model;
   const note = req.note ?? d.title ?? '';
-  // T220/P3 — una conversazione che è a sua volta un orchestrator non riceve
+  // Una conversazione che è a sua volta un orchestrator non riceve
   // l'orchestrator che la chiede. Qui e non solo in `composeTab`: dal deck il prompt
   // arriva a `deck-run` come testo letterale, e la composizione non vede il
-  // kind. Vale sull'endpoint dal passaggio di consegne (T221).
+  // kind. Vale anche sull'endpoint, per il successore di un passaggio di consegne.
   const orchestratorId = req.orchestrator ? memberOrchestrator(kind, req.orchestrator) : '';
   const orchestrator: OrchestratorOrigin | null = orchestratorId
     ? { orchestrator: orchestratorId, ...(req.orchestratorSession ? { session: req.orchestratorSession } : {}) }
@@ -258,7 +258,7 @@ export function planSpawnRequest(
 }
 
 /**
- * T220/P1 — il motivo per cui `orchestrator` non può dichiararsi orchestrator di una
+ * Il motivo per cui `orchestrator` non può dichiararsi orchestrator di una
  * conversazione del progetto, o `null`. Un orchestrator è un perimetro orchestrabile: un'epica
  * o una lista custom con la sua riga in `tasks.md`. Una dichiarazione sbagliata darebbe
  * alla conversazione una riga dell'organigramma che nomina un orchestrator che non
@@ -293,7 +293,7 @@ type Announced = { title: string | null; inTab: string } | { inert: true } | { e
 /**
  * L'annuncio di `deck-run`: la riga del titolo e quella del comando in-tab.
  *
- * La risposta parte all'annuncio (P2 preflight): `deck-run` lo scrive quando ha
+ * La risposta parte all'annuncio: `deck-run` lo scrive quando ha
  * composto la tab e sta per aprirla. Un `deck-run` che esce PRIMA di annunciare
  * ha rifiutato gli argomenti o non è partito, e la tab non c'è.
  *

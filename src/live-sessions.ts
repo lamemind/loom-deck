@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { isWithin } from './project-path.js';
 import { createWindowsLiveness, type Liveness, type WindowsLiveness } from './windows-liveness.js';
 
-// ADAPTER ISOLATO sul registry dei processi Claude Code vivi (T62).
+// ADAPTER ISOLATO sul registry dei processi Claude Code vivi.
 //
 // Gemello di `sessions.ts`, che legge lo STORICO (`~/.claude/projects/…`, un
 // transcript JSONL per conversazione, presente anche mesi dopo la chiusura).
@@ -29,10 +29,10 @@ import { createWindowsLiveness, type Liveness, type WindowsLiveness } from './wi
 export type LiveStatus = 'idle' | 'busy';
 
 /**
- * T124 — rollup della liveness sulle N conversazioni di UNA task, per la riga
+ * Rollup della liveness sulle N conversazioni di UNA task, per la riga
  * del pane task.
  *
- * `status` vince su `busy`: fra più vive a stato misto, quella che sta
+ * In `status` vince `busy`: fra più vive a stato misto, quella che sta
  * lavorando è la ragione per cui si guarda la riga. Assente dalla mappa =
  * nessuna conversazione viva, che è diverso da `count: 0` — l'assenza è il
  * predicato unico da cui dipendono tutte e tre le evidenze della riga.
@@ -40,7 +40,7 @@ export type LiveStatus = 'idle' | 'busy';
 export interface TaskLive {
   count: number;
   status: LiveStatus;
-  /** T206 — quante delle `count` sono tab; le altre sono turni headless in
+  /** Quante delle `count` sono tab; le altre sono turni headless in
    *  corso. A zero tab la riga porta il glifo headless, altrimenti vince la
    *  tab: una tab è un posto dove tornare, ed è la cosa più utile da dire. */
   tabs: number;
@@ -50,7 +50,7 @@ export interface LiveSession {
   sessionId: string;
   pid: number;
   status: LiveStatus;
-  /** T204 — lo `status` del registro così com'è scritto (`idle`, `busy`,
+  /** Lo `status` del registro così com'è scritto (`idle`, `busy`,
    *  `waiting`, `shell`, …), stringa vuota se assente. `status` lo appiattisce a
    *  due valori, e una guardia «chiudi solo una conversazione ferma» costruita
    *  su `status` tratterebbe come ferma una conversazione che esegue un comando
@@ -59,15 +59,15 @@ export interface LiveSession {
    *  lo ammette. */
   state: string;
   /** L'ora di avvio che il registro scrive (`procStart`): la guardia contro il
-   *  pid riciclato. T204 — la chiusura la rimisura mentre aspetta la fine del
+   *  pid riciclato. La chiusura la rimisura mentre aspetta la fine del
    *  processo. */
   procStart: string;
   /** Label della tab (`🧵 loom-works · T62 «…»`). Il deck la mostra solo nel
    *  blocco preview: in lista sarebbe la colonna che `sessionTitle` già ripulisce. */
   name: string;
   cwd: string;
-  /** Epoch ms dell'avvio del processo, `0` se il registro non lo scrive. T181 —
-   *  ordina le conversazioni che entrano nell'insieme vivo nello stesso tick:
+  /** Epoch ms dell'avvio del processo, `0` se il registro non lo scrive.
+   *  Ordina le conversazioni che entrano nell'insieme vivo nello stesso tick:
    *  le tab si aprono in quest'ordine, quindi è l'ordine che il restore ricalca. */
   startedAt: number;
 }
@@ -116,7 +116,7 @@ function isAlive(pid: number, procStart: string): boolean {
 }
 
 /**
- * T204 — la riga di `/proc/<pid>/stat` dice che il processo è ancora quello
+ * La riga di `/proc/<pid>/stat` dice che il processo è ancora quello
  * avviato a `procStart` E che non ha finito.
  *
  * Fra l'uscita di un processo e il momento in cui il padre lo raccoglie, la
@@ -140,14 +140,12 @@ export function procRunning(pid: number, procStart: string): boolean {
   }
 }
 
-/** La liveness via `/proc`: una lettura per pid, nessuno stato fra un giro e
- *  l'altro. */
 const procLiveness: Liveness = (pairs) => pairs.map((p) => isAlive(p.pid, p.procStart));
 
 let windowsLiveness: WindowsLiveness | null = null;
 
 /**
- * T177 — la liveness della piattaforma VERA, non di quella delle funzioni
+ * La liveness della piattaforma VERA, non di quella delle funzioni
  * (`platform.ts`): `/proc` c'è o non c'è a seconda del sistema su cui il deck
  * gira, e `LOOM_DECK_PLATFORM` non lo fa comparire.
  *
@@ -187,7 +185,7 @@ export function parseLiveEntry(
   // Claude Code scrive `entrypoint:"cli"` come una sessione vera e si distingue
   // solo per `kind:"bg"`. Entrambi assenti valgono come sessione interattiva —
   // una versione del CLI che non li scrivesse non deve svuotare la lista.
-  // T206 — un turno `claude -p` (`sdk-cli`) resta fuori da qui: ha la sua
+  // Un turno `claude -p` (`sdk-cli`) resta fuori da qui: ha la sua
   // classe (`processClass`) e la sua mappa (`discoverProjectProcesses`).
   if (processClass(r) !== 'tab') return null;
   return { entry: r.entry, procStart: r.procStart };
@@ -197,14 +195,14 @@ export function parseLiveEntry(
 export interface RegistryEntry {
   entry: LiveSession;
   procStart: string;
-  /** `cli` una tab, `sdk-cli` un `claude -p` (T205); `cli` se assente. */
+  /** `cli` una tab, `sdk-cli` un `claude -p`; `cli` se assente. */
   entrypoint: string;
   /** `interactive`, o `bg` un job in background; `interactive` se assente. */
   kind: string;
 }
 
 /**
- * T205 — una entry del registry SENZA il filtro di `parseLiveEntry`: tab,
+ * Una entry del registry SENZA il filtro di `parseLiveEntry`: tab,
  * headless, job in background. Serve a chi chiede se una conversazione ha un
  * processo qualunque — una risposta headless non parte mentre la conversazione
  * è aperta in una tab, né mentre un altro turno headless è in corso.
@@ -298,7 +296,7 @@ function liveEntries<T extends { entry: LiveSession; procStart: string }>(
  */
 export function discoverLiveSessions(projectRoot: string): Map<string, LiveSession> {
   const out = new Map<string, LiveSession>();
-  // T175 — `isWithin` regge le grafie di Windows: il registry scrive `C:\…`,
+  // `isWithin` regge le grafie di Windows: il registry scrive `C:\…`,
   // e la root del deck può arrivare con la lettera del drive in un altro case.
   for (const { entry } of liveEntries(liveSessionsRoot(), (e) => isWithin(e.cwd, projectRoot))) {
     out.set(entry.sessionId, entry);
@@ -343,7 +341,7 @@ function procArgv(pid: number): string[] | null {
 }
 
 /**
- * T182 — i nomi chiesti con `--name` dalle conversazioni vive di TUTTI i
+ * I nomi chiesti con `--name` dalle conversazioni vive di TUTTI i
  * progetti: l'ingresso di `twinTitle` (`src/twin-title.ts`).
  *
  * Nessun filtro per `cwd`, al contrario di `discoverLiveSessions`: chi cerca la
@@ -368,12 +366,12 @@ export function liveRequestedNames(root: string = liveSessionsRoot()): string[] 
 }
 
 /**
- * T206 — che cosa è il processo di un'entry del registry, per il deck.
+ * Che cosa è il processo di un'entry del registry, per il deck.
  *
  * `tab` — una conversazione in una tab (`cli` + `interactive`): la viva di
  * sempre, quella a cui il `⏎` porta davanti la tab.
  *
- * `headless` — un turno `claude -p` in corso (`sdk-cli` + `interactive`, T205):
+ * `headless` — un turno `claude -p` in corso (`sdk-cli` + `interactive`):
  * un processo scrive sul transcript, ma non c'è nessuna tab a cui tornare.
  *
  * `null` — tutto il resto, job in background (`cli` + `bg`) compresi. Le due
@@ -388,7 +386,7 @@ export function processClass(r: Pick<RegistryEntry, 'entrypoint' | 'kind'>): 'ta
   return null;
 }
 
-/** T206 — i processi vivi del progetto, divisi per classe. Due mappe e non un
+/** I processi vivi del progetto, divisi per classe. Due mappe e non un
  *  campo in più su `LiveSession`: tutto ciò che legge `live` (focus, restore,
  *  close dell'endpoint, marca nel sidecar) resta fermo sulle sole tab senza
  *  doverlo sapere, e una headless non può finire per errore in uno di quei rami. */
@@ -398,7 +396,7 @@ export interface ProjectProcesses {
 }
 
 /**
- * T206 — le tab vive E i turni headless in corso del progetto corrente, in una
+ * Le tab vive E i turni headless in corso del progetto corrente, in una
  * lettura sola del registry.
  *
  * Una conversazione che comparisse in tutte e due — una tab aperta mentre un
@@ -434,7 +432,7 @@ export function discoverProjectProcesses(
 /** Signature del poll: cambia quando cambia l'insieme delle vive O lo stato di
  *  una di esse. Il `pid` ci sta dentro perché un `/clear` sposta lo stesso
  *  `sessionId` su un processo diverso senza toccare né insieme né stato.
- *  T266 — lo stato è quello del registro com'è scritto (`state`), non solo i
+ *  Lo stato è quello del registro com'è scritto (`state`), non solo i
  *  due valori di `status`: `idle` e `waiting` valgono entrambi `idle` in
  *  `status`, e una firma che non li distinguesse lascerebbe nel deck uno
  *  `state` vecchio, che la guardia della potatura legge. */
@@ -445,7 +443,6 @@ export function liveSig(live: Map<string, LiveSession>): string {
     .join(',');
 }
 
-/** T205 — un processo vivo di una conversazione, con la sua forma. */
 export interface SessionProcess {
   pid: number;
   entrypoint: string;
@@ -455,7 +452,7 @@ export interface SessionProcess {
 }
 
 /**
- * T205 — i processi VIVI di una conversazione, di qualunque forma: una tab
+ * I processi VIVI di una conversazione, di qualunque forma: una tab
  * (`cli`), un turno headless (`sdk-cli`), un job in background (`bg`).
  *
  * Nessun filtro per progetto né per forma: chi chiede vuole sapere se un

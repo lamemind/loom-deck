@@ -4,14 +4,12 @@
 // Modulo PURO — nessun React, nessuno stato, nessun effetto. Prende le misure
 // del terminale e le liste intere, restituisce il budget d'altezza, le finestre
 // di rendering e la mappa dell'hit-test. Ne discende che è testabile a unità,
-// che è la ragione principale per cui è uscito da `cli.tsx`: qui vive un'invariante
-// che prima era affidata a un commento — le righe cliccabili devono essere
+// e qui vive un'invariante — le righe cliccabili devono essere
 // esattamente quelle disegnate.
 //
-// T131 — l'ordine di calcolo è vincolante rispetto al cablaggio dell'input.
+// L'ordine di calcolo è vincolante rispetto al cablaggio dell'input.
 // `frameGeometry` va invocata PRIMA di `useDeckInput`, perché l'hook del mouse
-// riceve `listGeometry` come valore e non più attraverso una closure che la
-// leggeva dichiarata seicento righe più in basso. Il costo è calcolare il
+// riceve `listGeometry` come valore. Il costo è calcolare il
 // budget anche quando il render esce presto su una schermata sostitutiva:
 // aritmetica su array già in memoria, e `layoutBudget` accetta ogni `Mode`.
 import { headerItems, sessionHeaderParts, taskHeaderParts } from './pane-header.js';
@@ -47,53 +45,50 @@ import { OFF_MARK } from './platform.js';
 // `·` muto. 💻 è il gemello concorde; il `sanitize` qui rende il vincolo
 // automatico invece che da ricordare.
 //
-// T21 — `key` è il tasto che la superficie rappresenta: un click su di essa
+// `key` è il tasto che la superficie rappresenta: un click su di essa
 // entra nell'handler di tastiera con quel tasto, invece di chiamare l'azione
 // per conto proprio. È ciò che tiene click e tasto per costruzione allineati.
 //
-// T154/P9 — `c` non vive più qui: la surface trasloca a destra come etichetta
-// del blocco selettore della nuda (`BARE_LABEL` sotto), adiacente ai bottoni
-// col modello con cui apre invece che sull'estremo opposto della riga.
+// `c` non sta qui: è l'etichetta del blocco selettore della nuda
+// (`BARE_LABEL` sotto), adiacente ai bottoni col modello con cui apre.
 export const SURFACE_SEGMENTS: readonly Segment[] = [{ key: 't', text: sanitize('t 💻') }];
 
 /**
  * Il corpo di un indicatore di testata prima della sua prima misura: lo dice
  * il gitlink. Una parola e non uno zero,
- * perché `0` direbbe «ho misurato e non c'è niente» — cioè la cosa sbagliata
- * (D2 di T134: `missing` e guasto sono stati distinti).
+ * perché `0` direbbe «ho misurato e non c'è niente» — cioè la cosa sbagliata.
+ * `missing` e guasto (`?`) sono due stati distinti.
  */
 export const STATUS_MISSING = 'missing';
 
-// T154/P9 — l'etichetta del blocco selettore della nuda: unico segmento
+// L'etichetta del blocco selettore della nuda: unico segmento
 // cliccabile del blocco (nessun tasto nomina un modello, `m` cicla e non
 // seleziona — i bottoni non lo sono).
 export const BARE_LABEL: Segment = { key: 'c', text: sanitize('c 🤖') };
 
-// T154/D1 — i bottoni usano le SHORT (`fab`/`ops`/`son`/`hak`), non i nomi
+// I bottoni usano le SHORT (`fab`/`ops`/`son`/`hak`), non i nomi
 // interi del selettore di resume/fork: la riga launch compete per spazio con
 // la legenda delle voci custom, e le short sono già il vocabolario compatto
 // che la colonna modello della lista sessioni usa per lo stesso motivo.
 const BARE_BUTTONS_TEXT = MODEL_SHORT_LIST.map((s) => `[ ${s} ]`).join('  ');
 /** Larghezza dei soli bottoni, in celle: passata come `avail` a
  *  `choiceButtons` — esattamente la larghezza naturale, così `cutParts` non
- *  taglia mai (il blocco è RISERVATO, D1/P8: a cedere sono le voci `launch`,
+ *  taglia mai (il blocco è RISERVATO: a cedere sono le voci `launch`,
  *  mai il selettore). */
 export const BARE_BUTTONS_WIDTH = termWidth(BARE_BUTTONS_TEXT);
-/** Spazio fra l'etichetta `c 🤖` e il primo bottone. */
 const BARE_LABEL_GAP = ' ';
 /** Larghezza FISSA del blocco intero (etichetta + spazio + bottoni): non
  *  dipende da quale modello sia selezionato né dal default — ogni short è
  *  larga uguale (3 lettere) — quindi la geometria non ha bisogno di saperli;
  *  la STILATURA sì, e la fa il chiamante con `choiceButtons` sugli stessi
- *  valori (`MODEL_SHORT_LIST`). 39 celle con l'attuale `MODELS` a 4 voci
- *  (D1 preflight).
+ *  valori (`MODEL_SHORT_LIST`).
  */
 const BARE_BLOCK_WIDTH =
   termWidth(BARE_LABEL.text) + termWidth(BARE_LABEL_GAP) + BARE_BUTTONS_WIDTH;
 
 export type LaunchRow = {
   /** I segmenti di SINISTRA, nell'ordine in cui si disegnano: la surface `t`,
-   *  poi le voci. Il blocco selettore della nuda non è fra questi (P9): sta a
+   *  poi le voci. Il blocco selettore della nuda non è fra questi: sta a
    *  destra, ancorato al bordo, e la sua sola parte cliccabile (`BARE_LABEL`)
    *  entra in `regions` ma non in `segments`. */
   segments: Segment[];
@@ -103,9 +98,9 @@ export type LaunchRow = {
   regions: Region[];
   /** Voci che non entrano nella riga. */
   overflow: number;
-  /** Voci oltre la nona, quindi senza un tasto-cifra che le raggiunga. */
+  /** Voci in riga oltre la decima, quindi senza un tasto-cifra che le raggiunga. */
   unreachable: number;
-  /** T154/P5 — il riempimento fra i segmenti di sinistra e il blocco a destra,
+  /** Il riempimento fra i segmenti di sinistra e il blocco a destra,
    *  già calcolato in spazi: la riga resta un `<Text>` unico (un `Box
    *  space-between` con figli `Text` annidati non si stira alla larghezza del
    *  box, misurato su `IndicatorRow`), quindi l'ancoraggio a destra si ottiene
@@ -114,14 +109,14 @@ export type LaunchRow = {
 };
 
 /**
- * T21 — la riga launch come DATO, non come stringa: gli stessi segmenti
+ * La riga launch come DATO, non come stringa: gli stessi segmenti
  * compongono il testo renderizzato e le colonne dell'hit-test. Derivare le
  * seconde ri-splittando il primo sarebbe un conto parallelo, che diverge alla
  * prima label che contenga il separatore.
  *
  * Le celle della surface (più il ` · ` che la separa dalle voci) sono già spese
  * sulla riga → vanno riservate, o le voci launch la sfonderebbero di quel
- * tanto. T154/P8 — il blocco selettore della nuda entra nella STESSA riserva:
+ * tanto. Il blocco selettore della nuda entra nella STESSA riserva:
  * su un progetto con molte voci `launch` a cedere per prima è una voce custom,
  * mai il selettore (un bottone di modello troncato sarebbe indistinguibile da
  * un modello che non esiste, una voce launch resta raggiungibile col suo
@@ -131,7 +126,7 @@ export function launchRow(launch: LaunchEntry[], columns: number): LaunchRow {
   const surfaceLegend = SURFACE_SEGMENTS.map((s) => s.text).join(LAUNCH_SEP);
   const reserved = cellWidth(surfaceLegend) + cellWidth(LAUNCH_SEP) + BARE_BLOCK_WIDTH;
   const legend = launchLegend(launch, columns, reserved);
-  // T168 — la chiave di ogni voce è la SUA cifra (`legend.digits`), non
+  // La chiave di ogni voce è la SUA cifra (`legend.digits`), non
   // `i + 1`: con le `key` pinnate la terza voce in riga può rispondere al `7`.
   const segments: Segment[] = [
     ...SURFACE_SEGMENTS,
@@ -143,7 +138,7 @@ export function launchRow(launch: LaunchEntry[], columns: number): LaunchRow {
     termWidth(segments.map((s) => s.text).join(LAUNCH_SEP)) +
     (legend.overflow > 0 ? termWidth(` · +${legend.overflow} fuori riga`) : 0) +
     (legend.unreachable > 0 ? termWidth(unreachableText(legend.unreachable)) : 0);
-  // T154/P5 — la formula dell'ancoraggio: colonne del bordo esterno, meno la
+  // La formula dell'ancoraggio: colonne del bordo esterno, meno la
   // sinistra già disegnata, meno il blocco che deve starci per intero. Un
   // pavimento di 1 tiene sempre almeno uno spazio fra le due metà, invece di
   // farle toccare quando lo schermo è troppo stretto per il resto.
@@ -163,7 +158,7 @@ export function launchRow(launch: LaunchEntry[], columns: number): LaunchRow {
   };
 }
 
-/** T168 — il testo della coda per le voci in riga senza cifra: dieci slot, le
+/** Il testo della coda per le voci in riga senza cifra: dieci slot, le
  *  voci oltre restano configurate e si lanciano dalla pagina `^L`. Una funzione
  *  perché lo misurano `launchRow` e lo disegna `cli.tsx`: due stringhe scritte a
  *  mano divergerebbero di una colonna. */
@@ -172,7 +167,7 @@ export function unreachableText(n: number): string {
 }
 
 /**
- * T134 — gli INDICATORI ancorati a destra della riga legenda: dato, non
+ * Gli INDICATORI ancorati a destra della riga legenda: dato, non
  * stringa, per la stessa ragione della riga launch (`launchRow`). Gli stessi
  * segmenti compongono il testo disegnato e le colonne dell'hit-test, e chi
  * derivasse le seconde ri-splittando il primo terrebbe due conti che divergono
@@ -198,14 +193,12 @@ export type IndicatorRow = {
   regions: Region[];
   /** Colonne occupate dal blocco intero, separatori compresi: la legenda a
    *  sinistra riceve il resto. Gli indicatori hanno la PRECEDENZA sul budget
-   *  (D5 preflight) — `keyLegend` è già troncabile per costruzione e la sua
+   *  — `keyLegend` è già troncabile per costruzione e la sua
    *  perdita è recuperabile a memoria, mentre un contatore troncato mente. */
   width: number;
 };
 
 /**
- * T155 — l'indicatore del gitlink: `gitlink 2`.
- *
  * Conta i membri il cui checkout NON coincide col gitlink registrato, in
  * entrambi i versi (`disalignedCount` in `gitlink.ts`). Fuori dal numero restano
  * i membri che nessun bump sistema — non inizializzati, in conflitto — perché un
@@ -229,7 +222,7 @@ export function gitlinkIndicator(state: {
   ok: boolean;
   /** L'ultimo bump si è fermato prima di committare. */
   failed: boolean;
-  /** T175 — `false` = il progetto ha submodule ma lo script che li misura non
+  /** `false` = il progetto ha submodule ma lo script che li misura non
    *  gira su questa piattaforma. Il segmento resta, col marcatore al posto del
    *  valore: sparire direbbe «repo senza `.gitmodules`». */
   available?: boolean;
@@ -247,7 +240,7 @@ export function gitlinkIndicator(state: {
 }
 
 /**
- * T168/P23 — il glifo delle voci launch in testata: 🔄 se una voce con esito
+ * Il glifo delle voci launch in testata: 🔄 se una voce con esito
  * gira, 🚨 se l'ultimo exit di una è non-zero, NIENTE quando tutto è verde.
  *
  * L'assenza è uno stato e non un buco, al contrario del gitlink: qui il
@@ -264,10 +257,10 @@ export function launchIndicator(state: { kind: 'running' | 'red'; label: string;
 
 export function indicatorRow(
   state: {
-    /** T168 — `null` = nessuna voce con esito in corso né rossa: nessun
-     *  segmento, il verde non si scrive (P23). */
+    /** `null` = nessuna voce con esito in corso né rossa: nessun
+     *  segmento, il verde non si scrive. */
     launch?: Parameters<typeof launchIndicator>[0] | null;
-    /** T155 — `null` = il progetto non ha `.gitmodules`: nessun segmento, non
+    /** `null` = il progetto non ha `.gitmodules`: nessun segmento, non
      *  uno che dice «0». La riga legenda riceve indietro quelle colonne. */
     gitlink: Parameters<typeof gitlinkIndicator>[0] | null;
   },
@@ -275,7 +268,7 @@ export function indicatorRow(
 ): IndicatorRow {
   // Il gitlink sta in TESTA al blocco, che è ancorato al bordo destro: è un
   // segmento che può mancare del tutto (il gate su `.gitmodules`), e da lì la
-  // sua assenza non sposta gli altri. T168 — il glifo launch gli sta davanti
+  // sua assenza non sposta gli altri. Il glifo launch gli sta davanti
   // per la stessa ragione, ed è ancora più intermittente: compare e sparisce
   // col giro di una voce.
   const segments: Segment[] = [
@@ -292,13 +285,13 @@ export function indicatorRow(
 }
 
 /**
- * T181 — il bottone della testata: `[ restore 3 sessions ]`, a sinistra di
+ * Il bottone della testata: `[ restore 3 sessions ]`, a sinistra di
  * risoluzione e versione.
  *
  * `key` come gli indicatori della riga legenda: la COMBO col prefisso `^`, e il
  * click rientra dalla porta della tastiera premendola (`HEADER_ROW` in
- * `mouse.ts`). La combo non sta nel testo del bottone (P5 preflight): la dice la
- * legenda, come per gli indicatori di T134.
+ * `mouse.ts`). La combo non sta nel testo del bottone: la dice la
+ * legenda, come per gli indicatori.
  *
  * Tre forme, dalla più lunga, e vince la prima che lascia al nome del progetto
  * a sinistra almeno il pavimento di `headlineWidth`: il bottone entra nel
@@ -349,7 +342,7 @@ export type FrameInput = {
   parentLabel: string;
   /** `tasks.md` non è stato caricato: al posto delle righe task c'è la riga rossa. */
   hasLoadError: boolean;
-  /** T181 — quante conversazioni riapre il restore (`restoreSet`); 0 = niente
+  /** Quante conversazioni riapre il restore (`restoreSet`); 0 = niente
    *  bottone in testata. */
   restoreCount: number;
 };
@@ -364,20 +357,16 @@ export type Frame = {
   listGeometry: ListGeometry | null;
   /** Segmento destro della testata: risoluzione in celle e versione. */
   headerRight: string;
-  /** T181 — il bottone di restore, già nella forma che entra; `null` = assente. */
+  /** Il bottone di restore, già nella forma che entra; `null` = assente. */
   headerButton: string | null;
   /** Tutto ciò che sta a destra nella testata, bottone e separatore compresi:
    *  è la stringa da cui `headlineWidth` sottrae il budget del nome del progetto. */
   headerBlock: string;
-  /** Le colonne cliccabili della testata (`HEADER_ROW`). */
   headerRegions: Region[];
-  /** La riga launch è presente. */
   launchLine: boolean;
 };
 
 /**
- * Il budget d'altezza e le finestre di rendering.
- *
  * Il frame deve restare sotto `rows`, sempre: oltre quella soglia Ink smette di
  * aggiornare per differenza e pulisce lo schermo a ogni redraw, che su Ptyxis
  * significa un frame intero versato nello scrollback per ogni tick del poll.
@@ -415,7 +404,7 @@ export function frameGeometry(input: FrameInput): Frame {
   const sessionWin = windowRange(input.sessionRows.length, selRowIndex, budget.sessionRows);
   const windowRows = input.sessionRows.slice(sessionWin.start, sessionWin.end);
 
-  // T21 — geometria delle liste per l'hit-test del click, dalla STESSA
+  // Geometria delle liste per l'hit-test del click, dalla STESSA
   // aritmetica che disegna i pane: le parti degli header escono dal modulo che
   // `ui/panes.tsx` consuma per renderle, le righe cliccabili sono le finestre
   // appena calcolate.
@@ -461,7 +450,7 @@ export function frameGeometry(input: FrameInput): Frame {
   // non da una lunghezza fissa: la risoluzione cambia a ogni resize, quindi
   // anche la larghezza che occupa.
   const headerRight = `${input.columns}×${input.rows} · v${VERSION}`;
-  // T181 — il bottone sta a sinistra di `headerRight` nello stesso blocco
+  // Il bottone sta a sinistra di `headerRight` nello stesso blocco
   // ancorato a destra, quindi la sua prima colonna si ricava per sottrazione
   // dal bordo, come per gli indicatori (`indicatorRow`).
   const headerButton = restoreButton(input.restoreCount, input.columns, headerRight);
@@ -486,7 +475,6 @@ export function frameGeometry(input: FrameInput): Frame {
   };
 }
 
-/** Il budget della testata sinistra, per sottrazione dal blocco destro. */
 export function headlineWidth(columns: number, headerRight: string): number {
   return Math.max(HEADLINE_MIN, columns - 4 - termWidth(headerRight) - 1);
 }
@@ -506,10 +494,7 @@ export function headlineText(name: string, budget: number): string {
 }
 
 /**
- * T134 — il budget della legenda tasti, per sottrazione del blocco indicatori
- * che le sta a destra sulla stessa riga.
- *
- * La legenda cede per prima (D5 preflight): è già troncabile per costruzione e
+ * La legenda cede per prima: è già troncabile per costruzione e
  * ciò che perde si ricorda, mentre un contatore troncato mente. Pavimento a 4
  * come la testata — sotto quella soglia non resta comunque niente di leggibile,
  * e un budget negativo farebbe tornare `cut` una stringa vuota per il tramite

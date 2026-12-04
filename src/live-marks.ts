@@ -1,4 +1,4 @@
-// T181 — la MARCA `live` del sidecar: quali conversazioni stavano nell'ultimo
+// La MARCA `live` del sidecar: quali conversazioni stavano nell'ultimo
 // insieme vivo del progetto, e quindi quali riapre il bottone di restore.
 //
 // Stesso schema di `session-meta.ts`: CONVERGENZA, non evento. A ogni tick del
@@ -21,7 +21,7 @@ import { appendLive } from './task-index.js';
 
 /**
  * L'insieme vivo della feature: le vive del registro che hanno anche una
- * `Session` nel deck (P2 preflight), ordinate per avvio del processo.
+ * `Session` nel deck, ordinate per avvio del processo.
  *
  * L'incrocio è lo stesso del contatore «vive» e del rollup (`rollupChildren` in
  * `deck-model.ts`), ed è l'unico insieme che `resumeSession` sa riprendere: lo
@@ -88,8 +88,6 @@ export interface LiveMarkPlan {
 }
 
 /**
- * Il piano di questo tick.
- *
  * **Insieme vivo VUOTO → nessun append, e l'isteresi riparte.** È la regola
  * dell'utente, «la traccia si sovrascrive solo quando ci sono conversazioni
  * vive»: è ciò che fa sopravvivere l'ultimo insieme alla chiusura del deck,
@@ -101,8 +99,8 @@ export interface LiveMarkPlan {
  *
  * **Insieme vivo non vuoto:**
  *  - ogni viva non marcata ENTRA, al primo tick in cui la si vede;
- *  - ogni marcata assente ESCE solo al SECONDO tick consecutivo di assenza
- *    (P3 preflight). Il primo la mette in `missing` e basta. Serve perché
+ *  - ogni marcata assente ESCE solo al SECONDO tick consecutivo di assenza.
+ *    Il primo la mette in `missing` e basta. Serve perché
  *    chiudere una finestra Ptyxis con N tab fa uscire N processi con tempi
  *    propri: un tick caduto in quella finestra vede un insieme non vuoto ma
  *    dimagrito, e senza isteresi ritirerebbe la marca alle già morte proprio
@@ -160,14 +158,13 @@ export function writeLiveMarks(projectRoot: string, plan: LiveMarkPlan): number 
       scritti++;
     }
   } catch {
-    // sidecar non scrivibile: si riprova al giro dopo, niente a schermo.
   }
   return scritti;
 }
 
 /**
  * Le conversazioni che il bottone riapre, nell'ordine di riapertura (rango di
- * entrata crescente, dalla più vecchia — P7 preflight). Vuoto = niente bottone.
+ * entrata crescente, dalla più vecchia). Vuoto = niente bottone.
  *
  * Vuoto in due casi oltre alla marca vuota: c'è almeno una viva (il bottone
  * vale solo finché non ce n'è nessuna, e appena una è viva la marca si
@@ -175,7 +172,7 @@ export function writeLiveMarks(projectRoot: string, plan: LiveMarkPlan): number 
  * `^T` nei secondi prima che la prima tab si accenda riaprirebbe tutto due
  * volte.
  *
- * Solo le marcate che hanno una `Session` (P2): una marcata senza transcript —
+ * Solo le marcate che hanno una `Session`: una marcata senza transcript —
  * cancellato, o di un altro hash di progetto — non si conta e non si segnala.
  * Il suo `live:false` arriva al primo tick con delle vive, come per ogni altra
  * marcata che non lo è.
@@ -185,7 +182,7 @@ export function restoreSet(input: {
   sessions: readonly Session[];
   alive: readonly string[];
   restoring: boolean;
-  /** T206 — le conversazioni col turno headless in corso. Restano fuori:
+  /** Le conversazioni col turno headless in corso. Restano fuori:
    *  riaprirle in una tab vorrebbe dire un secondo processo sullo stesso
    *  transcript. La marca non si tocca, e a turno finito tornano nell'insieme. */
   headless?: ReadonlySet<string> | ReadonlyMap<string, unknown>;

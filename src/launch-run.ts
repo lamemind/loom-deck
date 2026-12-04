@@ -1,4 +1,4 @@
-// T168 — l'ESECUZIONE CON ESITO di una voce launch: il file di esito su disco,
+// L'ESECUZIONE CON ESITO di una voce launch: il file di esito su disco,
 // lo spawn col wrapper che scrive l'exit code, la guardia di concorrenza, la
 // scadenza.
 //
@@ -6,43 +6,42 @@
 // `gitlink.ts`. Lo strato React (`overlays/launch.ts`) decide
 // QUANDO lanciare e cosa mostrare; qui c'è solo COME, e cosa resta su disco.
 //
-// ── Il file di esito (P7/P8 preflight) ─────────────────────────────────────
-// Per voce, in `.claude/loom/launch/` — la sede macchina-locale per progetto
-// che tiene già `session-tasks.jsonl` e `deck-view.json`, non il tmpdir:
-// l'ora dell'ultimo giro deve sopravvivere al riavvio, o un deck riaperto non sa
-// se la scadenza è passata.
+// I file di esito stanno, per voce, in `.claude/loom/launch/` — la sede
+// macchina-locale per progetto che tiene già `session-tasks.jsonl` e
+// `deck-view.json`, non il tmpdir: l'ora dell'ultimo giro deve sopravvivere al
+// riavvio, o un deck riaperto non sa se la scadenza è passata.
 //
 //   <slug>.json         pid, ora d'inizio, exit e ora di fine dell'ultimo giro,
-//                       più l'ultimo giro vero quando quello è senza esito (T190)
+//                       più l'ultimo giro vero quando quello è senza esito
 //   <slug>.log          stdout e stderr dell'ultimo giro lanciato, riscritto a
 //                       ogni lancio
 //   <slug>.outcome.log  solo con `noOutcome`: l'output del giro che il record
-//                       porta in `lastOutcome` (T258, `outcomeLogStep`)
+//                       porta in `lastOutcome` (`outcomeLogStep`)
 //   <slug>.exit         l'exit code, scritto dal FIGLIO a fine corsa
 //
-// L'exit lo scrive il figlio e non il deck (P8): con stdout su un fd aperto dal
-// padre il figlio sopravvive alla chiusura del deck (misurato nel DLV1), ma
+// L'exit lo scrive il figlio e non il deck: con stdout su un fd aperto dal
+// padre il figlio sopravvive alla chiusura del deck (misurato), ma
 // l'evento `exit` lo riceve solo un padre vivo. Il wrapper `bash -c` lancia il
-// comando dentro `bash -lic` — la stessa shell di ogni voce (P5), così un alias
+// comando dentro `bash -lic` — la stessa shell di ogni voce, così un alias
 // risolve uguale con o senza esito — e scrive `$?` nel file `.exit`. Il deck,
 // quando lo trova, lo fonde nel JSON e lo toglie (`settleLaunchRecord`): il
 // record resta UNO, e il file di transito vive solo fra la fine del figlio e la
-// prima lettura. Su Windows (T179) il figlio è un `node` tramite che lancia il
+// prima lettura. Su Windows il figlio è un `node` tramite che lancia il
 // bash di Git e scrive lui il `.exit` quando il bash esce (`launch-platform.ts`):
 // il file e la sua lettura restano gli stessi.
 //
-// ── La guardia (P4) ────────────────────────────────────────────────────────
-// Una voce non riparte mentre una sua corsa è registrata senza exit e con pid
-// vivo. Il pid si verifica come fa `live-sessions.ts`, col campo `starttime` di
-// `/proc/<pid>/stat` salvato al lancio: un pid riciclato da un altro programma
-// non deve tenere «in corso» un giro finito male. La guardia legge il disco e
-// non la memoria, quindi vale anche fra due deck aperti sullo stesso progetto.
+// La guardia: una voce non riparte mentre una sua corsa è registrata senza exit
+// e con pid vivo. Il pid si verifica come fa `live-sessions.ts`, col campo
+// `starttime` di `/proc/<pid>/stat` salvato al lancio: un pid riciclato da un
+// altro programma non deve tenere «in corso» un giro finito male. La guardia
+// legge il disco e non la memoria, quindi vale anche fra due deck aperti sullo
+// stesso progetto.
 //
-// ── La scadenza (P24) ──────────────────────────────────────────────────────
-// `every` si misura dall'ultimo giro registrato, non dall'avvio del deck: un
-// timer di Node conta sull'orologio monotono, fermo durante la sospensione, e
-// «ogni giorno dall'avvio» su un deck sospeso dieci ore al giorno scatterebbe
-// ogni 34 ore di parete. Qui si confronta l'ora di parete con quella scritta.
+// La scadenza: `every` si misura dall'ultimo giro registrato, non dall'avvio del
+// deck: un timer di Node conta sull'orologio monotono, fermo durante la
+// sospensione, e «ogni giorno dall'avvio» su un deck sospeso dieci ore al giorno
+// scatterebbe ogni 34 ore di parete. Qui si confronta l'ora di parete con quella
+// scritta.
 import {
   closeSync,
   existsSync,
@@ -63,7 +62,6 @@ import { procStartOf } from './live-sessions.js';
 import type { LaunchEntry } from './config.js';
 import { launchCommand, launchSpawn } from './launch-platform.js';
 
-/** La cartella dei file di esito, relativa alla project root. */
 export const LAUNCH_STATE_DIR = join('.claude', 'loom', 'launch');
 
 export function launchStateDir(projectRoot: string): string {
@@ -87,14 +85,14 @@ export function launchExitPath(projectRoot: string, slug: string): string {
 }
 
 /** Uno dei due log di una voce: `last` è l'ultimo giro lanciato, `outcome`
- *  l'ultimo giro vero di una voce con `noOutcome` (T258). */
+ *  l'ultimo giro vero di una voce con `noOutcome`. */
 export type LaunchLogFile = 'last' | 'outcome';
 
 function logPathOf(projectRoot: string, slug: string, file: LaunchLogFile): string {
   return file === 'outcome' ? launchOutcomeLogPath(projectRoot, slug) : launchLogPath(projectRoot, slug);
 }
 
-/** Da dove è partito il giro: decide la notifica (P14) e la nota a schermo. */
+/** Da dove è partito il giro: decide la notifica e la nota a schermo. */
 export type LaunchOrigin = 'tasto' | 'startup' | 'every';
 
 /** Un giro finito con un esito: ciò che resta dell'ultimo giro vero. */
@@ -115,7 +113,7 @@ export interface LaunchRecord {
   exit: number | null;
   origin: LaunchOrigin;
   /**
-   * T190 — l'ultimo giro VERO prima di questo, portato avanti da `runCaptured`
+   * L'ultimo giro VERO prima di questo, portato avanti da `runCaptured`
    * a ogni lancio. Il record riscritto al lancio cancellerebbe l'esito del giro
    * prima; se questo giro esce con un codice `noOutcome`, testata, scadenza e
    * pagina devono ancora sapere com'era finito l'ultimo che ha misurato
@@ -237,14 +235,13 @@ export function pidAlive(pid: number, procStart: string | null): boolean {
   }
 }
 
-/** La corsa registrata è ancora in piedi: nessun exit, e il wrapper vive. */
 export function launchRunning(rec: LaunchRecord | null): boolean {
   if (!rec || rec.exit !== null || rec.pid === null) return false;
   return pidAlive(rec.pid, rec.procStart);
 }
 
 /**
- * La scadenza è passata (P24): nessun giro registrato, oppure l'ultimo è
+ * La scadenza è passata: nessun giro registrato, oppure l'ultimo è
  * finito da almeno `intervalMs`. Una corsa in piedi non è mai dovuta.
  *
  * Un record senza exit e con pid morto (il deck è stato chiuso e il figlio è
@@ -258,15 +255,13 @@ export function launchDue(rec: LaunchRecord | null, intervalMs: number, now: num
   return now - last >= intervalMs;
 }
 
-// ── I giri senza esito (T190) ──────────────────────────────────────────────
-// Un exit code elencato in `noOutcome` dice che il giro non ha fatto il suo
-// lavoro — il caso tipico è un comando col suo lock, che esce subito perché un
-// altro giro è in corso. Il deck lo tratta come non avvenuto: testata,
-// scadenza e notifica guardano l'ultimo giro VERO, e il tentativo si vede solo
-// nella pagina `^L`. Una voce senza `noOutcome` non passa mai di qui: il
-// record che guarda è quello di sempre.
+// I giri senza esito: un exit code elencato in `noOutcome` dice che il giro non
+// ha fatto il suo lavoro — il caso tipico è un comando col suo lock, che esce
+// subito perché un altro giro è in corso. Il deck lo tratta come non avvenuto:
+// testata, scadenza e notifica guardano l'ultimo giro VERO, e il tentativo si
+// vede solo nella pagina `^L`. Una voce senza `noOutcome` non passa mai di qui:
+// il record che guarda è quello di sempre.
 
-/** L'exit è uno di quelli che la voce dichiara «nessun esito». */
 export function isNoOutcome(exit: number | null, noOutcome: readonly number[] | null | undefined): boolean {
   return exit !== null && Boolean(noOutcome?.includes(exit));
 }
@@ -300,13 +295,13 @@ function carriedOutcome(prev: LaunchRecord | null, noOutcome: readonly number[] 
   return { startedAt: truth.startedAt, endedAt: truth.endedAt ?? truth.startedAt, exit: truth.exit };
 }
 
-// ── Il log dell'ultimo giro vero (T258) ────────────────────────────────────
-// Al lancio il deck non sa come finirà il giro, e `<slug>.log` si tronca per
-// accogliere il suo output: il log dell'ultimo giro vero va messo da parte
-// PRIMA, con la stessa regola con cui il record porta avanti `lastOutcome`
-// (`carriedOutcome`), e nello stesso punto. Così `<slug>.outcome.log` contiene
-// sempre l'output del giro che il record nuovo porta in `lastOutcome`, e i log
-// restano due qualunque sia il numero di tentativi di fila.
+// Il log dell'ultimo giro vero: al lancio il deck non sa come finirà il giro, e
+// `<slug>.log` si tronca per accogliere il suo output: il log dell'ultimo giro
+// vero va messo da parte PRIMA, con la stessa regola con cui il record porta
+// avanti `lastOutcome` (`carriedOutcome`), e nello stesso punto. Così
+// `<slug>.outcome.log` contiene sempre l'output del giro che il record nuovo
+// porta in `lastOutcome`, e i log restano due qualunque sia il numero di
+// tentativi di fila.
 
 /**
  * Cosa fare di `<slug>.outcome.log` al lancio, guardando il record che sta per
@@ -342,7 +337,7 @@ function applyOutcomeLogStep(cwd: string, slug: string, step: OutcomeLogStep): v
 }
 
 /**
- * Quale log apre `l` nella pagina `^L` (T258): quello del giro che la riga
+ * Quale log apre `l` nella pagina `^L`: quello del giro che la riga
  * mostra come esito.
  *
  * Su un tentativo senza esito la riga mostra l'ultimo giro vero, quindi `l`
@@ -371,10 +366,10 @@ export function pickLaunchLog(
 }
 
 /**
- * Il giro finito merita la notifica desktop. A tasto sempre (P14): l'ha
+ * Il giro finito merita la notifica desktop. A tasto sempre: l'ha
  * chiesto l'utente, che aspetta di sapere com'è andata. Da startup e da
- * scadenza solo quando l'exit è DIVERSO da quello dell'ultimo giro vero (T190
- * P6): 0→1, 1→2, 2→0 notificano, 1→1 no. Il deck non sa cosa vogliono dire i
+ * scadenza solo quando l'exit è DIVERSO da quello dell'ultimo giro vero:
+ * 0→1, 1→2, 2→0 notificano, 1→1 no. Il deck non sa cosa vogliono dire i
  * codici di un comando — per uno 1 è «degrada» e 2 «rotto» —, quindi ogni
  * cambio di codice è una notizia, non solo il passaggio fra verde e rosso. Al
  * primo giro di sempre (`prev` nullo) vale come cambio il solo rosso: un verde
@@ -387,7 +382,7 @@ export function launchNotifies(prev: number | null, exit: number, origin: Launch
   return prev === null ? exit !== 0 : prev !== exit;
 }
 
-/** Ciò che la testata mostra (P23): 🚨 vince su 🔄, e il verde non compare. */
+/** Ciò che la testata mostra: 🚨 vince su 🔄, e il verde non compare. */
 export interface LaunchIndicator {
   kind: 'running' | 'red';
   label: string;
@@ -398,7 +393,7 @@ export interface LaunchIndicator {
  * Il glifo di testata delle voci con esito. Una voce in corso conta come 🔄;
  * le altre contano come 🚨 quando il loro ultimo giro VERO è rosso — un giro
  * senza esito dopo un rosso lascia 🚨 acceso, dopo un verde lascia la testata
- * vuota (T190).
+ * vuota.
  */
 export function launchIndicatorOf(
   entries: readonly LaunchEntry[],
@@ -427,7 +422,7 @@ export function launchIndicatorOf(
  *
  * Il log è un fd aperto dal padre e passato come stdout e stderr: è ciò che fa
  * arrivare in fondo il figlio anche a deck chiuso (una pipe lo ucciderebbe alla
- * prima scrittura, misurato nel DLV1). Il padre lo chiude subito dopo lo spawn:
+ * prima scrittura, misurato). Il padre lo chiude subito dopo lo spawn:
  * il figlio ne ha la sua copia.
  *
  * Il record nuovo porta con sé l'ultimo giro vero (`lastOutcome`), letto dal
@@ -440,7 +435,7 @@ export function launchIndicatorOf(
  * progetto vero, e un record scritto lì marcherebbe «in corso» una voce che non
  * è mai partita.
  *
- * T179 — il processo è quello di `launchSpawn`: su Linux il wrapper
+ * Il processo è quello di `launchSpawn`: su Linux il wrapper
  * `LAUNCH_WRAPPER`, su Windows il tramite `node`, che scrive l'exit nel file
  * `.exit` quando il bash di Git esce. Il pid del record è quello del wrapper o
  * del tramite, e tutti e due vivono quanto il comando. `null` quando la voce qui

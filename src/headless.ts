@@ -1,10 +1,10 @@
-// T205 — il TURNO HEADLESS: una conversazione su una task che si apre e si porta
+// Il TURNO HEADLESS: una conversazione su una task che si apre e si porta
 // avanti senza nessuna tab. Ogni turno è un processo `claude -p` che finisce da
 // solo; il turno dopo è un processo nuovo con `--resume` sullo stesso
 // transcript. Nessuna tab vuol dire nessun focus spostato e nessuna tastiera
 // portata via all'utente che scrive altrove.
 //
-// Il comando sta nel pacchetto del deck e non nel plugin (D1 preflight):
+// Il comando sta nel pacchetto del deck e non nel plugin:
 // catalogo delle azioni, modello, override di progetto, titolo e scrittura del
 // sidecar restano una copia sola. Serve il deck installato, non acceso: niente
 // endpoint, niente TUI.
@@ -12,8 +12,8 @@
 // La conversazione è la stessa di una tab. Stessa terna di catalogo
 // (`planSpawnRequest`, come l'endpoint), stesso titolo, permission mode,
 // modello e `LOOM_TASK` (`composeTab`, come `deck-run`), stesso binding nel
-// sidecar scritto PRIMA del processo (P7). Quello che cambia è chi la esegue —
-// un `claude -p` staccato, in una sessione propria, con l'output su file (P2) —
+// sidecar scritto PRIMA del processo. Quello che cambia è chi la esegue —
+// un `claude -p` staccato, in una sessione propria, con l'output su file —
 // e l'ambiente, ripulito di ciò che la tab non avrebbe (`HEADLESS_DROP_ENV`).
 //
 // L'I/O verso l'esterno (lancio, liveness, registro dei vivi) passa da
@@ -61,7 +61,7 @@ import { loadTaskFileText, loadTasks, resolveTasksDir, resolveTasksPath } from '
  *    lancia di norma un orchestrator, cioè una conversazione;
  *  - `PTYXIS_PROFILE`: con il profilo, gli hook di stato del turno cambiano lo
  *    stato del PROGETTO in compass — `done` accende badge e suono, `end` lo
- *    riporta a `idle` cancellando l'`ask` di una tab vera (misura 10). Una
+ *    riporta a `idle` cancellando l'`ask` di una tab vera. Una
  *    headless non ha una tab a cui badge e «Vai» possano portare;
  *  - `LOOM_TASK`: il binding di sessione di chi lancia. Il turno porta il
  *    proprio, o nessuno su una conversazione senza task;
@@ -78,7 +78,7 @@ export const HEADLESS_DROP_ENV: readonly string[] = [
 
 /** L'ambiente del turno: quello di chi lancia, meno `HEADLESS_DROP_ENV`, più
  *  `LOOM_TASK` sul ramo bound e `LOOM_ORCHESTRATOR` quando il comando dichiara
- *  l'orchestrator (T220). Su Windows anche il bash di Git (`claudeEnv`), come ogni
+ *  l'orchestrator. Su Windows anche il bash di Git (`claudeEnv`), come ogni
  *  `claude` che il deck lancia. */
 export function headlessEnv(
   env: Readonly<Record<string, string | undefined>>,
@@ -95,7 +95,7 @@ export function headlessEnv(
  *
  *  - `-p` e `--output-format json`: un turno, poi il processo finisce e scrive
  *    l'evento `result` su stdout, che il lanciatore ha rediretto su file;
- *  - `--permission-prompts none` (P1 preflight): nessuno risponde a un prompt
+ *  - `--permission-prompts none`: nessuno risponde a un prompt
  *    di permesso, e ciò che chiederebbe è negato e finisce nell'esito
  *    (`permission_denials`) invece di lasciare il processo appeso;
  *  - i flag della tab (`composeTab`), senza il prompt;
@@ -137,11 +137,11 @@ export type TurnReply = { ok: true; state: HeadlessState; warnings: string[] } |
  *  interrotto: il pid si scrive nei millisecondi dopo lo spawn. */
 export const PENDING_MAX_MS = 60_000;
 
-/** T206/P1 — quanto restano su disco i tre file di un turno finito. */
+/** Quanto restano su disco i tre file di un turno finito. */
 export const HEADLESS_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * T206 — il margine prima di togliere i file di un turno finito il cui
+ * Il margine prima di togliere i file di un turno finito il cui
  * transcript non c'è. Un turno che fallisce prima del primo record (un CLI che
  * rifiuta gli argomenti) non lascia nessun transcript, e il suo esito è proprio
  * lo stderr da leggere con `status`: senza margine, l'`open` di un altro turno
@@ -150,7 +150,7 @@ export const HEADLESS_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const HEADLESS_ORPHAN_GRACE_MS = 10 * 60 * 1000;
 
 /**
- * T206/P1 — le conversazioni headless del progetto i cui file di stato vanno
+ * Le conversazioni headless del progetto i cui file di stato vanno
  * tolti: turno finito da più di `HEADLESS_KEEP_MS`, oppure finito e senza più
  * transcript (cancellato dal deck, o a mano).
  *
@@ -177,7 +177,7 @@ export function staleHeadless(
 }
 
 /**
- * T206/P1 — toglie i file di stato dei turni finiti (`staleHeadless`); gli id
+ * Toglie i file di stato dei turni finiti (`staleHeadless`); gli id
  * puliti. La chiama `openHeadless`: pulisce chi scrive, quindi funziona anche a
  * deck spento, e l'orchestrator che lancia turni la tiene in moto da solo. Un errore
  * qui non ferma mai l'apertura del turno: i file restano al giro dopo.
@@ -270,7 +270,7 @@ async function launchTurn(
 }
 
 /**
- * T245 — il prompt del turno con il contesto di chi lancia in coda.
+ * Il prompt del turno con il contesto di chi lancia in coda.
  *
  * Il prompt dell'azione è uno slash command (`/loom-works:preflight-task T9`):
  * tutto ciò che segue il nome del comando, righe a capo comprese, arriva alla
@@ -296,13 +296,13 @@ function clip(text: string): string {
  * `loom-deck-spawn`, eseguita senza tab.
  *
  * I rifiuti, in ordine: un'azione senza prompt (`none`, o un override che lo
- * svuota) non ha un turno da eseguire; i rifiuti di `planSpawnRequest` (la
- * orchestrator, task assente, run su una lista custom, perimetro eseguibile); `run` e `checkpoint` su un progetto
- * `manual` (D2 preflight) — un canale senza nessuno che guarda non allarga il
+ * svuota) non ha un turno da eseguire; i rifiuti di `planSpawnRequest`
+ * (l'orchestrator, task assente, run su una lista custom, perimetro eseguibile);
+ * `run` e `checkpoint` su un progetto `manual` — un canale senza nessuno che guarda non allarga il
  * permesso che il progetto ha dichiarato, e in `manual` ogni comando di un run
  * sarebbe negato.
  *
- * T245 — `context` è il testo che chi lancia accoda al prompt dell'azione
+ * `context` è il testo che chi lancia accoda al prompt dell'azione
  * (`withContext`), solo qui e non sull'endpoint: il prompt della tab lo compone
  * il deck dal catalogo, e una richiesta di spawn non porta testo libero.
  */
@@ -339,10 +339,10 @@ export async function openHeadless(
   const tab = compose(deckArgs(req.task, sessionId, plan.model, plan.note, '', plan.orchestrator?.orchestrator), ctx, io);
   warnings.push(...tab.warnings);
 
-  // P7 — il binding prima del processo, con gli stessi campi del tasto del deck
+  // Il binding prima del processo, con gli stessi campi del tasto del deck
   // (`spawnForTask`), più l'alias del modello: una risposta lo ritrova anche
-  // prima che il transcript ne nomini uno. T220 — e l'orchestrator che apre il turno,
-  // come uno spawn dall'endpoint.
+  // prima che il transcript ne nomini uno. Il sidecar riceve anche l'orchestrator
+  // che apre il turno, come in uno spawn dall'endpoint.
   appendTaskBinding(root, sessionId, req.task);
   if (plan.orchestrator) appendOrchestrator(root, sessionId, plan.orchestrator.orchestrator, plan.orchestrator.session);
   if (plan.note) appendNote(root, sessionId, plan.note);
@@ -370,7 +370,7 @@ export async function openHeadless(
 }
 
 /** Le due letture della lista task che servono a un piano e a un orchestrator
- *  dichiarata: la riga in `tasks.md` e il task file. */
+ *  dichiarato: la riga in `tasks.md` e il task file. */
 function taskLookup(ctx: ProjectContext) {
   return {
     taskExists: (id: string) => {
@@ -384,7 +384,7 @@ function taskLookup(ctx: ProjectContext) {
   };
 }
 
-/** T220 — l'orchestrator del turno nello stato su disco, come `LOOM_ORCHESTRATOR` l'ha
+/** L'orchestrator del turno nello stato su disco, come `LOOM_ORCHESTRATOR` l'ha
  *  ricevuto dalla composizione: assente se il turno non ne ha. */
 function orchestratorField(tab: TabPlan): { orchestrator?: string } {
   return tab.sessionEnv.LOOM_ORCHESTRATOR ? { orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR } : {};
@@ -411,18 +411,18 @@ function describeProcess(p: SessionProcess): string {
  * con `--resume`.
  *
  * La conversazione può essere nata headless o in una tab: basta che il progetto
- * ne abbia il transcript. Rifiutata se ha un processo vivo, di qualunque forma
- * (P4 preflight): due processi sullo stesso transcript non devono esistere, e
+ * ne abbia il transcript. Rifiutata se ha un processo vivo, di qualunque forma:
+ * due processi sullo stesso transcript non devono esistere, e
  * una coda di messaggi non c'è.
  *
  * Task, nota e modello vengono da dove li prende il deck quando la riprende in
- * una tab: il binding e la nota dal sidecar, il modello dal transcript (T148),
+ * una tab: il binding e la nota dal sidecar, il modello dal transcript,
  * poi dal sidecar, poi il default.
  *
- * T220 — `orchestrator` è l'orchestrator che risponde, dichiarato a ogni turno
+ * `orchestrator` è l'orchestrator che risponde, dichiarato a ogni turno
  * (`reply --orchestrator`): ogni turno è un processo nuovo, `SessionStart` scatta a
  * ogni `--resume`, e senza l'orchestrator il turno nascerebbe senza `LOOM_ORCHESTRATOR` —
- * senza la riga dell'organigramma (P2 preflight). Non si rilegge dal sidecar,
+ * senza la riga dell'organigramma. Non si rilegge dal sidecar,
  * e non si scrive nel sidecar: la provenienza è dello spawn.
  */
 export async function replyHeadless(

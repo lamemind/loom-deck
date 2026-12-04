@@ -1,8 +1,8 @@
-// T179 — QUALE comando di una voce launch vale su questa piattaforma, e COME si
+// QUALE comando di una voce launch vale su questa piattaforma, e COME si
 // lancia.
 //
 // Una voce porta il comando di Linux in `command` e quello di Windows in
-// `windows`, almeno uno dei due (D1 preflight): il file di progetto è
+// `windows`, almeno uno dei due: il file di progetto è
 // committato e viaggia su entrambe le macchine, e un campo solo non può servire
 // due sistemi operativi. Il deck tiene i due campi separati nella voce e sceglie
 // solo qui, al momento dello spawn: così la pagina `^L` riconosce la voce sul
@@ -19,7 +19,6 @@ import type { LaunchEntry } from './config.js';
 import { OFF_MARK, platform, platformName } from './platform.js';
 import { gitBash } from './git-bash.js';
 
-/** Il campo della voce che porta il comando di questa piattaforma. */
 export type LaunchCommandField = 'command' | 'windows';
 
 export function launchField(p: NodeJS.Platform = platform()): LaunchCommandField {
@@ -38,7 +37,7 @@ export function launchOffReason(p: NodeJS.Platform = platform()): string {
 }
 
 /** La stessa frase col nome della voce: `codium n/d su Windows: manca il campo
- *  windows`. È ciò che scrive la cifra di una voce `n/d` (P4 preflight). */
+ *  windows`. È ciò che scrive la cifra di una voce `n/d`. */
 export function launchOffText(e: LaunchEntry, p: NodeJS.Platform = platform()): string {
   return `${e.label} ${launchOffReason(p)}`;
 }
@@ -62,8 +61,8 @@ export const LAUNCH_EXIT_ENV = 'LOOM_DECK_LAUNCH_EXIT';
  * passa un file di esito, ci scrive l'exit code: è il ruolo che su Linux ha
  * `printf "$?"` nel wrapper.
  *
- * Perché un tramite, e non il bash lanciato dal deck (P3 preflight, misure di
- * `windows-notify.ts` e dell'inbox T173):
+ * Perché un tramite, e non il bash lanciato dal deck (misure di
+ * `windows-notify.ts`):
  * - un bash `detached` nasce senza console, e ogni programma console che lancia
  *   (`git`) riceve una console nuova, cioè una finestra di Windows Terminal;
  * - un bash non `detached` sta nel job object del deck, e muore col deck.
@@ -112,8 +111,8 @@ export interface LaunchSpawn {
  * - Linux (e ogni piattaforma non Windows): `bash -lic <comando>`, e per le voci
  *   con esito il wrapper `LAUNCH_WRAPPER` — la forma di sempre.
  * - Windows: il tramite `node -e LAUNCH_RELAY_SCRIPT`, con l'argv
- *   `[<bash di Git>, -lc, <comando>]` e il file di esito nell'env (D2
- *   preflight). `-lc` e non `-lic`: senza terminale un bash interattivo non
+ *   `[<bash di Git>, -lc, <comando>]` e il file di esito nell'env.
+ *   `-lc` e non `-lic`: senza terminale un bash interattivo non
  *   serve, e la sintassi del comando resta quella di Linux. Il bash di Git si
  *   prende da `gitBash()`, mai dal `PATH`, dove su Windows non c'è o è il
  *   lanciatore di WSL.

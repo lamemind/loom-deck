@@ -1,10 +1,10 @@
-// T155 — il gitlink dei submodule come dato del deck.
+// Il gitlink dei submodule come dato del deck.
 //
 // Il cappello pinna ogni membro a un commit fisso (gitlink `160000`). Quando un
 // submodule avanza — un commit nel deck, nel plugin, in compass — il gitlink
 // resta indietro finché qualcuno non lo bumpa a mano.
 //
-// LA CLASSIFICAZIONE NON STA QUI (P1 preflight). Il deck spawna
+// LA CLASSIFICAZIONE NON STA QUI. Il deck spawna
 // `bump-gitlink.sh --dry-run` del plugin e mostra il TSV che ne esce: la stessa
 // sequenza che poi committa è quella che ha misurato, quindi il sensore non può
 // dire «bumpabile» in base a un criterio diverso da quello del bump. Replicarla
@@ -29,17 +29,17 @@ const execFileAsync = promisify(execFile);
 export const GITLINK_SCRIPT = 'scripts/utils/bump-gitlink.sh';
 
 /**
- * Ogni 30 secondi (P2 preflight), dietro un gate.
+ * Ogni 30 secondi, dietro un gate.
  *
  * Il gate su `HEAD` del cappello che regge gli altri poll stretti del deck
  * (`commit-times.ts`) qui non basta: il disallineamento nasce da un commit
- * dentro il submodule, che lascia fermo `HEAD` del cappello. T178 — il gate del
+ * dentro il submodule, che lascia fermo `HEAD` del cappello. Il gate del
  * sensore legge quindi una firma sua (`gitlink-gate.ts`): HEAD, ref e indice
  * del cappello, HEAD e ref dei membri. A firma ferma il tick non lancia niente.
- * Su Linux un giro costa centesimi di secondo, su Windows secondi: ogni
- * sottoprocesso di Git Bash costa intorno ai 150 ms.
+ * Su Windows un giro costa ordini di grandezza più che su Linux, per i
+ * sottoprocessi di Git Bash.
  *
- * Il dry-run NON contatta la rete (P11): la guardia col `fetch` gira solo nel
+ * Il dry-run NON contatta la rete: la guardia col `fetch` gira solo nel
  * bump. Ne discende che il sensore può contare «bumpabile» un commit che il
  * bump poi salta perché sparito dal remote — la guardia sta sull'AZIONE, e un
  * contatore non è un'autorizzazione.
@@ -126,7 +126,6 @@ const DISALIGNED = new Set<GitlinkState>([
   'remote-irraggiungibile',
 ]);
 
-/** Quanti membri hanno il checkout diverso dal gitlink: è il numero a schermo. */
 export function disalignedCount(members: readonly GitlinkMember[]): number {
   return members.filter((m) => DISALIGNED.has(m.state)).length;
 }
@@ -178,9 +177,7 @@ export function gitlinkNote(members: readonly GitlinkMember[]): string {
 }
 
 /**
- * Il progetto ha submodule da misurare.
- *
- * È il gate di ATTIVAZIONE dell'intero sensore (DLV2): senza `.gitmodules` non
+ * È il gate di ATTIVAZIONE dell'intero sensore: senza `.gitmodules` non
  * parte nessun timer, non si spawna niente e l'indicatore non compare affatto —
  * non «0», che occuperebbe colonne per dire che la funzione non si applica.
  *
@@ -199,21 +196,7 @@ export interface GitlinkScan {
 }
 
 /**
- * Invoca lo script e ne parsa l'output.
- *
- * I modi di non avere il dato — plugin non installato su questa macchina,
- * bash di Git assente su Windows, script in errore, git muto — collassano in
- * un solo `ok: false`: a schermo
- * non cambiano la prima mossa di chi li vede. Nessuno è un throw, un
- * indicatore informativo non può rompere il deck.
- *
- * Lo stdout si legge ANCHE quando l'exit è non-zero: lo script classifica tutti
- * i membri prima di agire, quindi su un errore parziale (un `git` che fallisce
- * su un membro) le righe già emesse restano vere e dicono più di una schermata
- * vuota.
- */
-/**
- * T178 — l'env di `bump-gitlink.sh`: quello del deck, con `PROJECT_ROOT` sulla
+ * L'env di `bump-gitlink.sh`: quello del deck, con `PROJECT_ROOT` sulla
  * root del deck.
  *
  * Lo script cerca la root con `lw_find_project_root`, e lì `PROJECT_ROOT` batte
@@ -233,9 +216,21 @@ export function gitlinkEnv(
   return projectRootEnv(projectRoot, env, platform);
 }
 
+/**
+ * I modi di non avere il dato — plugin non installato su questa macchina,
+ * bash di Git assente su Windows, script in errore, git muto — collassano in
+ * un solo `ok: false`: a schermo
+ * non cambiano la prima mossa di chi li vede. Nessuno è un throw, un
+ * indicatore informativo non può rompere il deck.
+ *
+ * Lo stdout si legge ANCHE quando l'exit è non-zero: lo script classifica tutti
+ * i membri prima di agire, quindi su un errore parziale (un `git` che fallisce
+ * su un membro) le righe già emesse restano vere e dicono più di una schermata
+ * vuota.
+ */
 async function run(projectRoot: string, args: string[]): Promise<GitlinkScan> {
   const script = pluginScript(GITLINK_SCRIPT);
-  // T178 — su Windows lo script parte col bash di Git (`scriptCommand`), che
+  // Su Windows lo script parte col bash di Git (`scriptCommand`), che
   // eredita la console del deck: niente `detached`, o ogni `git` lanciato dallo
   // script aprirebbe una finestra sua.
   const command = script ? scriptCommand(script, args) : null;

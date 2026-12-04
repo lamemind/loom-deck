@@ -1,11 +1,11 @@
-// T204 — la TERMINAZIONE di una conversazione per piattaforma: il `Terminator`
+// La TERMINAZIONE di una conversazione per piattaforma: il `Terminator`
 // che il gestore della chiusura (`endpoint-close.ts`) riceve come dipendenza.
 //
 // Le due piattaforme non condividono niente oltre alla forma:
 //
 //  - Linux — SIGHUP al processo `claude`, il segnale che riceve quando l'utente
 //    chiude la tab: è il percorso su cui il restore del deck riprende già le
-//    conversazioni (P4 preflight). Misurato su una sessione vera: `claude` esce
+//    conversazioni. Misurato su una sessione vera: `claude` esce
 //    in circa un secondo con codice 129, toglie il proprio file dal registro
 //    delle vive, e il transcript resta riprendibile con lo stesso `sessionId`.
 //    La tab si chiude perché il suo `bash -lc` esce insieme a `claude`, e
@@ -15,9 +15,9 @@
 //  - Windows — non esistono i segnali POSIX, e `process.kill(pid)` termina il
 //    processo di forza (TerminateProcess) con un codice ≠ 0: la tab si chiude
 //    solo se il wrapper della tab esce 0. Il deck scrive prima i marcatori della
-//    chiusura (`close-marker.ts`), e il wrapper che li trova esce 0 (P5
-//    preflight). La fine si verifica con l'esistenza del pid, come la metà
-//    economica della liveness di `windows-liveness.ts`.
+//    chiusura (`close-marker.ts`), e il wrapper che li trova esce 0. La fine si
+//    verifica con l'esistenza del pid, come la metà economica della liveness di
+//    `windows-liveness.ts`.
 //
 // Una piattaforma senza terminazione restituisce il motivo, e il gestore lo
 // gira a chi ha chiesto: nessun processo toccato.
@@ -54,8 +54,7 @@ export interface WindowsTerminatorDeps {
   dir?: string;
 }
 
-/** Windows: marcatori, poi TerminateProcess; la fine è il pid che non esiste
- *  più. Le dipendenze si iniettano per il test, che gira anche su Linux. */
+/** Le dipendenze si iniettano per il test, che gira anche su Linux. */
 export function createWindowsTerminator(deps: WindowsTerminatorDeps = {}): Terminator {
   const exists = deps.exists ?? pidExists;
   const kill = deps.kill ?? ((pid: number) => process.kill(pid));

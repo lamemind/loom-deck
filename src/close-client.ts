@@ -1,9 +1,9 @@
-// T204 — `loom-deck-close`, il CLIENT della chiusura: una conversazione Claude
+// `loom-deck-close`, il CLIENT della chiusura: una conversazione Claude
 // Code chiede al deck del proprio progetto di chiudere una conversazione viva
 // aperta da una richiesta `spawn`, e il deck risponde quando il processo è
 // finito.
 //
-// Un comando a sé e non un sottocomando di `loom-deck-spawn` (P6 preflight): su
+// Un comando a sé e non un sottocomando di `loom-deck-spawn`: su
 // un deck 0.87.0 il sottocomando darebbe un errore d'uso fuorviante, e il nome
 // direbbe il contrario di ciò che fa. Un deck più vecchio non ha questo
 // comando, e la shell risponde 127.
@@ -50,7 +50,6 @@ deck · 2 errore d'uso · 3 nessun deck in ascolto sul progetto`;
 
 export type CloseArgs = { session: string; root: string | null } | { usage: string[] } | { help: true };
 
-/** L'argv del client, validato. Puro: nessun disco, nessuna rete. */
 export function parseCloseArgs(argv: readonly string[]): CloseArgs {
   const positional: string[] = [];
   let root: string | null = null;
@@ -78,7 +77,7 @@ export function parseCloseArgs(argv: readonly string[]): CloseArgs {
 }
 
 /** Il `sessionId` di chi chiama, dall'env che Claude Code dà ai comandi della
- *  sessione: il deck rifiuta di chiudere chi chiede (P2 preflight). Fuori da una
+ *  sessione: il deck rifiuta di chiudere chi chiede. Fuori da una
  *  conversazione, o in una forma inattesa, non si manda. */
 export function callerSession(env: Readonly<Record<string, string | undefined>>): string | undefined {
   return normalizeSession(env.CLAUDE_CODE_SESSION_ID) ?? undefined;

@@ -1,14 +1,12 @@
-// T117 — la grammatica di un'AREA DI COMPILAZIONE: più campi eterogenei su una
+// La grammatica di un'AREA DI COMPILAZIONE: più campi eterogenei su una
 // schermata sola, con un fuoco che si sposta fra le righe.
 //
-// Nasce nel modale edit (T41/T54) e vale ovunque una schermata raccolga
-// parametri prima di un'azione: righe focusabili, `↑↓` cambia riga, `←→` cambia
-// valore o muove il caret secondo il TIPO di riga, e i campi testuali ricevono i
-// caratteri solo quando sono in fuoco. Prima di questo file esisteva due volte —
-// per intero dentro `onEditKey`, in forma mutila dentro il detail — e i commenti
-// lo dichiaravano («gemello di EditTextField senza la label»). Due copie di una
-// grammatica di input si tengono allineate a mano a ogni tasto aggiunto, e la
-// seconda è sempre quella che resta indietro.
+// Vale ovunque una schermata raccolga parametri prima di un'azione: righe
+// focusabili, `↑↓` cambia riga, `←→` cambia valore o muove il caret secondo il
+// TIPO di riga, e i campi testuali ricevono i caratteri solo quando sono in
+// fuoco. Sta in un modulo solo perché due copie di una grammatica di input si
+// tengono allineate a mano a ogni tasto aggiunto, e la seconda è sempre quella
+// che resta indietro.
 //
 // Logica pura, zero React: il chiamante possiede lo stato e passa le due
 // funzioni con cui si legge e si scrive. Ne discende che i VALORI restano
@@ -49,7 +47,6 @@ export interface FieldsIO {
   setChoice(row: number, index: number): void;
 }
 
-/** La riga `row` è un campo di testo (e quindi mangia le lettere). */
 export function isTextField(specs: readonly FieldSpec[], row: number): boolean {
   return specs[row]?.kind === 'text';
 }

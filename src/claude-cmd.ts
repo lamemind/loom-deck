@@ -1,4 +1,4 @@
-// T175 — COME il deck lancia `claude`, senza shell, su ogni installazione.
+// COME il deck lancia `claude`, senza shell, su ogni installazione.
 //
 // Su Linux `claude` è un eseguibile nel `PATH` e basta il nome. Su Windows le
 // installazioni sono due e si comportano in modo opposto davanti a `spawn`:
@@ -12,7 +12,7 @@
 // La shell non è un rimedio: con `shell: true` il prompt passerebbe da cmd.exe,
 // che interpreta `& | % ^`, e un prompt è testo arbitrario. Lo shim invece è un
 // file generato da cmd-shim con una forma fissa, e dice in chiaro cosa lancia:
-// il deck lo legge e lancia il bersaglio da sé (P5 preflight).
+// il deck lo legge e lancia il bersaglio da sé.
 //
 // Modulo PURO nel cuore (`resolveClaude` riceve il filesystem come funzioni),
 // con un involucro che legge quello vero.
@@ -53,7 +53,7 @@ export interface ClaudeFs {
 }
 
 /**
- * La cascata (P5 preflight): `LOOM_DECK_CLAUDE_CMD` → `claude` così com'è →
+ * La cascata: `LOOM_DECK_CLAUDE_CMD` → `claude` così com'è →
  * shim `claude.cmd` nel `PATH`.
  *
  * Su win32 «così com'è» vuol dire che un `claude.exe` o `claude.com` sta nel
@@ -99,8 +99,6 @@ export function resolveClaude(
 
 let cached: ClaudeLauncher | undefined;
 
-/** Il `claude` di questa macchina, risolto alla prima richiesta e tenuto per la
- *  vita del deck. */
 export function claudeLauncher(): ClaudeLauncher {
   if (!cached) {
     cached = resolveClaude(process.env, process.platform, process.execPath, {

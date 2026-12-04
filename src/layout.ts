@@ -65,14 +65,13 @@ export function searchTitleWidth(columns: number): number {
  *
  * Non basta `session.title`: quel titolo è la label della tab Ptyxis, cioè
  * `<emoji> <name>` più un eventuale suffisso. Su una lista tutta dello
- * stesso progetto (D3) è una COLONNA COSTANTE — tre righe su quattro
+ * stesso progetto è una COLONNA COSTANTE — tre righe su quattro
  * identiche, che è esattamente il difetto che la riga-gruppo doveva evitare.
  *
  * Si toglie quindi il core `<name>` con tutto ciò che lo precede (noto dal file
- * config), e se ciò
- * che resta è vuoto o duplica la task già mostrata nella sua colonna, si
- * ripiega sul primo prompt — l'unica cosa che davvero identifica quella
- * conversazione e non un'altra.
+ * config), e se ciò che resta è vuoto o duplica la task già mostrata nella sua
+ * colonna, si ripiega sul primo prompt — l'unica cosa che davvero identifica
+ * quella conversazione e non un'altra.
  */
 export function conversationLabel(s: Session, core: string | null, bound: string | undefined): string {
   let t = stripProjectCore(s.title, core);
@@ -95,10 +94,10 @@ export function assignTextWidth(columns: number): number {
 
 
 /**
- * T70 — larghezza utile del testo dentro il blocco preview, che è a PIENA
+ * Larghezza utile del testo dentro il blocco preview, che è a PIENA
  * larghezza: box esterno (2 bordi + 2 padding) → box preview (2 bordi + 2
- * padding). Niente più `/2`: il blocco non vive più dentro un pane al 50%,
- * quindi una riga di descrizione dispone del doppio delle colonne.
+ * padding). Nessun `/2` come in `paneTextWidth`: il blocco non vive dentro un
+ * pane al 50%, quindi una riga di descrizione dispone del doppio delle colonne.
  *
  * Volutamente prudente: sottostimare tronca qualche carattere in più,
  * sovrastimare farebbe andare a capo una riga e sforare il tetto d'altezza.

@@ -1,9 +1,9 @@
-// T178 — il gate del sensore del gitlink: una firma letta dal filesystem, senza
+// Il gate del sensore del gitlink: una firma letta dal filesystem, senza
 // processi, davanti a `bump-gitlink.sh --dry-run`.
 //
-// Su Windows un giro del dry-run dura secondi (ogni sottoprocesso di Git Bash
-// costa intorno ai 150 ms), e il sensore lo ripeteva ogni 30 secondi anche a
-// repo fermi. Il dry-run legge solo file locali — il gitlink nel cappello, HEAD
+// Su Windows un giro del dry-run dura secondi, perché ogni sottoprocesso di Git
+// Bash è caro, e il sensore lo ripeterebbe ogni 30 secondi anche a repo fermi.
+// Il dry-run legge solo file locali — il gitlink nel cappello, HEAD
 // dei membri, i loro remote-tracking ref —, quindi una firma di quei file dice
 // se il giro può dare un esito diverso dal precedente. Se la firma non cambia il
 // giro si salta; un giro forzato a intervallo lungo copre ciò che la firma non
@@ -50,7 +50,6 @@ async function readOr(path: string): Promise<string> {
   }
 }
 
-/** mtime e dimensione: per i file che possono essere grandi (l'indice). */
 async function stampOf(path: string): Promise<string> {
   try {
     const st = await stat(path);
@@ -76,7 +75,6 @@ async function gitDirAt(dir: string): Promise<string | null> {
   }
 }
 
-/** I file sotto `dir`, ricorsivi, ordinati: i remote-tracking ref sciolti. */
 async function filesUnder(dir: string): Promise<string[]> {
   let entries;
   try {
@@ -123,7 +121,6 @@ async function repoSig(
   return parts.join('\n');
 }
 
-/** I path dei submodule dichiarati in `.gitmodules`. */
 export function gitmodulePaths(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) out.push(m[1]!);

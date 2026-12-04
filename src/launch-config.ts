@@ -1,4 +1,4 @@
-// T168/P21 — la SCRITTURA degli attributi di una voce launch nel file di
+// La SCRITTURA degli attributi di una voce launch nel file di
 // progetto, dalla pagina `^L`.
 //
 // Stessa forma del saver degli override di spawn (`saveSpawnOverrides`):
@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { configFilePath, launchText, type LaunchEntry } from './config.js';
 
 /** Le chiavi che la pagina governa, nell'ordine in cui si scrivono. Le altre
- *  chiavi della voce restano dove sono: `noOutcome` (T190) si scrive a mano, e
+ *  chiavi della voce restano dove sono: `noOutcome` si scrive a mano, e
  *  `w` non lo tocca perché non è in questa lista. */
 const ATTRS = ['capture', 'startup', 'every', 'key', 'header', 'enabled'] as const;
 
@@ -28,7 +28,7 @@ const ATTRS = ['capture', 'startup', 'every', 'key', 'header', 'enabled'] as con
  * ancora gli stessi comandi: se il file è stato riscritto a mano mentre la pagina
  * era aperta, meglio rifiutare che mettere gli attributi di una voce su un'altra.
  *
- * T179 — i comandi sono due, `command` e `windows`, e si confrontano tutti e
+ * I comandi sono due, `command` e `windows`, e si confrontano tutti e
  * due, letti con la regola del parser (`launchText`): una voce senza `command`
  * si riconosce dal suo `windows`, e un `windows` fuori forma, che il parser ha
  * scartato, vale assente su tutti e due i lati.

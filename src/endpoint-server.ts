@@ -1,4 +1,4 @@
-// T196 — il SERVER dell'endpoint: ascolta sull'indirizzo del progetto, legge una
+// Il SERVER dell'endpoint: ascolta sull'indirizzo del progetto, legge una
 // riga di richiesta per connessione, la consegna a un gestore e scrive la sua
 // risposta sulla stessa connessione.
 //
@@ -9,20 +9,19 @@
 //
 //  - Windows — una named pipe muore col processo che la tiene aperta: niente da
 //    pulire dopo un deck ucciso a forza, e un secondo deck sullo stesso nome
-//    riceve `EADDRINUSE` (misurato, sonda della task folder di T196).
+//    riceve `EADDRINUSE` (misurato).
 //  - Linux — un socket Unix è un FILE, e sopravvive a un `kill -9` e al SIGHUP
 //    di una tab chiusa: chi chiama riceve `ECONNREFUSED`. Prima di ascoltare,
 //    quindi, si chiama l'indirizzo: risponde → c'è un deck vivo, e questo non
-//    ascolta; rifiutato → file orfano, e questo ascolta al suo posto (misurato,
-//    stessa sonda).
+//    ascolta; rifiutato → file orfano, e questo ascolta al suo posto (misurato).
 //
-// T216 — su Linux il socket non nasce sull'indirizzo: nasce su un path privato
+// Su Linux il socket non nasce sull'indirizzo: nasce su un path privato
 // del processo e ci arriva con un `rename`, che sostituisce l'orfano in un colpo
 // solo. Il motivo è la chiusura: libuv, alla `close()` di un server, cancella il
 // path su cui il server ha fatto `listen`, chiunque ci sia adesso. Due deck in
 // attesa possono prendere l'indirizzo uno dopo l'altro (prova e presa non sono
 // un'operazione sola), e il deck che ha perso il file, chiudendo, cancellerebbe
-// quello del vincitore (misurato, T216). Col path privato la `close()` cancella
+// quello del vincitore (misurato). Col path privato la `close()` cancella
 // solo quello, già sparito, e il file dell'indirizzo lo toglie questo modulo, e
 // solo se ha ancora l'inode del proprio socket.
 import net from 'node:net';
@@ -71,7 +70,7 @@ export interface RequestHandlers {
   close: (req: CloseRequest) => Promise<CloseReply>;
 }
 
-/** Il gestore della sola richiesta di spawn: la forma di T196, che un chiamante
+/** Il gestore della sola richiesta di spawn, che un chiamante
  *  con un verbo solo può ancora passare. Un `close` gli arriva come rifiuto. */
 export type RequestHandler = RequestHandlers['spawn'];
 
@@ -85,7 +84,7 @@ function handlersOf(h: RequestHandler | RequestHandlers): RequestHandlers {
  *  dai tasti anche senza. */
 export async function listenEndpoint(ep: Endpoint, handle: RequestHandler | RequestHandlers): Promise<ListenResult> {
   const handlers = handlersOf(handle);
-  // T204 — un path troppo lungo verrebbe troncato in silenzio, e il deck
+  // Un path troppo lungo verrebbe troncato in silenzio, e il deck
   // ascolterebbe su un indirizzo che può essere quello di un altro progetto.
   const tooLong = addressProblem(ep);
   if (tooLong) return { state: 'failed', reason: tooLong };
@@ -173,11 +172,10 @@ function sameFile(path: string, st: BigIntStats): boolean {
   }
 }
 
-// ── Il guardiano ───────────────────────────────────────────────────────────
-//
-// T216 — un deck che trova l'endpoint occupato non si ferma lì: ritenta a ogni
-// giro, e subentra quando l'altro deck si chiude. Il ritentativo è la stessa
-// `listenEndpoint`, quindi la stessa prova e lo stesso orfano sostituito.
+// Il guardiano (`keepEndpoint`): un deck che trova l'endpoint occupato non si
+// ferma lì: ritenta a ogni giro, e subentra quando l'altro deck si chiude. Il
+// ritentativo è la stessa `listenEndpoint`, quindi la stessa prova e lo stesso
+// orfano sostituito.
 //
 // Sta qui e non nell'hook del deck perché i suoi casi — timer fermato, `listen`
 // in volo allo smontaggio, file perso nella gara — si provano su `node:test`
@@ -207,7 +205,7 @@ type Listening = Extract<ListenResult, { state: 'listening' }>;
 /**
  * Ascolta sull'indirizzo e lo tiene. Su `busy` ritenta ogni `intervalMs`; in
  * ascolto, su Linux, controlla ogni `intervalMs` che il file dell'indirizzo sia
- * ancora il suo, e se non lo è torna in attesa (D1 del preflight di T216). Un
+ * ancora il suo, e se non lo è torna in attesa. Un
  * `failed` ferma tutto.
  *
  * Il giro dopo parte quando il precedente è finito, mai sopra: una prova può

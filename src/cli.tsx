@@ -9,8 +9,8 @@
 //
 //   modello  →  attuatore  →  overlay  →  geometria  →  input
 //
-// La geometria sta PRIMA dell'input (T131): il dispatch riceve `listGeometry`
-// come valore, e prima di questo split la leggeva da una closure risolta solo
+// La geometria sta PRIMA dell'input: il dispatch riceve `listGeometry`
+// come valore, e letta da una closure si risolverebbe solo
 // all'arrivo dell'evento, cioè dopo la fine del render.
 import { render, Box, Text } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -73,10 +73,9 @@ function Deck({
   const [note, setNote] = useState('');
   // Modali: catturano i tasti e corto-circuitano la navigazione normale.
   const [mode, setMode] = useState<Mode>('normal');
-  // Dimensioni vive del terminale: sono l'input del budget d'altezza.
   const { rows, columns } = useTerminalSize();
 
-  // T161 — il catalogo dati dei prompt e gli override di progetto: i due
+  // Il catalogo dati dei prompt e gli override di progetto: i due
   // gradini del default di ogni azione di spawn. Si leggono una volta per vita
   // del deck e scendono a chi risolve la terna (l'attuatore, il detail) e a chi
   // la configura (la pagina), invece di essere riletti a ogni sede di chiamata.
@@ -86,7 +85,7 @@ function Deck({
   // selettore e bottone sottolineato come «default». Da una sola risoluzione,
   // o il bottone marcato non sarebbe quello con cui `c` apre davvero.
   const bareDefault = resolveSpawnId('bare', spawnConfig.overrides, catalog).model;
-  // T168 — le voci launch coi loro attributi, e il saver della pagina `^L`.
+  // Le voci launch coi loro attributi, e il saver della pagina `^L`.
   // Lette qui e non nel modello, perché la pagina le riscrive e dopo `w` la
   // riga launch deve vedere il file com'è.
   const launchConfig = useLaunchConfig({ cwd, setNote });
@@ -124,14 +123,14 @@ function Deck({
     columns,
     setMode,
     setNote,
-    // T161 — il detail chiede la terna per ID DI CATALOGO e task aperta; chi la
+    // Il detail chiede la terna per ID DI CATALOGO e task aperta; chi la
     // risolve è l'attuatore, che ha già in mano override, catalogo dati e i
     // fornitori dei buchi.
     defaults: actions.spawnTaskDefaults,
     onAction: actions.spawnForTask,
   });
 
-  // T169 — il finder legge la lista GREZZA di tasks.md (`model.tasks`), non
+  // Il finder legge la lista GREZZA di tasks.md (`model.tasks`), non
   // `viewTasks`: trovare una task nascosta dai filtri è la sua ragione d'essere.
   // Sta dopo il detail perché `⏎` lo apre: stesso `Sheet` del `⏎` sul pane task
   // (`taskSheet`), col titolo lungo dal task file che la preview ha già letto.
@@ -153,23 +152,23 @@ function Deck({
     hasNote: Boolean(note),
     setMode,
     setNote,
-    // T148/D1 — nessun selettore nella ricerca: il modello è quello ereditato
+    // Nessun selettore nella ricerca: il modello è quello ereditato
     // dalla conversazione, senza superficie di scelta.
-    // T184 — `openSession` come il `⏎` della lista: una viva va davanti, solo
+    // `openSession` come il `⏎` della lista: una viva va davanti, solo
     // una non viva si riprende.
     onResume: (row) =>
       actions.openSession(row.session.sessionId, modelAlias(row.session.model) ?? MODEL_DEFAULT),
   });
 
-  // T155 — il gitlink dei submodule. Un sensore con lo stato in vista normale:
+  // Il gitlink dei submodule. Un sensore con lo stato in vista normale:
   // non c'è nessuna schermata da aprire — l'unica superficie è l'indicatore, e
   // l'unica azione committa.
   const gitlink = useGitlink({ cwd, setNote });
-  // T196 — l'endpoint locale: le conversazioni del progetto chiedono qui gli
+  // L'endpoint locale: le conversazioni del progetto chiedono qui gli
   // spawn (`loom-deck-spawn`), che partono dallo stesso `spawnForTask` del tasto.
   useSpawnEndpoint({ cwd, tasksPath, tasksDir, actions, setNote });
 
-  // T161 — la pagina delle azioni di spawn. Come il detail non esce dal deck da
+  // La pagina delle azioni di spawn. Come il detail non esce dal deck da
   // sé: qui riceve il saver degli override, e lo spawn che
   // quegli override governano parte da tutt'altra parte.
   const spawn = useSpawnPage({
@@ -183,7 +182,7 @@ function Deck({
     setNote,
   });
 
-  // T266 — il giro della potatura: una voce che il deck aggiunge a quelle del
+  // Il giro della potatura: una voce che il deck aggiunge a quelle del
   // file quando il progetto porta `purgeDays`, ricalcolata quando il file si
   // rilegge (dopo `w`). Nella riga launch non compare: sta nella pagina `^L`.
   const purgeRound = useMemo(() => purgeRoundFor(cwd), [cwd, launchConfig.entries]);
@@ -198,7 +197,7 @@ function Deck({
     setNote(`⚠ ${purgeRound.warning}`);
   }, [purgeRound]);
 
-  // T168 — la pagina delle voci launch e il motore che le lancia (startup,
+  // La pagina delle voci launch e il motore che le lancia (startup,
   // scadenza, esito). Il suo stato si legge in testata a schermata chiusa: 🔄
   // mentre una voce gira, 🚨 su un exit non-zero.
   const launchPage = useLaunchPage({
@@ -211,7 +210,7 @@ function Deck({
     hasNote: Boolean(note),
     setMode,
     setNote,
-    // T266 — il giro della potatura non parte con una sessione del progetto in
+    // Il giro della potatura non parte con una sessione del progetto in
     // un turno, tab o headless, né con lo stato di git che non lo consente.
     guard: (e) =>
       e.builtin === 'purge' ? purgeBlocker(cwd, [...model.live.values(), ...model.headless.values()]) : null,
@@ -249,7 +248,7 @@ function Deck({
     currentNote: (sid) => model.sessionNotes.get(sid) ?? '',
   });
 
-  // T194 — il modale delle combo. Le voci gli arrivano all'apertura, dal dispatch:
+  // Il modale delle combo. Le voci gli arrivano all'apertura, dal dispatch:
   // dipendono dalla geometria, che qui sotto si calcola dopo gli overlay.
   const combo = useComboOverlay({ rows, columns, setMode, setNote });
 
@@ -268,9 +267,9 @@ function Deck({
     text: textModals,
   };
 
-  // T70 — un solo blocco preview, sotto i due pane, e il FOCUS decide cosa
+  // Un solo blocco preview, sotto i due pane, e il FOCUS decide cosa
   // contiene: a sinistra la task selezionata, a destra la conversazione. È il
-  // focus e non la selezione perché il blocco è uno — averne due significava
+  // focus e non la selezione perché il blocco è uno — averne due significherebbe
   // pagare due cornici per mostrare contemporaneamente il dettaglio di una cosa
   // che si sta guardando e di una che non si sta guardando.
   // `none` quando non c'è contenuto (riga meta selezionata, task file assente,
@@ -286,8 +285,8 @@ function Deck({
   const detailParts = model.detail ? detailMetaOf(model.detail) : null;
 
   const launch = launchRow(model.launch, columns);
-  // T154 — i bottoni del blocco selettore della nuda: stessa primitiva
-  // (`choiceButtons`) del selettore di resume/fork, sulle SHORT (D1) e con
+  // I bottoni del blocco selettore della nuda: stessa primitiva
+  // (`choiceButtons`) del selettore di resume/fork, sulle SHORT e con
   // `avail` pari alla larghezza naturale del gruppo, così `cutParts` non
   // taglia mai (il blocco è riservato, non conteso — vedi `launchRow`).
   const bareButtons = choiceButtons(
@@ -296,15 +295,15 @@ function Deck({
     BARE_BUTTONS_WIDTH,
     MODELS.indexOf(bareDefault),
   );
-  // T134 — gli indicatori ancorati a destra della riga legenda. Si compongono
+  // Gli indicatori ancorati a destra della riga legenda. Si compongono
   // PRIMA della legenda perché è la loro larghezza a decidere quanto ne resta:
-  // hanno la precedenza sul budget (D5 preflight).
+  // hanno la precedenza sul budget.
   const indicators = indicatorRow(
     {
-      // T168 — `null` quando tutto è verde: il glifo compare solo con una voce
-      // in corso o rossa (P23).
+      // `null` quando tutto è verde: il glifo compare solo con una voce
+      // in corso o rossa.
       launch: launchPage.indicator,
-      // T155 — `null` chiude il gate: su un progetto senza `.gitmodules` il
+      // `null` chiude il gate: su un progetto senza `.gitmodules` il
       // segmento non esiste, e la riga legenda si riprende quelle colonne.
       gitlink: gitlink.enabled
         ? {
@@ -362,7 +361,7 @@ function Deck({
     comboLegend: legend,
   });
 
-  // Le sei schermate sostitutive prendono il frame intero: se una è attiva
+  // Le schermate sostitutive prendono il frame intero: se una è attiva
   // il render finisce qui, e il budget dei pane resta calcolato ma inutilizzato.
   const screen = screenFor({
     mode,
@@ -421,7 +420,7 @@ function Deck({
         <Text bold color="cyan" wrap="truncate-end">
           {headlineText(model.projectCore ?? model.projectName, headlineWidth(columns, frame.headerBlock))}
         </Text>
-        {/* T181 — il bottone di restore sta nello stesso blocco di destra,
+        {/* Il bottone di restore sta nello stesso blocco di destra,
             prima di risoluzione e versione: un `Box` coi due `Text` fratelli e
             non un `Text` che li annida, perché un `Text` di `Text` non si
             stira alla larghezza del box (misurato su `IndicatorRow`). Il budget
@@ -447,12 +446,12 @@ function Deck({
         indicators={indicators}
         columns={columns}
       />
-      {/* T43 — riga delle surface: la built-in `t`, poi la mappa indice→launch
-          del progetto. Presente in tutta la modalità normale, non più solo
-          con voci configurate: `t` esiste ovunque, quindi la riga non è mai
-          vuota. T154/P9 — il blocco selettore della nuda (`c`) sta ANCORATO A
-          DESTRA sulla stessa riga: il filler già calcolato da `launchRow`
-          rende la riga un `<Text>` unico (P5), niente `Box space-between`. */}
+      {/* Riga delle surface: la built-in `t`, poi la mappa indice→launch
+          del progetto. Presente in tutta la modalità normale: `t` esiste
+          ovunque, quindi la riga non è mai vuota. Il blocco selettore della
+          nuda (`c`) sta ANCORATO A DESTRA sulla stessa riga: il filler già
+          calcolato da `launchRow` rende la riga un `<Text>` unico, niente
+          `Box space-between`. */}
       {frame.launchLine ? (
         <Text dimColor wrap="truncate-end">
           {launch.segments.map((s) => s.text).join(LAUNCH_SEP)}
@@ -468,7 +467,7 @@ function Deck({
         </Text>
       ) : null}
       {mode === 'create' ? <TextBox glyph="C" value={textModals.draft} /> : null}
-      {/* T53 — gemello del box create. Il cursore sta in coda al testo (append
+      {/* Gemello del box create. Il cursore sta in coda al testo (append
           only, come create): un cursore mobile vorrebbe gestire frecce e Home/End,
           e `Home`/`End` non sono nemmeno esposte da `useInput`. */}
       {mode === 'note' ? <TextBox glyph="✎" value={textModals.noteDraft} /> : null}
@@ -534,7 +533,7 @@ function Deck({
           headless={model.headless}
         />
       </Box>
-      {/* T70 — blocco preview UNICO, a piena larghezza, sotto le due liste.
+      {/* Blocco preview UNICO, a piena larghezza, sotto le due liste.
           Renderizzato solo con contenuto E spazio: `budget.preview` copre il
           secondo, `previewKind` il primo. */}
       {frame.budget.preview && previewKind === 'task' && model.detail ? (
@@ -564,16 +563,16 @@ function Deck({
 }
 
 const cwd = process.cwd();
-// T175 — la docs-root si risolve QUI, una volta: i path di `tasks.md` e dei
+// La docs-root si risolve QUI, una volta: i path di `tasks.md` e dei
 // task file devono nascere dalla stessa cartella, e due risoluzioni potrebbero
 // non vederla.
 const docsRoot = docsRootName(cwd);
-// T116 — `exitOnCtrlC: false` toglie a Ink l'uscita immediata su `^C`: senza,
+// `exitOnCtrlC: false` toglie a Ink l'uscita immediata su `^C`: senza,
 // il tasto non arriverebbe mai a `useInput` e il doppio colpo non sarebbe
 // osservabile. In raw mode `^C` non è un SIGINT — è il byte `\x03` nello
 // stream di input, e chi lo consuma per primo decide. Da qui in poi lo consuma
 // il deck, quindi l'uscita è tutta a carico del suo handler.
-// T21 — l'ordine dei tre passi è vincolante. `anchorFrame` va PRIMA del render:
+// L'ordine dei tre passi è vincolante. `anchorFrame` va PRIMA del render:
 // pinna il frame a riga 1 e con lui l'origine dell'hit-test, che senza sarebbe
 // la posizione casuale del cursore all'avvio del processo. `enableMouse`
 // registra il ripristino del tracking sulle vie d'uscita, quindi prima che

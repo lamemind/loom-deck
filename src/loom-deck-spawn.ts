@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// T196 — l'ingresso di `loom-deck-spawn`, seconda voce `bin` del pacchetto. La
+// L'ingresso di `loom-deck-spawn`, seconda voce `bin` del pacchetto. La
 // logica sta in `spawn-client.ts`, che si testa senza lanciare un processo.
 import { runClient } from './spawn-client.js';
 

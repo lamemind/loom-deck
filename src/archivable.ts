@@ -1,8 +1,6 @@
-// T61 — conteggio delle task Done potabili ("archiviabili").
-//
 // Questo modulo dice quante e quali Done hanno superato la soglia d'età del
 // contatore (`archivableDays`). La rimozione non sta qui: `CANC` sul pane task
-// esegue `clean-tasks.sh` del plugin (T266), e il giro periodico esegue
+// esegue `clean-tasks.sh` del plugin, e il giro periodico esegue
 // `cleanup-done-tasks.sh --days <purgeDays>` una volta al giorno sui progetti
 // che dichiarano `purgeDays` (`purge-round.ts`). La sequenza distruttiva (task
 // file + folder + riga in tasks.md, un commit per task) è implementata una
@@ -10,10 +8,8 @@
 // di divergere. Con `archivableDays` minore di `purgeDays`, la vista
 // `archiviabili` mostra anche le task che il giro poterà nei giorni successivi.
 //
-// D1 (preflight T61) — la regola d'età è RICALCOLATA qui, non chiesta a
-// `cleanup-done-tasks.sh`. È nata quando il deck non trovava lo script nella
-// cache del plugin, che oggi risolve (`plugin-cache.ts`), e resta perché un
-// dry-run dello script a ogni scan del contatore costerebbe uno spawn per una
+// La regola d'età è RICALCOLATA qui, non chiesta a `cleanup-done-tasks.sh`:
+// un dry-run dello script a ogni scan del contatore costerebbe uno spawn per una
 // data meno un'altra. La duplicazione della regola fra i due è un costo
 // accettato. Il prezzo è che le due implementazioni devono concordare sul
 // confine — vedi `ageDays` e `DEFAULT_ARCHIVABLE_DAYS`.
@@ -28,14 +24,14 @@ const execFileAsync = promisify(execFile);
 const MS_PER_DAY = 86_400_000;
 
 /**
- * D3 (preflight) — metà della policy di purge (`cleanup-done-tasks.sh --days`
+ * Metà della policy di purge (`cleanup-done-tasks.sh --days`
  * ha default 60). Il contatore fa quindi da PREAVVISO, non da predizione: chi
  * vede `N archiviabili` e lancia `clean-tasks` senza argomenti ne pota zero.
  * I due numeri sono deliberatamente diversi.
  */
 export const DEFAULT_ARCHIVABLE_DAYS = 30;
 
-/** Ogni 6 ore. L'età di una task cambia una volta al giorno: agganciare lo
+/** L'età di una task cambia una volta al giorno: agganciare lo
  *  scan al poll da 1,5s di `tasks.md` costerebbe N letture di file al secondo
  *  per un dato che non si muove. Due scale di refresh distinte, stesso processo. */
 export const SCAN_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -48,10 +44,10 @@ const DONE_AT_RE = /Done at (\d{4}-\d{2}-\d{2})/;
 /**
  * Età in giorni interi di una data ISO. `null` se non parsabile.
  *
- * D5 (preflight) — allineata a `cleanup-done-tasks.sh`, che fa
+ * Allineata a `cleanup-done-tasks.sh`, che fa
  * `age_days=$(( (NOW_EPOCH - done_epoch) / 86400 ))` e poi `age_days < DAYS →
  * skip`: divisione intera troncata, confronto `>=`. Due implementazioni della
- * stessa regola (D1) devono almeno concordare su dove cade il confine.
+ * stessa regola devono almeno concordare su dove cade il confine.
  *
  * Una data NUDA (`2026-07-20`, la forma di `Done at`) si ancora alla mezzanotte
  * LOCALE, non UTC: è ciò che fa `date -d 2026-07-20` nello script. `Date.parse`
@@ -80,10 +76,13 @@ export interface ScanOptions {
 }
 
 /**
- * Data di chiusura di una task, per cascata a tre gradini + skip finale.
- * Ordine e semantica IDENTICI a `cleanup-done-tasks.sh` (D2 del preflight):
- * sul repo reale il solo gradino ① copriva 22 Done su 29, quindi un contatore
- * fermo al primo gradino avrebbe sottostimato di un quarto senza dirlo.
+ * Cascata a tre gradini + skip finale. `cleanup-done-tasks.sh` ne ha solo due:
+ * il gradino ② (`Last tracked commit`) è uscito dallo schema del task file, sui
+ * task file nuovi è vuoto e la cascata converge a quella dello script. La
+ * divergenza e il motivo per cui il gradino ② resta sono descritti in
+ * `runtime/reference/loom-deck/taskpane/loom-deck-taskpane-header.md`
+ * §Contatore task archiviabili. Un contatore fermo al primo gradino
+ * sottostimerebbe senza dirlo: una parte delle Done non porta `Done at`.
  *
  * Il gradino ③ è un'approssimazione già accettata dallo script: `git log -1`
  * dà la data dell'ULTIMO commit che tocca il file, non quella di chiusura —
@@ -130,7 +129,7 @@ async function gitOut(args: string[], cwd: string): Promise<string | null> {
 }
 
 /**
- * Quali fra le task Done passate sono oltre soglia. Le indeterminate (nessuno
+ * Le indeterminate (nessuno
  * dei tre gradini risolve) e le righe orfane (Done in tasks.md ma task file
  * assente) NON entrano: il deck non chiama "vecchia" una task di cui non sa
  * l'età.
@@ -138,9 +137,9 @@ async function gitOut(args: string[], cwd: string): Promise<string | null> {
  * Riceve gli id già filtrati sul glifo Done invece della lista completa: lo
  * scan resta così proporzionale al vecchiume, non alla lunghezza della lista.
  *
- * T100 — ritorna gli ID e non più il solo conteggio: `archiviabili` è diventata
- * una vista navigabile del pane task, e il numero da solo non basta più a
- * disegnarne le righe. Il contatore dell'header è la lunghezza della lista, così
+ * Ritorna gli ID e non il solo conteggio: `archiviabili` è una vista
+ * navigabile del pane task, e il numero da solo non basta a disegnarne le
+ * righe. Il contatore dell'header è la lunghezza della lista, così
  * ciò che si conta e ciò che si mostra restano lo stesso insieme per
  * costruzione.
  */

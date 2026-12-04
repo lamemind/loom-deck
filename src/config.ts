@@ -1,9 +1,3 @@
-// T39 — Lettura delle voci `launch` da `.claude/loom-works.json`.
-// Allineamento T32: le launch sono voci CUSTOM per-progetto {emoji,label,command},
-// di numero e nome arbitrari. Il deck non può quindi avere una lettera fissa per
-// app (com'era `C`→codium / `I`→idea, hardcoded): le voci si raggiungono per
-// indice 1..9. Il `command` gira con cwd = project root.
-
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sanitize } from './width.js';
@@ -14,21 +8,21 @@ import { launchCommand } from './launch-platform.js';
 export interface LaunchEntry {
   emoji: string;
   label: string;
-  /** T179 — il comando di Linux, o `null` per una voce che porta solo il
+  /** Il comando di Linux, o `null` per una voce che porta solo il
    *  comando di Windows. Quale dei due vale qui lo dice `launchCommand`
    *  (`launch-platform.ts`), mai un chiamante. */
   command: string | null;
-  /** T179 — il comando di Windows, eseguito nel bash di Git; `null` o assente
+  /** Il comando di Windows, eseguito nel bash di Git; `null` o assente
    *  per una voce che porta solo il comando di Linux. Opzionale nel TIPO come
    *  gli attributi sotto: `parseLaunch` lo scrive sempre. */
   windows?: string | null;
-  // T168 — gli ATTRIBUTI di una voce (P2/P3/P13/P17/P22/P26 preflight). Un tipo
+  // Gli ATTRIBUTI di una voce. Un tipo
   // solo per launcher e script: la differenza non sta nella voce ma in cosa il
   // deck fa dopo lo spawn, e gli attributi accendono quel comportamento. Sono
   // opzionali nel TIPO perché una voce scritta a mano (test, fixture) resta un
   // launcher nudo senza doverli elencare; `parseLaunch` li scrive sempre, coi
   // default, quindi a runtime non manca mai nessuno.
-  /** Il deck cattura exit code e output (P26: il nome dell'utente). */
+  /** Il deck cattura exit code e output. */
   capture?: boolean;
   /** Corre al mount del deck, senza guardare la scadenza. */
   startup?: boolean;
@@ -37,13 +31,13 @@ export interface LaunchEntry {
   /** La stessa durata in millisecondi: derivata UNA volta, perché la legge il
    *  tick della scadenza e riparsarla a ogni giro sarebbe lavoro per niente. */
   intervalMs?: number | null;
-  /** La cifra pinnata (P10), o `null`: la voce prende la prima libera. */
+  /** La cifra pinnata, o `null`: la voce prende la prima libera. */
   key?: string | null;
-  /** Compare nella riga launch con la sua cifra (P22). Default `true`. */
+  /** Compare nella riga launch con la sua cifra. Default `true`. */
   header?: boolean;
-  /** Spenta (P17): né riga, né startup, né scadenza. Default `true`. */
+  /** Spenta: né riga, né startup, né scadenza. Default `true`. */
   enabled?: boolean;
-  /** T190 — gli exit code che NON sono un esito (`[3]`: «un giro è già in
+  /** Gli exit code che NON sono un esito (`[3]`: «un giro è già in
    *  corso»), o `null`. Un giro che esce così vale come non avvenuto: niente
    *  glifo, niente notifica desktop, la scadenza resta quella dell'ultimo giro
    *  vero. Si scrive a mano nel file: la pagina `^L` non lo governa. */
@@ -54,7 +48,7 @@ export interface LaunchEntry {
    *  riscrive gli attributi. Diverge dall'indice in questa lista perché le voci
    *  malformate sono saltate, quindi va portata e non ricalcolata. */
   index?: number;
-  /** T266 — la voce non viene dal file ma dal deck: `purge` è il giro
+  /** La voce non viene dal file ma dal deck: `purge` è il giro
    *  periodico della potatura (`purge-round.ts`). Non ha `index`, quindi `w`
    *  non la scrive, e la pagina non ne cambia gli attributi: li decide
    *  `purgeDays` nel file di progetto. */
@@ -65,7 +59,7 @@ export function configFilePath(projectRoot: string): string {
   return join(projectRoot, '.claude', 'loom-works.json');
 }
 
-/** `^[0-9]+(m|h|d)$` → millisecondi; `null` se la forma non è quella (P25: una
+/** `^[0-9]+(m|h|d)$` → millisecondi; `null` se la forma non è quella (una
  *  durata con unità, non un frammento di cron). */
 export function parseEvery(raw: unknown): number | null {
   if (typeof raw !== 'string') return null;
@@ -78,7 +72,7 @@ export function parseEvery(raw: unknown): number | null {
 }
 
 /**
- * T190 — `noOutcome`: lista non vuota di interi fra 1 e 255, senza doppioni;
+ * `noOutcome`: lista non vuota di interi fra 1 e 255, senza doppioni;
  * `null` se la forma non è quella. Lo 0 non entra: è il verde, e un verde
  * dichiarato «senza esito» spegnerebbe la sonda in silenzio.
  */
@@ -122,8 +116,6 @@ export interface ParsedLaunch {
 }
 
 /**
- * Le voci `launch[]` con i loro attributi.
- *
  * Validazione per ATTRIBUTO, non per voce: un `every` malformato cade con una
  * nota e la voce resta un launcher, perché la voce è il comando, e il comando
  * sta bene anche senza la scadenza. I booleani accettano solo `true`/`false`:
@@ -141,7 +133,7 @@ export function parseLaunchConfig(raw: unknown): ParsedLaunch {
     if (!item || typeof item !== 'object') return;
     const src = item as Record<string, unknown>;
     const { emoji, label } = src;
-    // T179 — `command` (Linux) e `windows` (Windows), almeno uno dei due. Un
+    // `command` (Linux) e `windows` (Windows), almeno uno dei due. Un
     // campo fuori forma cade con un avviso, come un attributo: la voce resta
     // se l'altro comando c'è, ed è `n/d` sulla piattaforma del campo caduto.
     const command = launchText(src.command);
@@ -189,7 +181,6 @@ export function parseLaunchConfig(raw: unknown): ParsedLaunch {
         );
       }
     }
-    // Slug unico: la seconda omonima prende un suffisso con la posizione.
     let slug = launchSlug(shown);
     if (slugs.has(slug)) slug = `${slug}-${index}`;
     slugs.add(slug);
@@ -243,19 +234,19 @@ export function loadLaunch(projectRoot: string): LaunchEntry[] {
 }
 
 /** La voce vale per il deck: accesa. Una spenta non ha cifra, né startup, né
- *  scadenza (P17). */
+ *  scadenza. */
 export function launchEnabled(e: LaunchEntry): boolean {
   return e.enabled !== false;
 }
 
-/** La voce sta nella riga launch con la sua cifra: accesa e con `header` (P22).
+/** La voce sta nella riga launch con la sua cifra: accesa e con `header`.
  *  Una voce fuori riga resta lanciabile dalla pagina e dalla scadenza. */
 export function launchShown(e: LaunchEntry): boolean {
   return launchEnabled(e) && e.header !== false;
 }
 
-// T43/T168 — le voci launch si raggiungono con le CIFRE, nell'ordine `1`..`9`
-// poi `0` (P10): il cap non viene dallo schema config (che ne ammette quante se
+// Le voci launch si raggiungono con le CIFRE, nell'ordine `1`..`9`
+// poi `0`: il cap non viene dallo schema config (che ne ammette quante se
 // ne vogliono) ma dai tasti disponibili. Le cifre sono il solo spazio di tasti
 // del deck riservato alle voci custom: ogni lettera è contesa dalle funzioni
 // del deck, e `alt` non è un'alternativa (ESC arriva a Ink come `escape+meta`).
@@ -277,17 +268,15 @@ export interface LaunchDigits {
 }
 
 /**
- * T168/P10 — la mappa cifra → voce.
- *
  * Prima le voci con `key`, sulla loro cifra, nell'ordine del file; poi le altre
  * sulle cifre libere, nell'ordine del file. Una voce pinnata tiene la sua cifra
- * qualunque sia la posizione: inserire una voce in mezzo non sposta più il tasto
- * delle successive, che era il difetto dichiarato. Una `key` già presa cade con
+ * qualunque sia la posizione: inserire una voce in mezzo non sposta il tasto
+ * delle successive. Una `key` già presa cade con
  * un avviso e la voce prende una cifra libera, come fanno gli override di spawn
  * con un campo sbagliato: il resto vive.
  *
  * Le voci fuori riga (spente, o con `header` spento) non prendono cifra; una
- * spenta con `key` però la RISERVA, così riaccenderla non sposta le altre (P17).
+ * spenta con `key` però la RISERVA, così riaccenderla non sposta le altre.
  */
 export function assignDigits(entries: readonly LaunchEntry[]): LaunchDigits {
   const taken = new Map<string, LaunchEntry>();
@@ -321,8 +310,6 @@ export function assignDigits(entries: readonly LaunchEntry[]): LaunchDigits {
   return { slots, unreachable, warnings };
 }
 
-/** Le cifre in uso, nell'ordine di lettura: ciò che la legenda delle combo
- *  annuncia. */
 export function launchDigitsOf(entries: readonly LaunchEntry[]): string[] {
   return assignDigits(entries).slots.map((s) => s.digit);
 }
@@ -350,13 +337,13 @@ export function cellWidth(s: string): number {
 export interface LaunchLegend {
   /** Voci che entrano in riga, già formattate `<cifra> <emoji> <label>`. */
   shown: string;
-  /** Le stesse voci PRIMA di essere unite: `shown` è il loro join. T21 —
-   *  l'hit-test del mouse deve sapere dove finisce una voce e comincia la
+  /** Le stesse voci PRIMA di essere unite: `shown` è il loro join.
+   *  L'hit-test del mouse deve sapere dove finisce una voce e comincia la
    *  successiva, e ri-splittare `shown` sul separatore sarebbe un secondo conto
    *  che diverge al primo separatore che compare dentro una label. */
   taken: readonly string[];
-  /** T168 — la cifra di ogni voce presa, parallela a `taken`: è il tasto che il
-   *  click sintetizza, e con le cifre pinnate non è più `i + 1`. */
+  /** La cifra di ogni voce presa, parallela a `taken`: è il tasto che il
+   *  click sintetizza, e con le cifre pinnate non coincide con `i + 1`. */
   digits: readonly string[];
   /** Voci raggiungibili ma fuori larghezza. */
   overflow: number;
@@ -364,7 +351,7 @@ export interface LaunchLegend {
   unreachable: number;
 }
 
-// T43 — legenda `indice → voce`. L'indice da solo è opaco (le launch sono voci
+// Legenda `indice → voce`. L'indice da solo è opaco (le launch sono voci
 // custom per-progetto, non hanno una lettera fissa per app), quindi la resa deve
 // esporre la mappa, non il conteggio. Degradazione mai silenziosa: ciò che non
 // entra in larghezza finisce in un contatore esplicito, non troncato a metà.
@@ -378,8 +365,6 @@ export function launchLegend(
   columns: number,
   reserved = 0,
 ): LaunchLegend {
-  // T168 — le voci in riga con la loro cifra (`assignDigits`): le spente e
-  // quelle fuori riga non compaiono, le pinnate stanno sulla loro cifra.
   const digits = assignDigits(entries);
   const unreachable = digits.unreachable.length;
   // bordo + padding del box ≈ 4 celle, più 2 di margine; pavimento a 24 per
@@ -387,8 +372,8 @@ export function launchLegend(
   const budget = Math.max(24, columns - 6 - reserved);
   // I fallback di parseLaunch (`▸` per emoji, command per label) sono già
   // applicati a monte: qui non si re-implementano né si assumono campi popolati.
-  // T179 — una voce senza il comando di questa piattaforma resta in riga, con la
-  // sua cifra, e porta il marcatore `n/d` (P4 preflight): toglierla sposterebbe
+  // Una voce senza il comando di questa piattaforma resta in riga, con la
+  // sua cifra, e porta il marcatore `n/d`: toglierla sposterebbe
   // le cifre delle voci dopo fra Linux e Windows.
   const parts = digits.slots.map(
     (s) => `${s.digit} ${s.entry.emoji} ${s.entry.label}${launchCommand(s.entry) === null ? ` ${OFF_MARK}` : ''}`,
@@ -419,13 +404,10 @@ export function launchLegend(
   };
 }
 
-// T61 — soglia d'età del contatore archiviabili, campo `archivableDays`.
-//
-// È il PRIMO scalare che il lato TypeScript legge dal file config: `launch` e
-// `identity` sopra sono strutture. La catena da percorrere si ferma qui: nessun
-// passaggio da `lib-config.sh`/`reg_pull`/dconf, perché il solo consumer è il
-// deck e il file ce l'ha sotto mano. Il precedente esatto è `permissionMode`,
-// che vive nel file, lo legge anche `deck-run` e non è propagato al registry.
+// `archivableDays` non passa da `lib-config.sh`/`reg_pull`/dconf: il solo
+// consumer è il deck, e il file ce l'ha sotto mano. Il precedente è
+// `permissionMode`, che vive nel file, lo legge anche `deck-run` e non è
+// propagato al registry.
 
 /** Interi positivi soltanto: uno 0 spegnerebbe la soglia (tutte le Done
  *  archiviabili), un negativo o un decimale sono un typo. Valore fuori dominio
@@ -457,7 +439,7 @@ export function loadArchivableDays(projectRoot: string): number {
   return DEFAULT_ARCHIVABLE_DAYS;
 }
 
-// T266 — soglia della potatura periodica, campo `purgeDays`. Distinta da
+// `purgeDays`, la soglia della potatura periodica, è distinta da
 // `archivableDays`, che resta il preavviso del contatore: la vista
 // `archiviabili` mostra le task che il giro poterà entro quella soglia.
 
@@ -498,11 +480,10 @@ export function parseDocsRoot(raw: unknown): string | null {
  * Nome della cartella doc del progetto (`docs`, `runtime`, …): `tasks.md` e
  * `tasks/` stanno lì sotto.
  *
- * T175 — precedenza `env → file → default`. Fino a T175 il deck leggeva la sola
- * env `LOOM_DECK_DOCS_ROOT`, contando su chi lo avvia: compass la antepone al
- * comando, il profilo Ptyxis la porta cablata. Un deck avviato a mano da una
- * shell — su Linux, e su Windows sempre, perché lì nessuno dei due canali
- * esiste — cercava `docs/` e mostrava una lista vuota invece di un errore. Il
+ * Precedenza `env → file → default`. L'env la imposta solo compass, che la
+ * antepone al comando: un deck avviato a mano da una shell — su Linux, e su
+ * Windows sempre, perché lì compass non esiste — senza il file cercherebbe
+ * `docs/` e mostrerebbe una lista vuota invece di un errore. Il
  * campo `docsRoot` del file è la fonte unica della famiglia (lo legge anche il
  * plugin): il deck lo legge da sé.
  *
@@ -527,12 +508,12 @@ export function docsRootName(projectRoot: string): string {
   return DEFAULT_DOCS_ROOT;
 }
 
-// T37 — identità del progetto. Serve a titolare le tab spawnate dal deck in modo
+// Serve a titolare le tab spawnate dal deck in modo
 // matchabile: compass riconosce la finestra cercando nel titolo della tab ATTIVA
 // un prefisso `<emoji-di-surface> <name>`. Senza titolo la finestra esce dal
 // radar mentre quella tab è in primo piano.
-// T58 — `owner` non fa più parte del titolo: resta nel file come metadato
-// organizzativo, ma il deck non ha ragione di leggerlo.
+// `owner` resta nel file come metadato organizzativo, ma il deck non ha ragione
+// di leggerlo.
 export interface Identity {
   name: string;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// T205 — l'ingresso di `loom-deck-headless`, quarta voce `bin` del pacchetto. La
+// L'ingresso di `loom-deck-headless`, voce `bin` del pacchetto. La
 // logica sta in `headless-client.ts` e `headless.ts`, che si testano senza
 // lanciare un processo.
 import { runHeadlessClient } from './headless-client.js';

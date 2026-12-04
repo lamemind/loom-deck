@@ -1,4 +1,4 @@
-// T205 — l'I/O vero di un turno headless: il lancio staccato, la liveness del
+// L'I/O vero di un turno headless: il lancio staccato, la liveness del
 // processo, il registro dei vivi. Il test usa un `HeadlessIo` proprio; questo
 // file lo usa solo l'ingresso `loom-deck-headless.ts`.
 import { spawn } from 'node:child_process';
@@ -14,11 +14,11 @@ import { procRunning, procStartOf, sessionProcesses } from './live-sessions.js';
  * Linux), stdin chiuso, stdout e stderr sui due file, nessun riferimento che
  * tenga vivo chi lancia (`unref`).
  *
- * Staccato perché il turno deve sopravvivere a chi lo lancia (misura 6 della
- * sonda): l'orchestrator che chiude la propria tab manda SIGHUP alla sessione del suo
+ * Staccato perché il turno deve sopravvivere a chi lo lancia: l'orchestrator
+ * che chiude la propria tab manda SIGHUP alla sessione del suo
  * terminale, e un processo in un'altra sessione non lo riceve. Lo stdin chiuso
- * evita i tre secondi che `claude -p` aspetta un input mai arrivato (misura
- * 12). I file si aprono qui e si chiudono subito dopo lo spawn: il figlio ha
+ * evita i tre secondi che `claude -p` aspetta un input mai arrivato. I file si
+ * aprono qui e si chiudono subito dopo lo spawn: il figlio ha
  * già le sue copie dei descrittori.
  *
  * L'esito arriva dall'evento `spawn` (partito) o `error` (`ENOENT` per un
