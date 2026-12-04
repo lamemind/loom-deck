@@ -1,4 +1,4 @@
-// T204 — il marcatore di una chiusura chiesta su Windows: il deck lo scrive
+// Il marcatore di una chiusura chiesta su Windows: il deck lo scrive
 // prima di terminare, il wrapper della tab lo consuma all'uscita del figlio ed
 // esce 0. Il modulo è puro filesystem e gira su ogni piattaforma; il wrapper
 // vero si prova su Linux con un `claude` finto.

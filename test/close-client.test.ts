@@ -1,5 +1,3 @@
-// T204 — `loom-deck-close`: argomenti, uscite, mittente, e lo scambio con un
-// endpoint vero.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

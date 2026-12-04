@@ -1,5 +1,3 @@
-// T178 — il vero `bump-gitlink.sh` eseguito dal deck (P7 preflight).
-//
 // Il test puro di `scriptCommand` prova la forma del comando, non che lo script
 // giri: un separatore `\` nel path dello script, un `lib.sh` non trovato o un
 // bash che non è quello di Git passerebbero il test puro e darebbero un
@@ -11,8 +9,8 @@
 // finta in `LOOM_DECK_PLUGIN_CACHE_ROOT`. Un deck clonato da solo non ha quel
 // sorgente, e il test salta col motivo.
 //
-// Su Windows un giro di `--dry-run` dura secondi e non centesimi: ogni
-// sottoprocesso di Git Bash costa intorno ai 150 ms (T188).
+// Su Windows un giro di `--dry-run` dura secondi e non centesimi, per il costo
+// di ogni sottoprocesso di Git Bash.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +26,6 @@ import { commitFile, fakeCappello, git, GIT_IDENTITY } from './gitlink-kit.js';
 
 const PLUGIN_SRC = fileURLToPath(new URL('../../loom-works-plugin/', import.meta.url));
 
-/** Il motivo per cui il test non gira qui, o `false`. */
 function skipReason(): string | false {
   if (!existsSync(join(PLUGIN_SRC, GITLINK_SCRIPT))) {
     return 'sorgente del plugin assente accanto al deck: il deck è clonato da solo';
@@ -80,7 +77,6 @@ test('il deck esegue il vero bump-gitlink.sh: allineato, avanti dopo un commit p
     assert.equal(ahead.members[0]!.state, 'avanti');
     assert.match(ahead.members[0]!.detail, /→.* secondo commit del membro$/);
 
-    // Il bump vero: commit nel cappello finto, mai nell'esca.
     const bumped = await bumpGitlink(cappello);
     assert.equal(bumped.ok, true, 'il bump non è uscito bene');
     assert.deepEqual(

@@ -11,18 +11,18 @@ import { TWIN_MARKS } from '../src/twin-title.js';
 import { SPAWN_ACTIONS } from '../src/spawn-catalog.js';
 import { unixOnly } from './platform-gates.js';
 
-// T175 — l'intero file è Linux-only: `deck-run` è bash, lo shim `ptyxis` è uno
+// L'intero file è Linux-only: `deck-run` è bash, lo shim `ptyxis` è uno
 // script con exec bit, il `PATH` si compone col `:`. Su Windows il comando
-// finiva appeso invece di fallire. Il composer per Windows è T176.
+// finiva appeso invece di fallire.
 const SKIP = unixOnly('deck-run è bash, con uno shim ptyxis eseguibile e un PATH a due punti');
 const test = (name: string, fn: () => void | Promise<void>) => nodeTest(name, { skip: SKIP }, fn);
 
-// T56 — gate sul COMANDO IN-TAB che deck-run compone: è la superficie dove il
-// prompt viene scelto e quotato, e nessun altro test la copre (il resto della
-// suite è TypeScript, questo è l'unico anello bash).
+// Gate sul COMANDO IN-TAB che deck-run compone: è la superficie dove il
+// prompt viene scelto e quotato, e qui la si misura sull'eseguibile vero, a
+// scatola chiusa.
 //
 // Tecnica: uno shim `ptyxis` in testa al PATH che stampa i propri argv invece di
-// aprire una tab. deck-run finisce con `exec ptyxis … -- bash -lc "$IN_TAB_CMD"`,
+// aprire una tab. deck-run lancia `ptyxis … -- bash -lc <comando in-tab>`,
 // quindi l'ULTIMO argomento stampato è esattamente il comando che girerebbe
 // dentro la tab. Nessun --dry-run da aggiungere allo script: il test osserva il
 // codice vero, non un ramo scritto per lui.
@@ -41,7 +41,7 @@ chmodSync(join(shimDir, 'ptyxis'), 0o755);
 const workdir = mkdtempSync(join(tmpdir(), 'loom-deck-wd-'));
 mkdirSync(workdir, { recursive: true });
 
-// T182 — il registro delle conversazioni vive di default è una cartella VUOTA:
+// Il registro delle conversazioni vive di default è una cartella VUOTA:
 // senza, deck-run leggerebbe `~/.claude/sessions` di chi lancia la suite, e una
 // conversazione viva che ha chiesto `cc T56` cambierebbe il titolo atteso.
 const emptyRegistry = mkdtempSync(join(tmpdir(), 'loom-deck-reg-'));
@@ -81,7 +81,6 @@ function deckRun(args: string[], env: Record<string, string | undefined> = {}): 
   return { ok: r.status === 0, status: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 
-/** Ultimo argv dello shim = il comando passato a `bash -lc` dentro la tab. */
 function inTabCmd(args: string[], env: Record<string, string | undefined> = {}): string {
   const r = deckRun(args, env);
   assert.ok(r.ok, `deck-run ${args.join(' ')} è fallito: ${r.err}`);
@@ -103,7 +102,7 @@ const PROMPTS: Array<[string, string | null]> = [
 for (const [kind, prompt] of PROMPTS) {
   test(`--prompt-kind ${kind}: sessione bound, prompt ${prompt ?? 'assente'}`, () => {
     const cmd = inTabCmd(['T56', '--session-id', SID, '--prompt-kind', kind]);
-    // Task-bound su TUTTI e quattro: è ciò che distingue questi spawn da
+    // Task-bound su TUTTI i kind: è ciò che distingue questi spawn da
     // `--no-task`, che spegne il prompt ma perde anche la task.
     assert.match(cmd, /^LOOM_TASK=T56 claude /);
     assert.ok(cmd.includes(`--session-id ${SID}`));
@@ -121,8 +120,6 @@ for (const [kind, prompt] of PROMPTS) {
   });
 }
 
-// Lista monofamiglia: ogni kind è un template diretto sull'id, nessuno
-// discrimina sulla forma dell'id.
 test('ogni kind interpola l’id senza dispacciare', () => {
   assert.ok(
     inTabCmd(['T02', '--prompt-kind', 'recap']).endsWith("'/loom-works:recap-status T02'"),
@@ -154,8 +151,6 @@ test('LOOM_DECK_ENTER_PROMPT vince sul kind, ma non su none', () => {
   assert.ok(!inTabCmd(['T56', '--prompt-kind', 'none'], env).includes("'x T56 y'"));
 });
 
-// ── T117 · il prompt letterale ─────────────────────────────────────────────
-
 test('--prompt passa il testo verbatim, senza toccare il catalogo', () => {
   const cmd = inTabCmd(['T56', '--session-id', SID, '--prompt', 'fai la cosa']);
   assert.ok(cmd.endsWith("'fai la cosa'"), `prompt letterale non arrivato: ${cmd}`);
@@ -163,7 +158,7 @@ test('--prompt passa il testo verbatim, senza toccare il catalogo', () => {
 });
 
 // SICUREZZA — il prompt è l'unico ingresso di testo LIBERO che finisce in una
-// riga che una shell parsa (`bash -lc "$IN_TAB_CMD"`). Un apice singolo non
+// riga che una shell parsa (`bash -lc "…"`). Un apice singolo non
 // quotato chiuderebbe la stringa e consegnerebbe alla shell tutto ciò che segue
 // come comando: `'; rm -rf ~; echo '` diventerebbe eseguibile. La forma canonica
 // (`'\''`) lo rende un carattere letterale come gli altri.
@@ -194,7 +189,7 @@ test('--prompt e --prompt-kind sono mutuamente esclusivi', () => {
   assert.match(r.err, /mutuamente esclusivi/);
 });
 
-// T134/D9 — il divieto è caduto, e l'asimmetria col kind è il punto: i sette
+// L'asimmetria col kind è il punto: i sette
 // template del catalogo interpolano tutti `{TASK}`, un testo già composto no.
 // Un lavoro che non appartiene a nessuna task non deve ereditarne una.
 test('--prompt con --no-task: ammesso, e il prompt arriva alla sessione', () => {
@@ -203,14 +198,13 @@ test('--prompt con --no-task: ammesso, e il prompt arriva alla sessione', () => 
     cmd.endsWith("'riordina runtime/reference'"),
     `il prompt non è arrivato nella sessione nuda: ${cmd}`,
   );
-  // Nuda resta nuda: nessun LOOM_TASK, nessun suffisso di task nel titolo.
   assert.ok(!cmd.includes('LOOM_TASK='), `sessione nuda con un binding task: ${cmd}`);
 });
 
 test('--no-task senza --prompt: sessione nuda e MUTA, nessun default di catalogo', () => {
-  // Regressione di T134/D9: aprendo il PROMPT_ARG anche al ramo nudo, il
-  // default `recap` — che prima veniva risolto e poi scartato a valle — è
-  // arrivato fino alla tab come `/loom-works:recap-status ` con l'id vuoto.
+  // Regressione: aprendo il prompt letterale anche al ramo nudo, il
+  // default `recap` è arrivato fino alla tab come `/loom-works:recap-status `
+  // con l'id vuoto.
   // È lo spawn della sessione vuota del deck (`c`), che deve entrare a mani nude.
   const cmd = inTabCmd(['--no-task']);
   assert.ok(!cmd.includes('loom-works:'), `sessione vuota con un prompt: ${cmd}`);
@@ -241,9 +235,8 @@ test('LOOM_DECK_ENTER_PROMPT non scavalca un --prompt esplicito', () => {
   assert.ok(cmd.endsWith("'mio testo'"), `l'env ha scavalcato --prompt: ${cmd}`);
 });
 
-// Il catalogo è un file DATI letto a runtime, non più un `case` dentro lo
-// script: se sparisce, deck-run lo dice e apre una sessione senza prompt invece
-// di inventarne uno.
+// Il catalogo è un file DATI letto a runtime: se sparisce, deck-run lo dice e
+// apre una sessione senza prompt invece di inventarne uno.
 test('catalogo assente: avviso su stderr e nessun prompt', () => {
   const r = deckRun(['T56', '--prompt-kind', 'run'], {
     LOOM_DECK_PROMPT_CATALOG: '/non/esiste/affatto',
@@ -254,7 +247,7 @@ test('catalogo assente: avviso su stderr e nessun prompt', () => {
   assert.ok(!cmd.trimEnd().endsWith("'"), `prompt inventato senza catalogo: ${cmd}`);
 });
 
-// T217 — `deck-run --help` prendeva `--help` come TaskID e apriva una
+// `deck-run --help` prendeva `--help` come TaskID e apriva una
 // conversazione vera. Lo shim `ptyxis` stampa i propri argv su stdout: uno
 // stdout che è solo l'uso dice che nessuna tab è partita.
 for (const flag of ['--help', '-h']) {
@@ -295,7 +288,7 @@ test('--resume: nessun prompt, qualunque sia il kind', () => {
   assert.ok(!cmd.includes("'/loom-works:run-task"), `prompt inatteso sul resume: ${cmd}`);
 });
 
-// T58 — derivazione della label dal file config. Il resto della suite gira su un
+// Derivazione della label dal file config. Il resto della suite gira su un
 // workdir SENZA `.claude/loom-works.json` (fallback `cc <task>`): questo è
 // l'unico punto che osserva la formula vera, cioè la chiave con cui compass
 // riconosce la finestra.
@@ -340,7 +333,7 @@ test('una sessione nuda può avere titolo e sessionId insieme al prompt', () => 
   assert.ok(!cmd.includes('LOOM_TASK='), `sessione nuda con un binding task: ${cmd}`);
 });
 
-// T64 — nota nel titolo. Il gate vero non è il formato ma la RIDUZIONE: la nota
+// Nota nel titolo. Il gate vero non è il formato ma la RIDUZIONE: la nota
 // è l'unico testo libero che entra in un titolo destinato a viaggiare dentro
 // apici singoli in `bash -lc`, quindi un apice che sopravvive non è un titolo
 // brutto, è un comando in-tab rotto.
@@ -371,16 +364,15 @@ test('--title-note: nota tutta scartata → nessun suffisso a vuoto', () => {
   assert.ok(cmd.includes("--name '🧵 demo · T64'"), `titolo inatteso: ${cmd}`);
 });
 
-// T156 — il titolo di FALLBACK che il deck compone quando il campo nota è vuoto
-// (`🚀 slug`, `ACTION_EMOJI` in `src/spawn.ts`) deve arrivare qui intero.
-// Prima di questa task l'emoji cadeva nella riduzione: la tab mostrava il solo
-// slug mentre la lista del deck, che riceve la nota grezza dal sidecar,
+// Il titolo di FALLBACK che il deck compone quando il campo nota è vuoto
+// (`🚀 slug`, i `title` di `SPAWN_ACTIONS` in `src/spawn-catalog.ts`) deve
+// arrivare qui intero. Quando l'emoji cadeva nella riduzione, la tab mostrava il
+// solo slug mentre la lista del deck, che riceve la nota grezza dal sidecar,
 // mostrava il prefisso — due titoli per la stessa conversazione, senza nessun
 // errore a segnalarlo.
-// Le tre in coda non vengono da `ACTION_EMOJI`: `🧹`, `🧭` e `📏` vengono dai
-// titoli di tre righe uscite dal catalogo e restano lecite in una nota scritta a
-// mano. Stessa whitelist, stessa
-// divergenza se cade.
+// Le tre in coda non vengono dai titoli di `SPAWN_ACTIONS`: `🧹`, `🧭` e `📏`
+// vengono dai titoli di tre righe uscite dal catalogo e restano lecite in una
+// nota scritta a mano. Stessa whitelist, stessa divergenza se cade.
 for (const [kind, emoji] of [
   ['preflight', '📐'],
   ['run', '🚀'],
@@ -399,19 +391,13 @@ for (const [kind, emoji] of [
   });
 }
 
-// P1 — la locale va imposta SUL `sed`, non ereditata dalla funzione: un `local
-// LC_ALL` non porta l'attributo export quando `LC_ALL` non era già esportata,
-// quindi `sed` ricadrebbe su `LANG`. Sotto una locale `C` lavora a byte, e un
-// carattere multibyte fuori whitelist lascia dietro i byte che coincidono con
-// quelli ammessi — le emoji astrali condividono i primi due (`f0 9f`) e ne
-// lasciano sempre due, cioè UTF-8 rotto dentro il titolo della tab.
+// Sotto una locale `C` una riduzione che lavora a byte lascia dietro, di un
+// carattere multibyte fuori whitelist, i byte che coincidono con quelli
+// ammessi — le emoji astrali condividono i primi due (`f0 9f`) e ne lasciano
+// sempre due, cioè UTF-8 rotto dentro il titolo della tab.
 //
-// `LC_ALL: undefined` toglie la chiave dall'env del figlio, e la RIMOZIONE è
-// ciò che rende il caso riproducibile: una `LC_ALL` già esportata — anche VUOTA
-// — fa sì che il `local` della funzione ne erediti l'attributo export, e allora
-// `sed` riceve `C.UTF-8` anche senza il fix. Misurato in entrambi i versi: con
-// la variabile presente il titolo esce pulito comunque, con la variabile tolta
-// esce rotto se il `sed` non porta la propria locale.
+// `LC_ALL: undefined` toglie la chiave dall'env del figlio: una `LC_ALL`
+// ereditata da chi lancia la suite prevarrebbe su `LANG: 'C'`.
 test('--title-note: prefisso e riduzione reggono anche sotto una locale non-UTF-8', () => {
   const cmd = inTabCmd(['T64', '--resume', SID, '--title-note', '🚀 prova 🔥 fuoco'], {
     LOOM_DECK_WORKDIR: labeledWd,
@@ -425,11 +411,11 @@ test('--title-note: prefisso e riduzione reggono anche sotto una locale non-UTF-
   assert.ok(!/[�]/.test(title), `sequenza UTF-8 rotta nel titolo: ${title}`);
 });
 
-// P2 — la whitelist è una LISTA CHIUSA, non una classe di emoji. Un'emoji fuori
-// elenco deve ancora cadere, anche quando è astrale come le quattro ammesse:
-// 🗺️ passa `_sane_note` solo se la whitelist si allargasse per intervallo, e nel
-// deck `sanitize` la renderebbe comunque `·` — riaprendo la divergenza fra i due
-// titoli nel verso opposto.
+// La whitelist è una LISTA CHIUSA, non una classe di emoji. Un'emoji fuori
+// elenco deve ancora cadere, anche quando è astrale come quelle ammesse:
+// 🗺️ passerebbe `saneNote` solo se la whitelist si allargasse per intervallo, e
+// nel deck `sanitize` la renderebbe comunque `·` — riaprendo la divergenza fra i
+// due titoli nel verso opposto.
 test('--title-note: un\'emoji fuori whitelist cade ancora, astrale compresa', () => {
   const cmd = inTabCmd(['T64', '--resume', SID, '--title-note', '🗺️ mappa'], {
     LOOM_DECK_WORKDIR: labeledWd,
@@ -445,11 +431,9 @@ test('--title-note: cap a 60 caratteri, taglio non a metà di un multibyte', () 
   assert.equal(title, `🧵 demo · T64 ${'à'.repeat(60)}`);
 });
 
-// T111 — la nota alla NASCITA. Fino a qui ogni caso `--title-note` passava da
-// `--resume`, cioè dal ramo dove il prompt iniziale non c'è: il flag sembrava
-// appartenere alla ripresa. Nello script il suffisso è appeso a `TITLE` prima
-// che i rami si separino, e questo è il gate che lo fissa — titolo annotato E
-// prompt della task nello stesso comando.
+// La nota alla NASCITA. Il suffisso è appeso al titolo prima che i rami si
+// separino (`tabTitle` in `src/tab-compose.ts`), e questo è il gate che lo
+// fissa — titolo annotato E prompt della task nello stesso comando.
 test('--title-note su sessione nuova: titolo annotato e prompt della task intatto', () => {
   const cmd = inTabCmd(
     ['T111', '--session-id', SID, '--prompt-kind', 'preflight', '--title-note', 'baluba'],
@@ -473,8 +457,8 @@ test('--title-note con --fork: il suffisso fork resta in coda', () => {
 
 // Chiave di stato per compass. Il canale è invisibile al resto della suite: il
 // titolo (match FINESTRA) e lo stato (annuncio D-Bus keyed su PTYXIS_PROFILE)
-// sono due canali distinti, e finora solo il primo era sotto gate — motivo per
-// cui una tab poteva risultare presente e insieme senza stato per sempre.
+// sono due canali distinti, e col solo primo sotto gate una tab può risultare
+// presente e insieme senza stato per sempre.
 // La chiave è l'`id` del progetto; la variabile tiene il nome storico.
 const STATE_KEY = 'loom-works';
 
@@ -493,7 +477,7 @@ test('chiave di stato: presente anche sulla sessione nuda (--no-task)', () => {
 });
 
 test('chiave di stato di default: l\'`id` del file config, senza dconf', () => {
-  // Il default non passa più dal registry: lo legge dal file del progetto, cioè
+  // Il default non passa dal registry: lo legge dal file del progetto, cioè
   // dallo stesso posto da cui escono emoji e nome del titolo.
   const cmd = inTabCmd(['T60'], { LOOM_DECK_STATE_PROFILE: undefined, LOOM_DECK_WORKDIR: labeledWd });
   assert.match(cmd, /^PTYXIS_PROFILE=demo LOOM_TASK=T60 claude /);
@@ -539,7 +523,7 @@ test('chiave di stato con caratteri non ammessi: scartata, non quotata', () => {
   assert.match(r.err, /profilo di stato ignorato/);
 });
 
-// T108 — quarto asse: il modello. Ortogonale agli altri tre, quindi il gate lo
+// Quarto asse: il modello. Ortogonale agli altri tre, quindi il gate lo
 // verifica su TUTTI i rami che avviano `claude`, non solo su quello bound.
 const MODELS = ['fable', 'opus', 'sonnet', 'haiku'] as const;
 
@@ -582,10 +566,9 @@ test('LOOM_DECK_MODEL: default d’ambiente, il flag esplicito vince', () => {
   );
 });
 
-// T152 — il default del modello viaggia col KIND, letto dal catalogo, non più
-// un valore unico per tutta la famiglia: il frontmatter delle skill non
-// riscrive più il modello di sessione, quindi senza questo default `run`
-// partirebbe sul fallback come un kind qualunque.
+// Il default del modello viaggia col KIND, letto dal catalogo: il frontmatter
+// delle skill non riscrive il modello di sessione, quindi senza questo default
+// `run` partirebbe sul fallback come un kind qualunque.
 test('--prompt-kind run senza --model: il default è quello del catalogo (opus)', () => {
   assert.match(
     inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'run']),
@@ -600,7 +583,7 @@ test('--prompt-kind run con --model esplicito: il flag vince sul catalogo', () =
   );
 });
 
-// T203 — l'orchestrator: opus dal catalogo dati, senza `--model` né override. È il
+// L'orchestrator: opus dal catalogo dati, senza `--model` né override. È il
 // percorso di chi la lancia a mano da `deck-run`; dal detail il modello arriva
 // già risolto come `--model`.
 test('--prompt-kind orchestrator senza --model: opus, e il prompt della skill di orchestrator', () => {
@@ -653,14 +636,12 @@ test('catalogo illeggibile: il modello degrada al default come il prompt', () =>
   );
 });
 
-// ── annuncio del comando in-tab ───────────────────────────────────────────
-
 test('deck-run annuncia su stdout il comando che eseguirà nella tab', () => {
   // È il canale con cui il deck mostra l'invocazione `claude` vera senza
   // ricomporla per conto proprio. L'asserzione lega l'annuncio all'ULTIMO argv
-  // dello shim, cioè al comando davvero passato a `bash -lc`: se un giorno la
-  // riga finisse prima di un'assegnazione di IN_TAB_CMD, annuncerebbe qualcosa
-  // di diverso da quello eseguito e questo test cadrebbe.
+  // dello shim, cioè al comando davvero passato a `bash -lc`: se un giorno
+  // l'annuncio uscisse da un valore diverso da quello passato a Ptyxis,
+  // annuncerebbe qualcosa di diverso da quello eseguito e questo test cadrebbe.
   const r = deckRun(['T56', '--session-id', SID, '--prompt-kind', 'run']);
   assert.ok(r.ok, `deck-run è fallito: ${r.err}`);
   const lines = r.out.trimEnd().split('\n');
@@ -691,7 +672,6 @@ test("l'annuncio esce su stdout anche nella forma nuda (--no-task)", () => {
   const announced = r.out.trimEnd().split('\n').find((l) => l.startsWith('LOOM_DECK_INTAB '));
   assert.ok(announced, 'annuncio assente nel ramo --no-task');
   assert.match(announced, new RegExp(`claude --name .* --resume ${SID}`));
-  // Nessuna LOOM_TASK: è il ramo nudo, e l'annuncio deve mostrarlo com'è.
   assert.doesNotMatch(announced, /LOOM_TASK=/);
 });
 
@@ -703,21 +683,11 @@ test('un errore di validazione non annuncia niente', () => {
   assert.doesNotMatch(r.out, /LOOM_DECK_INTAB/);
 });
 
-// ── T161 · l'allineamento fra `_sane_note` e il suo gemello TypeScript ──────
-//
-// Da quando un TEMPLATE di titolo si scrive in una pagina e si salva su disco,
-// la divergenza fra la riduzione bash e quella del deck diventa permanente: il
-// file direbbe una cosa e la tab ne mostrerebbe un'altra, per sempre e senza un
-// errore da nessuna parte. Il gemello (`src/sane-note.ts`) esiste per quello, e
-// questo è il gate che lo tiene uguale all'originale.
-//
-// Si misura sullo script VERO, non su una copia della regex: l'harness di
-// questo file fa già girare `deck-run` con lo shim `ptyxis`, e il titolo esce
-// nel comando in-tab dentro `claude --name '<TITLE>'`. Con un workdir senza
-// `.claude/loom-works.json` la label cade sul fallback `cc <task>`, quindi
-// quello che segue è esattamente la nota ridotta.
-
-/** La nota come `deck-run` l'ha ridotta: il titolo meno il prefisso `cc <task>`. */
+// La nota ridotta si legge dallo script VERO, non da una copia della regex:
+// l'harness di questo file fa già girare `deck-run` con lo shim `ptyxis`, e il
+// titolo esce nel comando in-tab dentro `claude --name '<TITLE>'`. Con un
+// workdir senza `.claude/loom-works.json` la label cade sul fallback
+// `cc <task>`, quindi quello che segue è esattamente la nota ridotta.
 function saneFromDeckRun(raw: string): string {
   const cmd = inTabCmd(['T161', '--resume', SID, '--title-note', raw]);
   const m = /--name '([^']*)'/.exec(cmd);
@@ -762,7 +732,7 @@ for (const raw of SANE_CASES) {
 
 test('le emoji dei titoli del catalogo passano tutte da deck-run', () => {
   // Un'emoji aggiunta a un template del catalogo e non alla whitelist di
-  // `_sane_note` sparirebbe fra la tabella della pagina e la tab, in silenzio.
+  // `saneNote` sparirebbe fra la tabella della pagina e la tab, in silenzio.
   for (const action of SPAWN_ACTIONS) {
     if (!action.title) continue;
     // Il template si misura sul suo RESO: i buchi non arrivano mai fino a bash.
@@ -775,11 +745,9 @@ test('le emoji dei titoli del catalogo passano tutte da deck-run', () => {
   }
 });
 
-// ── T162 · --new-window ─────────────────────────────────────────────────────
-//
 // Lo shim stampa i propri argv uno per riga, quindi il primo argomento passato
 // a `ptyxis` È il verbo di apertura. Le righe `LOOM_DECK_TITLE …` e
-// `LOOM_DECK_INTAB …` che deck-run scrive su stdout prima dell'exec vanno
+// `LOOM_DECK_INTAB …` che deck-run scrive su stdout prima del lancio vanno
 // saltate: non vengono dallo shim.
 function ptyxisArgv(args: string[], env: Record<string, string | undefined> = {}): string[] {
   const r = deckRun(args, env);
@@ -826,8 +794,6 @@ test('ripresa spot: nessuna LOOM_TASK', () => {
   assert.ok(cmd.includes(`--resume ${SID}`), cmd);
 });
 
-// ── T228 — l'env del processo ptyxis ────────────────────────────────────────
-//
 // Senza un'istanza di Ptyxis aperta il processo `ptyxis` diventa l'istanza, e
 // ogni sua tab ne eredita l'env. Qui lo shim stampa l'env che riceve, cioè
 // quello con cui un'istanza nuova partirebbe: il processo vero, non il valore
@@ -862,8 +828,6 @@ test('ptyxis parte senza le variabili della conversazione che lancia il deck', (
   ]);
 });
 
-// ── T182 — la conversazione gemella ─────────────────────────────────────────
-//
 // Un gemello è una conversazione VIVA che ha chiesto lo stesso `--name`. Il
 // test la costruisce vera: un processo che porta `--name '<titolo>'` nei propri
 // argomenti (`bash -c 'sleep …; :' bash --name …` — il `; :` impedisce a bash di
@@ -878,7 +842,6 @@ interface FakeLive {
   child: ChildProcess;
 }
 
-/** Un processo vivo che ha chiesto `name`, pronto quando `/proc` mostra il suo argv. */
 async function liveProcess(name: string): Promise<FakeLive> {
   const child = spawn('bash', ['-c', 'sleep 30; :', 'bash', '--name', name], { stdio: 'ignore' });
   const pid = child.pid!;
@@ -894,7 +857,6 @@ async function liveProcess(name: string): Promise<FakeLive> {
   throw new Error(`processo finto per '${name}' mai visibile in /proc`);
 }
 
-/** Una voce di registro per `live`: `procStart` vero, salvo override. */
 function registryEntry(dir: string, live: FakeLive, over: Record<string, unknown> = {}): void {
   const procStart = procStartOf(readFileSync(`/proc/${live.pid}/stat`, 'utf8'));
   writeFileSync(
@@ -903,8 +865,6 @@ function registryEntry(dir: string, live: FakeLive, over: Record<string, unknown
   );
 }
 
-/** Registro finto con una conversazione viva per ogni nome; restituisce `-T` e
- *  `--name` del lancio di `deck-run T182` sul workdir con la label `🧵 demo`. */
 async function launchWithLive(
   names: string[],
   over: Record<string, unknown> = {},

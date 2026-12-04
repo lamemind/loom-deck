@@ -1,8 +1,8 @@
-// T175 — la docs-root del deck: `LOOM_DECK_DOCS_ROOT` → `docsRoot` del file di
+// La docs-root del deck: `LOOM_DECK_DOCS_ROOT` → `docsRoot` del file di
 // progetto → `docs`.
 //
 // Il caso che la cascata esiste per coprire è il deck avviato a mano, senza env:
-// prima di T175 cercava `docs/` anche su un progetto che dichiara `runtime`, e
+// senza la cascata cercava `docs/` anche su un progetto che dichiara `runtime`, e
 // mostrava una lista vuota invece di un errore.
 
 import { test } from 'node:test';
@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { DEFAULT_DOCS_ROOT, docsRootName, parseDocsRoot } from '../src/config.js';
 import { resolveTasksDir, resolveTasksPath } from '../src/tasks.js';
 
-/** Un progetto temporaneo col file di config dato (`null` = nessun file). */
 function project(config: string | null): string {
   const root = mkdtempSync(join(tmpdir(), 'loom-deck-docs-root-'));
   if (config !== null) {
@@ -23,7 +22,6 @@ function project(config: string | null): string {
   return root;
 }
 
-/** Esegue `fn` con `LOOM_DECK_DOCS_ROOT` impostata (o tolta, con `undefined`). */
 function withEnv<T>(value: string | undefined, fn: () => T): T {
   const prev = process.env.LOOM_DECK_DOCS_ROOT;
   if (value === undefined) delete process.env.LOOM_DECK_DOCS_ROOT;

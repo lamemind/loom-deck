@@ -1,5 +1,3 @@
-// T204 — dalla richiesta di chiusura alla fine del processo: le guardie prima
-// di toccare qualunque processo, l'attesa della fine, la marca live ritirata.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -111,7 +109,7 @@ test('rifiuti prima di toccare un processo, col motivo', async () => {
     [req('aaaaaaaa'), {}, /prefisso ambiguo aaaaaaaa: 2 vive \(aaaaaaaa, aaaaaaaa\)/],
     [req(ME, ME), {}, /è la conversazione che chiede la chiusura/],
     [req(A), { sidecar: () => ({ endpointBorn: new Set(), bindings: new Map() }) }, /non è nata da una richiesta spawn sull'endpoint del deck né è un orchestrator che ha passato le consegne, la chiude solo l'utente/],
-    // T221 — un orchestrator marcato è un'altra conversazione: la marca non apre la guardia 4 su A.
+    // Un orchestrator marcato è un'altra conversazione: la marca non apre la guardia 4 su A.
     [req(A), { sidecar: () => ({ endpointBorn: new Set(), orchestratorHanded: new Set([A2]), bindings: new Map() }) }, /la chiude solo l'utente/],
     [req(B), {}, /bbbbbbbb: sta lavorando \(busy\)/],
   ];
@@ -146,7 +144,7 @@ test('turno headless in corso: rifiuto col motivo vero e il pid, nessun processo
   assert.deepEqual(retired, []);
 });
 
-// T221 — l'orchestrator che ha passato le consegne, aperto a mano: la marca
+// L'orchestrator che ha passato le consegne, aperto a mano: la marca
 // `origin: orchestrator` la rende chiudibile dal successore, come una nata
 // dall'endpoint.
 test('orchestrator che ha passato le consegne: chiuso anche se aperto a mano', async () => {

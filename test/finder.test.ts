@@ -1,6 +1,3 @@
-// T169 — il motore del finder: forma della query, righe, ordine e selezione
-// iniziale. Logica pura: nessun Ink, nessun terminale, nessun filesystem.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findTasks, initialSelection, parseFinderQuery } from '../src/finder.js';
@@ -109,8 +106,6 @@ test('testo: basta un carattere', () => {
 });
 
 test('task senza task file: il motore non legge file, la riga di tasks.md basta', () => {
-  // Nessun `tasksDir` fra i parametri: una task il cui file manca risponde
-  // come le altre, per id e per titolo.
   const orfana = task('T300', 'Riga senza task file');
   assert.equal(findTasks([orfana], '300').exact, 'T300');
   assert.deepEqual(ids(findTasks([orfana], 'senza').tasks), ['T300']);

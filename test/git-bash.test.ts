@@ -1,10 +1,6 @@
-// T175 — il bash di Git for Windows e l'env dei `claude` lanciati dal deck (P6
-// preflight). T178 — il comando che esegue uno script `.sh` del plugin (P2
-// preflight). Puri: filesystem e piattaforma sono parametri.
-//
-// Le tre posizioni di `git.exe` sono quelle misurate da T174 (verdetti 7 e 9)
-// su un Git installato fuori da `C:\Program Files`: `Git\cmd\git.exe` nel `PATH`
-// di Windows, `Git\mingw64\bin\git.exe` in testa al `PATH` di Git Bash.
+// Le tre posizioni di `git.exe` sono quelle misurate su un Git installato fuori
+// da `C:\Program Files`: `Git\cmd\git.exe` nel `PATH` di Windows,
+// `Git\mingw64\bin\git.exe` in testa al `PATH` di Git Bash.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

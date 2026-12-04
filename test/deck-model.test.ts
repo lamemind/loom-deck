@@ -1,10 +1,3 @@
-// T131 — le funzioni pure che l'estrazione del modello ha liberato.
-//
-// Erano codice inline nel corpo del componente, quindi irraggiungibili da
-// qualunque test: `rollupChildren` portava scritto in un commento un invariante
-// che nessuno verificava, ed è esattamente il tipo di cosa che smette di valere
-// in silenzio. Qui l'invariante diventa un'asserzione.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { childSessionsOf, rollupChildren, sessionColumns } from '../src/deck-model.js';
@@ -38,8 +31,6 @@ const row = (sessionId: string, ts = 1_000): SessionRow => ({
   pinned: false,
   session: session(sessionId, ts),
 });
-
-// ── rollupChildren ────────────────────────────────────────────────────────
 
 test('rollupChildren: conta i figli per task e le conversazioni senza binding', () => {
   const sessions = [session('a'), session('b'), session('c')];
@@ -115,8 +106,6 @@ test('rollupChildren: una task senza conversazioni vive non compare in taskLive'
   assert.equal(taskLive.has('T1'), false, 'nessuna viva ≠ zero vive: la riga non porta il glifo');
 });
 
-// ── sessionColumns ────────────────────────────────────────────────────────
-
 test('sessionColumns: la colonna task è spenta fuori dalla vista tutte', () => {
   const rows = [row('a'), row('b')];
   const bindings = new Map([['a', 'T131']]);
@@ -147,8 +136,6 @@ test('sessionColumns: la colonna task si misura sul binding più largo', () => {
 test('sessionColumns: la colonna età non scende mai sotto due celle', () => {
   assert.equal(sessionColumns([], new Map(), false).age, 2);
 });
-
-// ── childSessionsOf ───────────────────────────────────────────────────────
 
 test('childSessionsOf: la vista tutte restituisce la lista intera, ordine incluso', () => {
   const sessions = [session('a', 3), session('b', 2), session('c', 1)];

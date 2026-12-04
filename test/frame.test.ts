@@ -1,9 +1,6 @@
-// T131 — la geometria del frame, estratta da `cli.tsx` e finalmente misurabile.
-//
-// Un'invariante che il render non difende da solo e che finora viveva in un
-// commento: le righe dichiarate cliccabili devono essere ESATTAMENTE quelle
-// disegnate — un hit-test più lungo della lista fa reagire un click sul vuoto,
-// uno più corto rende inerte l'ultima riga.
+// Un'invariante che il render non difende da solo: le righe dichiarate
+// cliccabili devono essere ESATTAMENTE quelle disegnate — un hit-test più lungo
+// della lista fa reagire un click sul vuoto, uno più corto rende inerte l'ultima riga.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,10 +81,8 @@ const frameInput = (over: Partial<Parameters<typeof frameGeometry>[0]> = {}) =>
     ...over,
   });
 
-// ── launchRow: le colonne cliccabili sono quelle disegnate ────────────────
-
 test('launchRow: senza voci configurate resta la sola surface `t`', () => {
-  // T154/P9 — `c` non è più fra i segmenti di sinistra: è l'etichetta del
+  // `c` non è fra i segmenti di sinistra: è l'etichetta del
   // blocco a destra, che porta la propria region ma non un proprio segmento.
   const { segments, regions } = launchRow([], 120);
   assert.equal(segments.length, SURFACE_SEGMENTS.length);
@@ -109,8 +104,6 @@ test('launchRow: ogni voce presa porta il proprio tasto-cifra', () => {
   assert.deepEqual(keys, ['t', '1', '2'], 'le cifre partono da 1 dopo la surface `t`');
 });
 
-// ── T154 · il blocco selettore della nuda, ancorato a destra ─────────────
-
 test('launchRow: il blocco a destra non sfonda il bordo, con qualunque riempimento', () => {
   for (const columns of [60, 80, 100, 120, 176]) {
     const { segments, filler, regions } = launchRow([], columns);
@@ -126,7 +119,7 @@ test('launchRow: il blocco a destra non sfonda il bordo, con qualunque riempimen
 });
 
 test('launchRow: il riempimento non è mai negativo su un terminale strettissimo', () => {
-  // `repeat` lancia su un numero negativo: il pavimento a 1 (P5) deve tenere
+  // `repeat` lancia su un numero negativo: il pavimento a 1 deve tenere
   // anche quando sinistra + blocco eccedono la larghezza disponibile.
   assert.doesNotThrow(() => launchRow([], 20));
 });
@@ -149,7 +142,7 @@ test('launchRow: la riga non sfonda la larghezza del terminale', () => {
 });
 
 test('launchRow: le voci oltre la decima sono dichiarate senza cifra', () => {
-  // T168/P10 — dieci slot (`1..9` poi `0`): l'undicesima resta configurata e
+  // Dieci slot (`1..9` poi `0`): l'undicesima resta configurata e
   // si lancia dalla pagina `^L`.
   const entries: LaunchEntry[] = Array.from({ length: 11 }, (_, i) => ({
     emoji: '📝',
@@ -169,8 +162,6 @@ test('launchRow: una key pinnata porta la propria cifra nel segmento', () => {
   const { segments } = launchRow(entries, 200);
   assert.deepEqual(segments.map((s) => s.key), ['t', '1', '9']);
 });
-
-// ── frameGeometry: hit-test == disegno ────────────────────────────────────
 
 test('frameGeometry: le righe task cliccabili sono le meta più quelle in finestra', () => {
   const f = frameInput();
@@ -222,8 +213,6 @@ test('headlineWidth: il budget sinistro lascia posto al segmento destro', () => 
   assert.equal(headlineWidth(10, right), 4, 'su terminale strettissimo resta il pavimento');
 });
 
-// ── T181: il bottone di restore in testata ──────────────────────────────────
-
 test('restoreButton: niente da riaprire → niente bottone', () => {
   assert.equal(restoreButton(0, 120, '120×40 · v1.0.0'), null);
 });
@@ -259,16 +248,13 @@ test('frameGeometry: il bottone sta a sinistra di risoluzione e versione, ancora
     const f = frameInput({ columns, restoreCount: 3 });
     assert.equal(f.headerButton, '[ restore 3 sessions ]');
     assert.equal(f.headerBlock, `${f.headerButton}${HEADER_BUTTON_SEP}${f.headerRight}`);
-    // Il blocco finisce sull'ultima colonna di testo del box esterno.
     const lastTextCol = FRAME_TEXT_COL + columns - 4 - 1;
     const [r] = f.headerRegions;
     assert.ok(r, `nessuna regione a ${columns} colonne`);
     assert.equal(r.key, RESTORE_KEY);
     assert.equal(r.end - r.start + 1, termWidth(f.headerButton!));
     assert.equal(r.start + termWidth(f.headerBlock) - 1, lastTextCol, `bordo a ${columns} colonne`);
-    // La sinistra riceve esattamente il resto: nessuna colonna in più, nessuna in meno.
     assert.equal(headlineWidth(columns, f.headerBlock) + 1 + termWidth(f.headerBlock), columns - 4);
-    // Click sul bottone sì, sul separatore e sulla risoluzione no.
     assert.equal(hitRegion(f.headerRegions, r.start), RESTORE_KEY);
     assert.equal(hitRegion(f.headerRegions, r.end), RESTORE_KEY);
     assert.equal(hitRegion(f.headerRegions, r.end + 1), null);

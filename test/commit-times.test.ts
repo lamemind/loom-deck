@@ -1,5 +1,3 @@
-// T136 — sorgente dei timestamp per la chiave di sort `commit`.
-//
 // Il parser gira su output FISSATO A MANO, non su un repo vero: l'unica cosa
 // da collaudare è la lettura del formato. Un test che invocasse git davvero
 // misurerebbe la storia di QUESTO repo, un valore che si muove a ogni commit.
@@ -80,9 +78,9 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
 
-/** Repo REALE con UN commit che tocca `tasks/`: il gate T153 gira su
- *  `rev-parse HEAD`, che su un repo finto (senza `.git`) fallirebbe sempre e
- *  non proverebbe niente sul CACHE-HIT. */
+/** Repo REALE con UN commit che tocca `tasks/`: il gate legge lo sha di HEAD,
+ *  che su un repo finto (senza `.git`) mancherebbe sempre, e il test non
+ *  proverebbe niente sul CACHE-HIT. */
 async function withRealRepo(run: (repoRoot: string, tasksDir: string) => Promise<void>) {
   const repoRoot = mkdtempSync(join(tmpdir(), 'deck-commits-repo-'));
   try {
@@ -100,10 +98,8 @@ async function withRealRepo(run: (repoRoot: string, tasksDir: string) => Promise
   }
 }
 
-// T153/DLV6 — no-op del gate: a HEAD fermo lo spawn COSTOSO (`git log`) parte
-// una volta sola, non a ogni chiamata; dopo un nuovo commit che tocca
-// `tasksDir` riparte. Delta sul contatore, non valore assoluto: il modulo è
-// condiviso da tutto il file di test, altre chiamate altrove lo avanzano.
+// Delta sul contatore, non valore assoluto: il modulo è condiviso da tutto il
+// file di test, altre chiamate altrove lo avanzano.
 test('commitTimes: a HEAD fermo il gate evita un secondo spawn di `git log`', async () => {
   await withRealRepo(async (repoRoot, tasksDir) => {
     const before = commitLogSpawnCount();
@@ -127,7 +123,7 @@ test('commitTimes: a HEAD fermo il gate evita un secondo spawn di `git log`', as
   });
 });
 
-// T191 — il gate legge lo sha di HEAD dal filesystem. Ogni test confronta lo
+// Il gate legge lo sha di HEAD dal filesystem. Ogni test confronta lo
 // sha letto con quello di `git rev-parse HEAD` sullo stesso albero: il gate non
 // deve mai vedere un HEAD diverso da quello di git. `headSpawnCount` dice se il
 // gate ha dovuto ripiegare su un processo. Delta sui contatori, come sopra.

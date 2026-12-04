@@ -1,7 +1,3 @@
-// T196 — il trasporto dell'endpoint: richiesta e risposta sulla stessa
-// connessione, secondo deck sullo stesso indirizzo, riavvio dopo un'uscita
-// forzata, cartella dei socket non sicura. T216 — il guardiano: attesa,
-// subentro, gara persa, `failed` senza ritentativo, `stop` in volo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -14,8 +10,6 @@ import type { Endpoint, SpawnReply } from '../src/spawn-endpoint.js';
 import { unixOnly } from './platform-gates.js';
 
 let seq = 0;
-/** Un indirizzo nuovo per ogni test: named pipe su Windows, socket in una
- *  cartella 0700 altrove. */
 function freshEndpoint(): Endpoint {
   const name = `loom-deck-test-${process.pid}-${++seq}`;
   if (process.platform === 'win32') return { name, address: `\\\\.\\pipe\\${name}`, dir: null };
@@ -196,8 +190,6 @@ test('cartella dei socket leggibile da altri: l’endpoint non parte', { skip: u
   assert.match((r as { reason: string }).reason, /accessibile ad altri/);
 });
 
-// ── T216 — il guardiano ─────────────────────────────────────────────────────
-
 /** Il giro del guardiano nei test: corto, perché i casi chiedono più giri. */
 const TICK = 30;
 
@@ -219,7 +211,7 @@ function openHandles(): string {
 }
 
 /** Un deck "vecchio" in un processo vero: ascolta sull'indirizzo come faceva il
- *  deck prima di T216, direttamente sul path. */
+ *  deck delle versioni precedenti, direttamente sul path. */
 async function oldDeck(ep: Endpoint) {
   if (ep.dir !== null) mkdirSync(ep.dir, { recursive: true, mode: 0o700 });
   const child = spawn(
@@ -240,7 +232,6 @@ test('T216 — col primo deck vivo il secondo resta busy, e lo dice una volta so
   try {
     await sleep(TICK * 8);
     assert.deepEqual(events, [{ kind: 'busy' }]);
-    // L'indirizzo resta del primo.
     const out = JSON.parse(await call(ep.address, '{"verb":"spawn","task":"T6","kind":"run"}\n'));
     assert.equal(out.sessionId, 'sid-T6');
     if (first.state === 'listening') assert.equal(first.owns(), true);
@@ -309,12 +300,10 @@ test('T216 — gara persa: chi perde il file torna in attesa senza cancellare qu
     renameSync(otherAt, ep.address);
     await until(() => events.length === 2);
     assert.deepEqual(events[1], { kind: 'lost' });
-    // Il file dell'altro resta, e i client arrivano all'altro.
     await sleep(TICK * 3);
     assert.ok(existsSync(ep.address), 'chi ha perso la gara ha cancellato il socket dell’altro');
     const out = JSON.parse(await call(ep.address, '{"verb":"spawn","task":"T9","kind":"run"}\n'));
     assert.deepEqual(out, { other: true });
-    // Finché l'altro vive, nessun subentro.
     assert.equal(events.length, 2);
     // L'altro si chiude: il suo file resta orfano (era legato su un altro path),
     // e il nostro lo sostituisce.

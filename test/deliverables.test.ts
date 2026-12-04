@@ -85,10 +85,6 @@ test('CRLF: la numerazione non cambia', () => {
   assert.deepEqual(summary(dlvs), ['1: ', '2:x', '3:x', '4: ']);
 });
 
-// ── Gate di eseguibilità (run-task §3, D1/D2) ────────────────────────────────
-
-/** Un task file minimo: header con la Size, DLV, e i blocchi `### Preflight`
- *  dati, nell'ordine dato, dentro `## Decisions`. */
 function taskFile(size: string | null, dlvs: string[], preflights: string[] = []): string {
   return [
     '# Task: esempio',
@@ -164,9 +160,7 @@ test('su una task chiusa vince «chiusa», anche con una premessa decaduta o Siz
   assert.deepEqual(gate(text, true), { kind: 'off', reason: DLV_REASON.closed });
 });
 
-// ── Parità con lo script del plugin ──────────────────────────────────────────
-//
-// Il deck replica la regola invece di eseguire lo script (D6), quindi la parità
+// Il deck replica la regola invece di eseguire lo script, quindi la parità
 // non è garantita dalla fonte comune: la garantisce questo test, su OGNI task
 // file del cappello. Il confronto è contro il SORGENTE del plugin nel submodule,
 // cioè la versione che verrà pubblicata.
@@ -214,7 +208,6 @@ function scriptRuns(files: readonly string[]): Map<string, { exit: number; out: 
   return out;
 }
 
-/** L'attesa dello script per un file, nella stessa forma di `parseDeliverables`. */
 function expected(file: string, run: { exit: number; out: string }): Deliverable[] {
   if (run.exit === 0) {
     return run.out
@@ -266,7 +259,7 @@ test('parità con task-deliverables.sh su ogni task file del cappello', { skip: 
   assert.ok(withText > 0, 'nessun task file con DLV aperti: il confronto non ha misurato niente');
 });
 
-// T212/P3 — su una lista custom il modo DLV è spento col motivo, anche se il file
+// Su una lista custom il modo DLV è spento col motivo, anche se il file
 // porta una checklist: il lavoro sta nei membri.
 test('lista custom: modo DLV spento col motivo, checklist o no, aperto o chiuso', () => {
   assert.deepEqual(gate(taskFile('Custom', ['- [ ] uno'])), { kind: 'off', reason: DLV_REASON.custom });

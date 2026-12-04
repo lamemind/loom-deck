@@ -1,5 +1,3 @@
-// T155 — il lettore del gitlink: parser TSV, contatori, riga di stato.
-//
 // Nessun git e nessuno pseudo-terminale: il deck non classifica da sé — legge il
 // TSV che `bump-gitlink.sh --dry-run` gli mette davanti — quindi tutto ciò che
 // resta da provare qui è la lettura. La classificazione ha il suo banco, in

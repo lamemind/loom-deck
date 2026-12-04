@@ -193,7 +193,7 @@ test('liveSig cambia quando cambia lo stato', () => {
 });
 
 test('liveSig cambia quando cambia lo stato del registro a status invariato', () => {
-  // T266 — `waiting` vale `idle` in `status`: senza lo stato grezzo nella firma
+  // `waiting` vale `idle` in `status`: senza lo stato grezzo nella firma
   // il deck terrebbe `idle`, e la guardia della potatura vedrebbe ferma una
   // sessione a metà turno.
   const a = new Map([['s1', live('s1', 10, 'idle')]]);

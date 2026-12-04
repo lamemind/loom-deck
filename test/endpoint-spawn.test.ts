@@ -1,5 +1,3 @@
-// T196 — dalla richiesta allo spawn: verifiche del deck prima della tab, prompt
-// e modello come li comporrebbe il tasto, risposta all'annuncio di `deck-run`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -94,8 +92,6 @@ test('preflight: la terna del catalogo, e la risposta porta titolo e comando in-
   assert.deepEqual(calls.spawned, [{ id: 'T9', model: 'sonnet', note: 'preflight-titolo', prompt: '/loom-works:preflight T9' }]);
 });
 
-// T220 — l'orchestrator che chiede: verificato contro il progetto, passato allo spawn
-// con la sua sessione, riportata nella risposta.
 const EPIC_TEXT = '# Task: cappello\n\n- **Size**: Epic\n';
 const ORCHESTRATOR_SID = '0a1b2c3d-1111-2222-3333-444455556666';
 
@@ -120,10 +116,8 @@ test('orchestrator: un’epica del progetto passa allo spawn con la sessione, e 
   assert.equal(r.ok, true);
   assert.equal(r.ok && r.orchestrator, 'T197');
   assert.deepEqual(seen, [{ orchestrator: 'T197', session: sid }]);
-  // Senza la sessione: l'orchestrator passa da solo.
   await handleSpawnRequest(req({ orchestrator: 'T197' }), orchestratorDeps(seen));
   assert.deepEqual(seen[1], { orchestrator: 'T197' });
-  // Senza orchestrator: `null` allo spawn e nella risposta.
   const plain = await handleSpawnRequest(req({}), orchestratorDeps(seen));
   assert.deepEqual(seen[2], null);
   assert.equal(plain.ok && plain.orchestrator, null);
@@ -148,8 +142,8 @@ test('orchestrator: una task che non è un perimetro orchestrabile, o che non c�
   }
 });
 
-// T220/P3 — l'orchestrator dichiarato si scarta quando la conversazione aperta è a sua
-// volta un orchestrator. T221 — il kind `orchestrator` passa dall'endpoint (passaggio di
+// L'orchestrator dichiarato si scarta quando la conversazione aperta è a sua
+// volta un orchestrator. Il kind `orchestrator` passa dall'endpoint (passaggio di
 // consegne): la regola vale con la tabella vera.
 test('orchestrator: con il kind orchestrator sull’endpoint, l’orchestrator dichiarato si scarta senza rifiuto', () => {
   const d = orchestratorDeps([]);
@@ -163,7 +157,6 @@ test('orchestrator: con il kind orchestrator sull’endpoint, l’orchestrator d
   assert.equal(asOrchestrator.ok, true, JSON.stringify(asOrchestrator));
   assert.equal(asOrchestrator.ok && asOrchestrator.kind, 'orchestrator');
   assert.equal(asOrchestrator.ok && asOrchestrator.orchestrator, null, 'un orchestrator non è un membro: nessuna LOOM_ORCHESTRATOR');
-  // Kind di un membro: l'orchestrator resta, sessione compresa.
   const asMember = planSpawnRequest(req({ kind: 'run', orchestrator: 'T197', orchestratorSession: ORCHESTRATOR_SID }), d, 'endpoint');
   assert.deepEqual(asMember.ok && asMember.orchestrator, { orchestrator: 'T197', session: ORCHESTRATOR_SID });
 });
@@ -189,9 +182,6 @@ test('recap su un’epica: la sotto-skill dell’epica, come il detail', async (
   assert.equal(calls.defaults[1], 'recap', 'senza task file resta il dispatcher');
 });
 
-// T212/P4 — una lista custom: il run si rifiuta prima della tab, col motivo, anche
-// col perimetro eseguibile; il recap è quello del perimetro orchestrabile; gli altri
-// kind partono.
 const CUSTOM_TEXT = `# Task: lista custom
 
 - **Size**: Custom
@@ -226,7 +216,7 @@ test('lista custom: run rifiutato prima della tab, recap del perimetro orchestra
   }
 });
 
-// T221 — l'orchestrator si apre da una richiesta solo come successore di un passaggio
+// L'orchestrator si apre da una richiesta solo come successore di un passaggio
 // di consegne: su un perimetro orchestrabile, con chi passa le consegne (`from`), che il deck
 // marca `origin: orchestrator` dopo l'annuncio del successore.
 const OLD_ORCHESTRATOR = '9f8e7d6c-1111-2222-3333-444455556666';
@@ -297,7 +287,7 @@ test('orchestrator: la marca solo a successore annunciato, anche quando esce dal
   assert.deepEqual(marked, [OLD_ORCHESTRATOR]);
 });
 
-// T203 S1 — l'help dei client elenca i kind che il canale accetta, e nasce
+// L'help dei client elenca i kind che il canale accetta, e nasce
 // dalla stessa regola del rifiuto: un kind fuori dall'elenco è un kind che
 // `planSpawnRequest` rifiuta su quel canale, e viceversa.
 test('requestKinds: l’orchestrator sull’endpoint e non sul turno headless, gli altri kind dentro', () => {
@@ -362,8 +352,6 @@ test('rifiuti prima della tab: piattaforma, task assente, perimetro eseguibile f
   assert.equal(calls.spawned.length, 0, 'nessun rifiuto passa dallo spawn');
 });
 
-// T198 — il controllo della finestra: rifiuto sul `no` senza spawn, apertura
-// con l'avviso su ogni «non lo so», nessun controllo su una richiesta sbagliata.
 test('finestra del progetto non in focus: rifiuto col motivo, nessuno spawn e quindi nessun binding', async () => {
   const calls: Calls = { spawned: [], defaults: [] };
   const r = await handleSpawnRequest(
@@ -374,7 +362,7 @@ test('finestra del progetto non in focus: rifiuto col motivo, nessuno spawn e qu
   assert.equal(calls.spawned.length, 0, 'il binding lo scrive spawn, e spawn non parte');
 });
 
-// T234 — schermo bloccato con compass abilitato: nessuna tab alla cieca.
+// Schermo bloccato con compass abilitato: nessuna tab alla cieca.
 test('schermo bloccato senza la coda: rifiuto col motivo, nessuno spawn', async () => {
   const calls: Calls = { spawned: [], defaults: [] };
   const r = await handleSpawnRequest(
@@ -409,8 +397,6 @@ test('schermo bloccato con la coda: la richiesta va in coda con la causa locked,
   assert.equal(calls.spawned.length, 0);
 });
 
-// T229 — con la coda il `no` non rifiuta: la richiesta pianificata passa alla
-// coda, che risponde «in coda»; lo spawn non parte, quindi nessun binding.
 test('finestra del progetto non in focus con la coda: la richiesta pianificata va in coda, nessuno spawn', async () => {
   const calls: Calls = { spawned: [], defaults: [] };
   const queued: Array<{ task: string; kind: string; prompt: string }> = [];

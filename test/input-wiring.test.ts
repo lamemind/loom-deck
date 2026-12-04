@@ -1,9 +1,7 @@
-// T131 — il custode che mancava allo split.
-//
 // `MODE_KEYS` è un `Record<CapturingMode, Handler>`: un modo nuovo senza
 // handler non compila. Quello che il tipo NON impedisce è che l'handler viva
-// dentro il file del dispatch invece che in un overlay, e T112 lo ha
-// dimostrato — modo dichiarato, voce riempita, compilazione verde, e
+// dentro il file del dispatch invece che in un overlay, ed è già successo —
+// modo dichiarato, voce riempita, compilazione verde, e
 // centosessantacinque righe di purge rimaste in `cli.tsx` per ventun versioni,
 // finché uno split non è tornato a toglierle.
 //
@@ -28,7 +26,6 @@ import { CAPTURING_MODES } from '../src/input-modes.js';
 const PKG = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const INPUT_SRC = join(PKG, 'src', 'input.ts');
 
-/** Le voci di un `Record` letterale, come coppie `chiave: valore` testuali. */
 function recordEntries(src: string, name: string): Array<[string, string]> {
   const start = src.indexOf(`const ${name}`);
   assert.notEqual(start, -1, `${name} non trovato in src/input.ts`);
@@ -83,9 +80,9 @@ test('MODE_WHEEL: anche lo scroll dei modi scorrevoli viene dagli overlay', () =
 });
 
 test('il dispatch non dichiara funzioni di handler proprie', () => {
-  // Le uniche funzioni ammesse in `src/input.ts` sono il dispatch stesso e i
-  // suoi tre rami di smistamento. Una `onXxxKey` qui dentro è esattamente il
-  // difetto che il gate esiste per intercettare.
+  // Le uniche funzioni ammesse in `src/input.ts` sono il dispatch stesso, i
+  // suoi tre rami di smistamento e il gestore di `^C`. Un'altra `onXxxKey` qui
+  // dentro è esattamente il difetto che il gate esiste per intercettare.
   const src = readFileSync(INPUT_SRC, 'utf8');
   const dichiarate = [...src.matchAll(/^\s*function (\w+)\(/gm)].map((m) => m[1]!);
   const ammesse = new Set(['onKey', 'onMouse', 'onListClick', 'onQuitKey', 'useDeckInput']);

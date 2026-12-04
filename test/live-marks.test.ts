@@ -54,8 +54,6 @@ function apply(marked: Map<string, number>, p: LiveMarkPlan): Map<string, number
   return next;
 }
 
-// ── l'insieme vivo della feature: live ∩ sessions ───────────────────────────
-
 test('alive: solo le vive che hanno una Session (P2)', () => {
   const live = new Map([
     ['a', { startedAt: 1 }],
@@ -81,8 +79,6 @@ test('alive: a parità di avvio decide il sessionId (piano deterministico)', () 
   ]);
   assert.deepEqual(aliveIds(live, [sess('m'), sess('z')]), ['m', 'z']);
 });
-
-// ── il piano: insieme non vuoto ─────────────────────────────────────────────
 
 test('non vuoto: le vive non marcate entrano al primo tick', () => {
   const p = plan({ alive: ['a', 'b'] });
@@ -115,21 +111,17 @@ test('isteresi: una viva che ricompare esce dalle mancanti senza scrivere', () =
 test('entrate e uscite nello stesso giro: chiusa una tab, aperta un’altra', () => {
   let marked = marks('a', 'b');
   let missing = new Set<string>();
-  // tick 1: b chiusa, c aperta
   let p = liveMarkPlan({ alive: ['a', 'c'], marked, missingOnce: missing, held: new Set() });
   assert.deepEqual(p.enter, ['c']);
   assert.deepEqual(p.leave, []);
   marked = apply(marked, p);
   missing = p.missing;
-  // tick 2: b ancora assente → esce
   p = liveMarkPlan({ alive: ['a', 'c'], marked, missingOnce: missing, held: new Set() });
   assert.deepEqual(p.enter, []);
   assert.deepEqual(p.leave, ['b']);
   marked = apply(marked, p);
   assert.deepEqual([...marked.keys()].sort(), ['a', 'c']);
 });
-
-// ── il piano: insieme vuoto ─────────────────────────────────────────────────
 
 test('VUOTO: nessun append, l’ultimo insieme resta marcato', () => {
   const p = plan({ alive: [], marked: marks('a', 'b', 'c'), missingOnce: ['b'] });
@@ -167,8 +159,6 @@ test('chiusura una alla volta a deck aperto: l’insieme si restringe all’ulti
   assert.deepEqual([...marked.keys()], ['c']);
 });
 
-// ── /clear ──────────────────────────────────────────────────────────────────
-
 test('/clear: il vecchio id esce, il nuovo entra al primo prompt', () => {
   // Una sola conversazione viva, `x`. Dopo `/clear` il processo scrive su `y`,
   // che non ha ancora una Session: l'insieme vivo è vuoto per qualche tick.
@@ -195,8 +185,6 @@ test('/clear con altre vive: il nuovo id va in coda al rango', () => {
   assert.deepEqual(ordine, ['b', 'y']);
 });
 
-// ── la tenuta del restore ───────────────────────────────────────────────────
-
 test('tenuta: la rampa del restore non ritira le tab che stanno ancora partendo', () => {
   let marked = marks('a', 'b', 'c');
   let missing = new Set<string>();
@@ -215,8 +203,6 @@ test('tenuta: una tenuta non conta come mancante, alla scadenza riparte l’iste
   const p = plan({ alive: ['a'], marked: marks('a', 'b'), held: ['b'] });
   assert.equal(p.missing.has('b'), false);
 });
-
-// ── il bottone: cosa riapre ─────────────────────────────────────────────────
 
 test('restore: le marcate con una Session, dalla più vecchia', () => {
   const r = restoreSet({
@@ -268,13 +254,11 @@ test('restore: durante un restore in corso il bottone non c’è (niente doppio 
   assert.deepEqual(r, []);
 });
 
-// ── la scrittura, nei due regimi del freno ──────────────────────────────────
-
 // Sottoprocesso sul BUILD per la stessa ragione di `session-meta.test.ts`:
 // `NO_SPAWN` è letto all'import, quindi i due regimi del freno non si misurano
 // nella stessa istanza della suite.
 function writeInSubprocess(root: string, brake: boolean, p: { enter: string[]; leave: string[] }) {
-  // T175 — un URL `file://` e non un path: su Windows `import('C:\…')` fallisce
+  // Un URL `file://` e non un path: su Windows `import('C:\…')` fallisce
   // (`ERR_UNSUPPORTED_ESM_URL_SCHEME`), perché il loader legge `C:` come uno schema.
   const script = `
     const {writeLiveMarks} = await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist', 'live-marks.js')).href)});
@@ -301,8 +285,6 @@ test('scrittura: il piano finisce su disco, e il giro dopo non trova niente', ()
   assert.equal(r.out, '3');
   const idx = loadSessionIndex(root);
   assert.deepEqual([...idx.liveMarks.keys()].sort(), ['a', 'b']);
-  // CONVERGENZA su disco: rilette le marche, lo stesso insieme vivo non chiede
-  // più niente.
   assert.deepEqual(
     liveMarkPlan({ alive: ['a', 'b'], marked: idx.liveMarks, missingOnce: new Set(), held: new Set() }),
     { enter: [], leave: [], missing: new Set() },

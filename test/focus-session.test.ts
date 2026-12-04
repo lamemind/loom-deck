@@ -1,4 +1,4 @@
-// T184 — `⏎` su una conversazione: le parti PURE di `focus-session.ts`.
+// `⏎` su una conversazione: le parti PURE di `focus-session.ts`.
 //
 // Il canale vero (un processo `gdbus`) sta in `focus-channel.test.ts` e in
 // `focus-absent.test.ts`: il binario si legge a import-time
@@ -17,7 +17,7 @@ import {
   type FocusResult,
 } from '../src/focus-session.js';
 
-// L'argv È il contratto col metodo di compass (T183): un nome di interfaccia o
+// L'argv È il contratto col metodo di compass: un nome di interfaccia o
 // di metodo sbagliato da un lato si scoprirebbe solo come `UnknownMethod` a
 // runtime, cioè come «compass non raggiungibile» su un compass vivo.
 test('focusSessionArgs: il metodo di compass, col timeout e il sessionId nudo in coda', () => {
@@ -78,8 +78,6 @@ test('focusNote: il canale che fallisce non nomina un esito', () => {
   );
 });
 
-// La scelta del `⏎`, col canale finto: senza `gdbus`, senza compass, senza
-// processi vivi.
 function fakeDeps(live: Set<string>, reply: FocusResult, headless: Map<string, number> = new Map()) {
   const calls = { focused: [] as string[], resumed: [] as string[], notes: [] as string[] };
   const deps: EnterDeps = {

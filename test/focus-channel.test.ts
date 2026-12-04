@@ -1,4 +1,4 @@
-// T184 — il canale di focus VERO, un processo per chiamata, contro un `gdbus`
+// Il canale di focus VERO, un processo per chiamata, contro un `gdbus`
 // finto.
 //
 // Il finto è uno script che risponde secondo il `sessionId` che riceve (l'ultimo
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { FocusResult } from '../src/focus-session.js';
 import { unixOnly } from './platform-gates.js';
 
-// T175 — il `gdbus` finto è uno script sh con exec bit, che Windows non lancia;
+// Il `gdbus` finto è uno script sh con exec bit, che Windows non lancia;
 // il canale stesso (FocusSession di compass) esiste solo sotto GNOME.
 const SKIP = unixOnly('gdbus finto in sh, canale FocusSession di compass');
 const test = (name: string, fn: () => void | Promise<void>) => nodeTest(name, { skip: SKIP }, fn);

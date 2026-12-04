@@ -1,9 +1,8 @@
-// T61 — il criterio d'età del contatore archiviabili.
-//
-// Il punto delicato non è il conteggio ma il CONFINE: la regola vive in due
-// implementazioni (qui e in `cleanup-done-tasks.sh`, vedi D1 del preflight) e
-// due implementazioni che non concordano su "30 giorni netti" darebbero numeri
-// diversi sulla stessa task list. Da qui i test sul giorno esatto.
+// Nel criterio d'età del contatore archiviabili il punto delicato non è il
+// conteggio ma il CONFINE: la regola vive in due implementazioni (il deck e
+// `cleanup-done-tasks.sh`) e due implementazioni che non concordano su "30
+// giorni netti" darebbero numeri diversi sulla stessa task list. Da qui i test
+// sul giorno esatto.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -144,8 +143,6 @@ test('Progress ripetuto nel body: vince quello dell header (first-match-wins)', 
   });
 });
 
-// ---- Cascata git: gradini ② e ③ ---------------------------------------------
-
 function gitRepo(): string | null {
   try {
     const root = mkdtempSync(join(tmpdir(), 'deck-arch-git-'));
@@ -220,11 +217,7 @@ test('gradino ②: `Last tracked commit` batte il commit del file', async () => 
   }
 });
 
-// ---- T100 · gli ID, non solo il numero ---------------------------------------
-
 test('lo scan ritorna GLI ID: il contatore e la vista sono lo stesso insieme', async () => {
-  // Il numero da solo bastava a un header informativo; `archiviabili` è ora una
-  // vista navigabile, e una lista di righe non si disegna da un intero.
   await withTasksDir(
     {
       'T01-vecchia.md': taskFile('✔️ Done at 2026-05-01'),
@@ -242,8 +235,6 @@ test('lo scan ritorna GLI ID: il contatore e la vista sono lo stesso insieme', a
     },
   );
 });
-
-// ---- Soglia dal file config --------------------------------------------------
 
 test('parseArchivableDays accetta solo interi positivi', () => {
   assert.equal(parseArchivableDays({ archivableDays: 45 }), 45);

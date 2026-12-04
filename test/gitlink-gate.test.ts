@@ -1,5 +1,3 @@
-// T178 — il gate del sensore del gitlink: la decisione, e la firma su repo veri.
-//
 // La firma deve cambiare per ogni fatto che cambia l'esito del dry-run — un
 // commit nel membro, un push che sposta il suo remote-tracking ref, un checkout
 // indietro, un gitlink nell'indice o in un commit del cappello — e restare
@@ -55,17 +53,14 @@ test('la firma resta ferma a repo fermi e cambia per ogni fatto che il dry-run l
   assert.notEqual(s0, null);
   assert.equal(await gitlinkSignature(cappello), s0, 'a repo fermi la firma cambia');
 
-  // Un commit nel membro, non pushato: HEAD del membro avanza.
   commitFile(sub, 'b.txt', 'commit locale');
   const s1 = await gitlinkSignature(cappello);
   assert.notEqual(s1, s0, 'il commit nel membro non cambia la firma');
 
-  // Il push sposta il remote-tracking ref: il membro passa da non-pushato ad avanti.
   git(sub, 'push', '-q', 'origin', 'HEAD:main');
   const s2 = await gitlinkSignature(cappello);
   assert.notEqual(s2, s1, 'il push nel membro non cambia la firma');
 
-  // Il gitlink nell'indice del cappello, poi nel suo commit.
   git(cappello, 'add', '--', 'sub');
   const s3 = await gitlinkSignature(cappello);
   assert.notEqual(s3, s2, 'il gitlink nell\'indice non cambia la firma');
@@ -73,12 +68,10 @@ test('la firma resta ferma a repo fermi e cambia per ogni fatto che il dry-run l
   const s4 = await gitlinkSignature(cappello);
   assert.notEqual(s4, s3, 'il commit del cappello non cambia la firma');
 
-  // Il checkout indietro del membro: HEAD staccato su un commit più vecchio.
   git(sub, 'checkout', '-q', 'HEAD~1');
   const s5 = await gitlinkSignature(cappello);
   assert.notEqual(s5, s4, 'il checkout del membro non cambia la firma');
 
-  // Un file del lavoro, fuori da git, non conta.
   writeFileSync(join(sub, 'appunti.txt'), 'niente\n');
   assert.equal(await gitlinkSignature(cappello), s5, 'un file non tracciato cambia la firma');
 });

@@ -1,4 +1,4 @@
-// T204 — la terminazione per piattaforma: SIGHUP su un processo vero e attesa
+// La terminazione per piattaforma: SIGHUP su un processo vero e attesa
 // della fine su Linux, marcatori e TerminateProcess su Windows (con le
 // dipendenze iniettate, quindi anche su Linux), lo stato zombie.
 import { test } from 'node:test';
@@ -78,7 +78,6 @@ test('Windows: i marcatori prima della terminazione, per pid e sessionId; la fin
     dir,
     exists: (pid) => alive.has(pid),
     kill: (pid) => {
-      // Al momento della terminazione i marcatori ci sono già.
       for (const p of closeMarkerPaths(pid, SID, dir)) seen.push(existsSync(p) ? 'marcatore' : 'assente');
       alive.delete(pid);
     },

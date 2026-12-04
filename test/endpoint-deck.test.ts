@@ -1,8 +1,3 @@
-// T196 — l'endpoint sul deck VERO: due deck accesi su due progetti, il client
-// compilato contro di loro, un secondo deck sullo stesso progetto, il riavvio
-// dopo un'uscita forzata. T204 — la chiusura di una conversazione, su un
-// processo vero registrato in un registro delle vive finto.
-//
 // Il deck gira sotto `pty-frame.py` col freno degli effetti esterni
 // (`LOOM_DECK_NO_SPAWN=1`): lo spawn è inerte, ma tutto quello che lo precede è
 // vero — l'endpoint, le verifiche sulla task, la terna del catalogo e il binding
@@ -30,7 +25,7 @@ const CLI = join(PKG, 'dist', 'cli.js');
 const CLIENT = join(PKG, 'dist', 'loom-deck-spawn.js');
 const CLOSE = join(PKG, 'dist', 'loom-deck-close.js');
 
-// T232 — il gate del driver pty: nella suite rapida di `npm test` non parte.
+// Il gate del driver pty: nella suite rapida di `npm test` non parte.
 const SKIP = ptyDriverGate() || (existsSync(CLIENT) ? false : 'build assente: npm run build');
 
 // Una cartella runtime per l'intero file: è la `$XDG_RUNTIME_DIR` dei deck e del
@@ -136,20 +131,18 @@ test('due deck su due progetti: ogni richiesta arriva al deck del proprio proget
     assert.equal(ra.code, 0, ra.err);
     assert.equal(rb.code, 0, rb.err);
     assert.match(ra.out, /^prompt: +\/loom-works:run-task T1 DLV 2,3$/m);
-    // T198 — il deck vero passa dal controllo della finestra; col freno dei
+    // Il deck vero passa dal controllo della finestra; col freno dei
     // test non chiede a compass e lo dice.
     assert.match(ra.out, /^⚠ finestra non verificata \(deck col freno LOOM_DECK_NO_SPAWN, compass non chiesto\)/m);
     assert.match(rb.out, /^task: +T1 · preflight · haiku$/m);
 
-    // Il binding nel sidecar del PROPRIO progetto, col sessionId restituito;
-    // nessuno nell'altro.
     const ba = bindings(alfa).filter((b) => b.taskId);
     const bb = bindings(beta).filter((b) => b.taskId);
     assert.deepEqual(ba.map((b) => b.sessionId), [sidOf(ra.out)]);
     assert.deepEqual(bb.map((b) => b.sessionId), [sidOf(rb.out)]);
     // La nota del titolo dell'azione, come col tasto.
     assert.ok(bindings(alfa).some((b) => b.note === '🚀 prima'));
-    // T204 — la conversazione nata dall'endpoint porta la marca che la rende
+    // La conversazione nata dall'endpoint porta la marca che la rende
     // chiudibile, nel proprio sidecar e sul proprio sessionId.
     assert.deepEqual(
       bindings(alfa).filter((b) => b.origin).map((b) => [b.sessionId, b.origin]),
@@ -168,7 +161,7 @@ test('secondo deck sullo stesso progetto: avvisa e non ruba l’indirizzo', { sk
     const second = startDeck(root, 3);
     const frame = (await second.done).replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '');
     assert.match(frame, /endpoint di spawn già in ascolto da un altro deck/);
-    // T216 — col primo vivo il secondo ritenta senza mai prendere l'indirizzo.
+    // Col primo vivo il secondo ritenta senza mai prendere l'indirizzo.
     assert.doesNotMatch(frame, /ora in ascolto su questo deck/);
     // Il secondo è morto di SIGKILL: l'indirizzo resta del primo, che risponde.
     const r = client(root, ['T1', 'preflight']);
@@ -290,7 +283,6 @@ test('T204 — chiusura sul deck vero: il processo nato dall’endpoint muore, g
     // La marca live ritirata nella chiusura stessa: il restore non la riapre.
     const last = bindings(root).filter((r) => r.sessionId === idle && typeof r.live === 'boolean').pop();
     assert.equal(last?.live, false);
-    // I rifiutati sono vivi.
     for (const c of [b, h]) assert.ok(existsSync(`/proc/${c.pid}`));
   } finally {
     for (const c of born) c.child.kill('SIGKILL');
@@ -298,7 +290,7 @@ test('T204 — chiusura sul deck vero: il processo nato dall’endpoint muore, g
   }
 });
 
-// T229 — la coda sul deck VERO, senza il freno degli effetti esterni: `gdbus` e
+// La coda sul deck VERO, senza il freno degli effetti esterni: `gdbus` e
 // `ptyxis` finti in testa al PATH. Il `gdbus` finto risponde `no` a
 // `ProjectFocused` finché l'attesa non è tornata, e `AwaitProjectFocus`
 // risponde `si` dopo tre secondi, oltre la sonda della messa in coda: la

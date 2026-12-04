@@ -1,11 +1,11 @@
-// T175 — come il deck lancia `claude` senza shell (P5 preflight). Puri: il
+// Come il deck lancia `claude` senza shell. Puri: il
 // filesystem è una coppia di funzioni, la piattaforma un parametro, quindi i
 // casi di Windows girano anche su Linux.
 //
-// Lo shim npm del caso principale è copiato da uno generato da npm 11 sulla
-// macchina Windows di T174 (`%APPDATA%\npm\loom-deck.cmd`), col solo bersaglio
+// Lo shim npm del caso principale è copiato da uno generato da npm 11 su una
+// macchina Windows (`%APPDATA%\npm\loom-deck.cmd`), col solo bersaglio
 // sostituito. Il caso `.cmd` non è collaudabile su quella macchina, che ha il
-// solo `claude.exe` (verdetto 6): questo test è la sua unica misura.
+// solo `claude.exe`: questo test è la sua unica misura.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +45,6 @@ const SHIM_OLD = `@IF EXIST "%~dp0\\node.exe" (
 
 const CLI_JS = `${NPM_DIR}\\node_modules\\@anthropic-ai\\claude-code\\cli.js`;
 
-/** Un filesystem finto: i file che esistono, col loro contenuto. */
 function fakeFs(files: Record<string, string>): ClaudeFs {
   return {
     exists: (p) => p in files,

@@ -40,8 +40,7 @@ test('il catalogo copre ogni modo diverso da normal', () => {
   assert.deepEqual([...CAPTURING_MODES].sort(), expected);
 });
 
-// Questa è l'informazione che prima viveva solo nell'ordine testuale delle `if`:
-// dentro il detail gli acceleratori `^K`/`^P`/`^R` NON spawnano. Se qualcuno
+// Dentro il detail gli acceleratori `^K`/`^P`/`^R` NON spawnano. Se qualcuno
 // declassasse `detail` a non-capturing, il ramo `key.ctrl` del modo normale
 // tornerebbe raggiungibile e la regressione sarebbe silenziosa a schermo.
 test('detail cattura, quindi gli acceleratori globali sono inerti', () => {
@@ -56,7 +55,7 @@ test('la sola deroga ctrl dichiarata è ^F dentro detail', () => {
   assert.deepEqual(CTRL_DEROGATIONS.detail, ['f']);
 });
 
-// T112 — `purge` è il primo modo capturing SENZA campo di testo. Cattura come
+// `purge` è un modo capturing SENZA campo di testo. Cattura come
 // gli altri (dentro una conferma nessun acceleratore globale deve restare vivo)
 // e non deroga a niente: una domanda binaria non ha acceleratori da salvare.
 test('purge cattura e non ha deroghe ctrl', () => {
@@ -68,11 +67,11 @@ test('un modo fuori catalogo non risulta capturing', () => {
   assert.equal(captures('normal'), false);
 });
 
-// T21 (seconda passata) — la rotella scorre il TESTO, mai una selezione (D5). I tre
-// modi scorrevoli sono quelli con un documento e nessuna lista a fuoco:
+// La rotella scorre il TESTO, mai una selezione. I modi scorrevoli sono
+// quelli con un documento e nessuna lista a fuoco:
 // `search` ha un'anteprima ma il fuoco è sui risultati, che sono una scelta.
 test('i modi scorrevoli sono i viewer di testo', () => {
-  // T168 — `launch` entra per il log della voce, che è testo; sulla tabella
+  // `launch` entra per il log della voce, che è testo; sulla tabella
   // della pagina lo scroll dell'overlay è inerte.
   assert.deepEqual(
     [...SCROLLING_MODES].sort(),

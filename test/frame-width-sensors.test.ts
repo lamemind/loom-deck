@@ -1,4 +1,4 @@
-// T232 — gate di larghezza (vedi `frame-width.test.ts`): le schermate che
+// Gate di larghezza (vedi `frame-width.test.ts`): le schermate che
 // leggono un sensore — l'indicatore del gitlink, il bottone di restore in
 // testata.
 
@@ -13,7 +13,7 @@ import { termWidth } from '../src/width.js';
 import { VERSION } from '../src/version.js';
 
 /**
- * T155 — una cache del plugin FINTA con uno stub di `bump-gitlink.sh`.
+ * Una cache del plugin FINTA con uno stub di `bump-gitlink.sh`.
  *
  * Il sensore del gitlink non classifica da sé: spawna lo script del plugin e
  * mostra il TSV che ne esce. Farlo girare sul plugin vero legherebbe il gate a
@@ -22,7 +22,7 @@ import { VERSION } from '../src/version.js';
  * sole, e con loro la larghezza dell'indicatore.
  *
  * La cartella di versione è una directory vera per scelta, non per obbligo:
- * `resolvePluginCache` accetta anche un symlink a cartella (T248), ma una
+ * `resolvePluginCache` accetta anche un symlink a cartella, ma una
  * cartella vera tiene la fixture tutta dentro la sua radice temporanea, senza
  * un secondo path da creare e da pulire.
  *
@@ -49,7 +49,7 @@ function gitlinkCacheRoot(): string {
   return root;
 }
 
-// T155 — l'indicatore del gitlink, nella sua forma più larga. Fuori da una
+// L'indicatore del gitlink, nella sua forma più larga. Fuori da una
 // tabella perché la cache finta va scritta prima, e un temporaneo creato al
 // modulo sarebbe condiviso da scenari che non lo usano.
 //
@@ -71,7 +71,7 @@ for (const cols of [80, 100, 176]) {
 }
 
 /**
- * T181 — il progetto a id misti con due conversazioni MARCATE vive e nessuna
+ * Il progetto a id misti con due conversazioni MARCATE vive e nessuna
  * viva davvero: è lo stato del deck appena riaperto dopo la chiusura della
  * finestra. L'`HOME` dirottato non ha `~/.claude/sessions`, quindi il registro
  * vivo è vuoto per costruzione — il bottone compare, e nessun tick lo smarca.
@@ -101,7 +101,7 @@ for (const cols of [80, 100, 176]) {
   });
 }
 
-// T181 — il click sul bottone rientra dalla porta della tastiera come `^T`: il
+// Il click sul bottone rientra dalla porta della tastiera come `^T`: il
 // restore parte (spawn inerte sotto `NO_SPAWN`), la tenuta toglie subito il
 // bottone, e la riga di stato mostra in sequenza i comandi di ripresa. Sotto
 // `NO_SPAWN` il figlio non esce mai, quindi ogni passo della serie avanza sul

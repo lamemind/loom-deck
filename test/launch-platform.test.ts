@@ -1,4 +1,4 @@
-// T179 — come si lancia il comando di una voce launch: la forma per
+// Come si lancia il comando di una voce launch: la forma per
 // piattaforma (`launchSpawn`, puro) e il tramite di Windows, provato davvero.
 //
 // Il tramite è uno script `node -e` che non dipende da Windows: lancia l'argv
@@ -75,9 +75,6 @@ test('il campo e la causa di una voce n/d nominano la piattaforma', () => {
   assert.equal(launchOffReason('linux'), 'n/d su Linux: manca il campo command');
 });
 
-// ── il tramite, vero ─────────────────────────────────────────────────────────
-
-/** Il bash con cui il gate esegue il tramite. */
 function realBash(): string | null {
   if (process.platform === 'win32') return gitBash();
   const r = spawnSync('bash', ['-c', 'command -v bash'], { encoding: 'utf8' });
@@ -88,7 +85,7 @@ const BASH_REAL = realBash();
 const SKIP = BASH_REAL === null ? 'nessun bash su questa macchina' : false;
 
 /** Lancia il tramite come lo lancia il deck: `detached`, stdout e stderr sul
- *  log. Restituisce il figlio e i due file. */
+ *  log. */
 function relay(command: string, bash: string = BASH_REAL!) {
   const dir = mkdtempSync(join(tmpdir(), 'deck-relay-'));
   const exitFile = join(dir, 'voce.exit');

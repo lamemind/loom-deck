@@ -63,7 +63,7 @@ test('le larghezze derivate restano sotto le colonne e sopra il minimo', () => {
   assert.ok(paneTextWidth(200) < previewTextWidth(200) / 2 + 4);
 });
 
-// T155 — la riga d'apertura del blocco preview di una conversazione: sid, nota
+// La riga d'apertura del blocco preview di una conversazione: sid, nota
 // facoltativa e titolo tagliato dal deck. Il gate pty la misura solo quando una
 // conversazione VIVA sul disco porta un titolo abbastanza lungo con dentro
 // un'emoji, cioè quando capita; qui la somma si misura sempre.

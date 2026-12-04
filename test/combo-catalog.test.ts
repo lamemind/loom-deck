@@ -1,6 +1,5 @@
-// T194 — il catalogo del modale delle combo: le tre liste e le righe che le
-// dispongono. Sotto pty il modale vero lo misurano `modes-smoke*.test.ts` e
-// `frame-width*.test.ts`.
+// Il modale vero delle combo viene misurato sotto pty da `modes-smoke*.test.ts`
+// e da `frame-width*.test.ts`.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,8 +25,6 @@ const allVoices = (legend: DeckLegend) => [
   ...legend.right.voices,
 ];
 const lineText = (line: ComboLine) => line.map((span) => span.text).join('');
-
-// ── deckLegend: le tre liste ─────────────────────────────────────────────────
 
 test('deckLegend: task a sinistra, conversazioni a destra', () => {
   const { left, right } = deckLegend(taskBase);
@@ -82,9 +79,6 @@ test('deckLegend: `^U` solo con submodule, `^T` solo col bottone a schermo e in 
 });
 
 test('deckLegend: le cifre coprono le voci launch in riga, pinnate comprese', () => {
-  // T168 — la voce delle cifre si ricava da `launchDigitsOf`: un prefisso
-  // contiguo è un intervallo, le cifre sparse (key pinnate) si elencano, e la
-  // pagina `^L` è annunciata sempre.
   const voices = (launchDigits: string[]) =>
     deckLegend({ ...taskBase, launchDigits }).general.voices.filter((v) => v.includes('launch'));
   assert.deepEqual(voices([]), ['^L launch']);
@@ -95,8 +89,8 @@ test('deckLegend: le cifre coprono le voci launch in riga, pinnate comprese', ()
 });
 
 test('deckLegend: il deck non annuncia un modo doc', () => {
-  // T249 — il deck non ha più l'albero doc né il pane inbox, e `^B` non monta
-  // niente: una voce che lo annunciasse descriverebbe un deck che non esiste.
+  // Il deck non ha l'albero doc né il pane inbox, e `^B` non monta niente: una
+  // voce che lo annunciasse descriverebbe un deck che non esiste.
   const text = allVoices(deckLegend(fullBase)).join(' · ');
   assert.ok(!text.includes('^B'), text);
   assert.ok(!/\bdoc\b|inbox/.test(text), text);
@@ -110,8 +104,6 @@ test('deckLegend: una voce per elemento, nessun separatore dentro una voce', () 
   }
 });
 
-// ── il custode: il catalogo contro i rami di `onKey` ─────────────────────────
-//
 // Le azioni generali non possono venire da un dato condiviso col dispatch, che è
 // una catena di rami. Il confronto col sorgente è ciò che le tiene allineate: un
 // ramo nuovo senza voce, o una voce senza ramo, fa fallire questo test.
@@ -149,8 +141,6 @@ test('deckLegend: ogni tasto del dispatch ha la sua voce, e ogni voce il suo ram
   }
 });
 
-// ── comboRows ────────────────────────────────────────────────────────────────
-
 test('comboRows: il taglio sta sul primo spazio, l\'etichetta tiene i successivi', () => {
   assert.deepEqual(comboRows(['CANC elimina tutte', '^K/^P/^R spawn']), [
     { key: 'CANC', label: 'elimina tutte' },
@@ -166,8 +156,6 @@ test('comboRows: ogni voce ha tasto ed etichetta', () => {
     assert.equal(rows.some((r) => r.label === ''), false, 'una voce senza etichetta');
   }
 });
-
-// ── comboLines: la disposizione ──────────────────────────────────────────────
 
 test('comboLines: a ogni larghezza ogni voce sta intera su una riga, e nessuna riga sfora', () => {
   for (const state of [taskBase, { ...fullBase, purgeBulk: true }]) {

@@ -1,6 +1,3 @@
-// T205 — `loom-deck-headless`: il turno headless senza tab. Ambiente e argv del
-// turno, binding nel sidecar prima del processo, rifiuti, ripresa, esito dalle
-// quattro classi, e il lancio staccato vero con un `claude` finto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
@@ -109,7 +106,7 @@ const ORCHESTRATOR_ENV: Record<string, string> = {
   CLAUDE_CODE_SESSION_ID: 'orchestrator',
   CLAUDE_EFFORT: 'xhigh',
   CLAUDE_CODE_MESSAGING_TOKEN: 'segreto',
-  // T217 — l'inspector di Bun dell'orchestrator: su Windows il turno che lo eredita
+  // L'inspector di Bun dell'orchestrator: su Windows il turno che lo eredita
   // muore con EADDRINUSE prima di scrivere il transcript.
   BUN_INSPECT: 'ws://127.0.0.1:9222/',
   CLAUDE_CONFIG_DIR: '/cfg',
@@ -145,8 +142,6 @@ function fakeIo(over: Partial<HeadlessIo> = {}): HeadlessIo & { launches: Launch
 const req = (task: string, kind: string, extra: Record<string, unknown> = {}) =>
   ({ verb: 'spawn', task, kind, ...extra }) as Parameters<typeof openHeadless>[0];
 
-// ── ambiente e argv ────────────────────────────────────────────────────────
-
 test('ambiente del turno: via i marcatori della conversazione, il profilo e il binding di chi lancia', () => {
   const env = headlessEnv(ORCHESTRATOR_ENV, { task: 'T9' }, 'linux');
   for (const k of HEADLESS_DROP_ENV) if (k !== 'LOOM_TASK') assert.equal(env[k], undefined, k);
@@ -176,8 +171,6 @@ test('argv del turno: -p, esito json, nessuno risponde ai permessi, -- prima del
   ]);
 });
 
-// ── apertura ───────────────────────────────────────────────────────────────
-
 test('open: binding, nota e modello nel sidecar PRIMA del processo; argv e stato come la tab', async () => {
   const root = project();
   const io = fakeIo();
@@ -186,12 +179,10 @@ test('open: binding, nota e modello nel sidecar PRIMA del processo; argv e stato
   assert.equal(io.launches.length, 1);
   const l = io.launches[0]!;
 
-  // il comando è claude, mai un terminale: nessuna tab, nessun focus
   assert.equal(l.cmd, 'claude');
   assert.ok(!l.args.some((a) => /ptyxis|wt\.exe/.test(a)));
   assert.equal(l.opts.cwd, root);
 
-  // il binding c'era già quando il processo è partito
   const recs = l.sidecar.trim().split('\n').map((s) => JSON.parse(s));
   assert.deepEqual(recs.map((x) => Object.keys(x).filter((k) => k !== 'ts').sort().join(',')), [
     'sessionId,taskId',
@@ -223,9 +214,6 @@ test('open: binding, nota e modello nel sidecar PRIMA del processo; argv e stato
   assert.equal(st.task, 'T9');
 });
 
-// T220 — un turno aperto da un orchestrator porta LOOM_ORCHESTRATOR come una tab; il
-// sidecar registra l'orchestrator prima del processo; una LOOM_ORCHESTRATOR di chi lancia
-// non passa mai.
 const ORCHESTRATOR_SID = '0a1b2c3d-1111-2222-3333-444455556666';
 
 test('open --orchestrator: LOOM_ORCHESTRATOR nel turno, orchestrator e sessione nel sidecar prima del processo, orchestrator nello stato', async () => {
@@ -273,7 +261,7 @@ test('open: override di progetto sul modello, perimetro eseguibile del run in co
   assert.equal(a.at(-1), '/loom-works:run-task T9 DLV 2');
 });
 
-// T245 — il contesto di chi lancia entra nel prompt del turno, dopo l'id della
+// Il contesto di chi lancia entra nel prompt del turno, dopo l'id della
 // task: è ciò che il passo legge nelle sue Note utente. La nota resta del
 // titolo, e il contesto non tocca né titolo né sidecar.
 test('withContext: in coda dopo una riga vuota, spazi tolti; vuoto non cambia niente', () => {
@@ -360,9 +348,6 @@ test('open: un claude che non parte è un rifiuto, e lo stato lo dice', async ()
   assert.equal(turnOutcome(root, st, io).cls, 'errore');
 });
 
-// ── risposta ───────────────────────────────────────────────────────────────
-
-/** Un transcript della conversazione nella home del test. */
 function transcript(root: string, sid: string, model = 'claude-sonnet-5-5') {
   const dir = join(HOME, '.claude', 'projects', projectDirName(root));
   mkdirSync(dir, { recursive: true });
@@ -393,7 +378,7 @@ test('reply: --resume sulla conversazione, task e nota dal sidecar, modello dal 
   assert.equal(st.prompt, 'D1: A');
 });
 
-// T220/P2 — l'orchestrator si dichiara a ogni reply: un turno è un processo nuovo, e
+// L'orchestrator si dichiara a ogni reply: un turno è un processo nuovo, e
 // la variabile non si rilegge dal sidecar.
 test('reply --orchestrator: LOOM_ORCHESTRATOR in quel turno; senza, il turno dopo non la porta', async () => {
   const root = project();
@@ -408,7 +393,6 @@ test('reply --orchestrator: LOOM_ORCHESTRATOR in quel turno; senza, il turno dop
   assert.ok(without.ok);
   assert.equal(io.launches[2]!.opts.env.LOOM_ORCHESTRATOR, undefined, 'il sidecar dice T10, ma la variabile segue la richiesta');
   assert.equal(readState(root, SID)!.orchestrator, undefined);
-  // Il sidecar non riceve un secondo record di orchestrator dalle risposte.
   const orchestratorRecs = readFileSync(taskIndexPath(root), 'utf8').split('\n').filter((x) => x.includes('"orchestrator"'));
   assert.equal(orchestratorRecs.length, 1);
 });
@@ -472,8 +456,6 @@ test('reply: sessione ignota, prefisso ambiguo, messaggio vuoto', async () => {
   assert.equal(io.launches.length, 0);
   assert.deepEqual(resolveSession('zz', ['a']), { error: "sessione non valida: 'zz' (sessionId, o prefisso di almeno 8 caratteri esadecimali)" });
 });
-
-// ── esito ──────────────────────────────────────────────────────────────────
 
 const RESULT = (over: Record<string, unknown> = {}) =>
   JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'fatto', permission_denials: [], duration_ms: 3400, session_id: SID, ...over });
@@ -544,8 +526,6 @@ test('turnOutcome: uno stato senza pid è in avvio, poi un lanciatore interrotto
   assert.equal(stale.cls, 'errore');
 });
 
-// ── riga di comando ────────────────────────────────────────────────────────
-
 function clientIo(root: string, headless: HeadlessIo, over: { stdin?: string } = {}) {
   const out = { stdout: '', stderr: '', sleeps: 0 };
   return {
@@ -589,7 +569,7 @@ test('argomenti: sottocomandi, sessione, --wait, -- nel messaggio', () => {
     ['reply', '0a1b2c3d'],
     ['reply', '0a1b2c3d', '--model', 'gpt', 'x'],
     ['reply', '0a1b2c3d', '--boh', 'x'],
-    // T220 — l'orchestrator è un id di task, e vale solo dove parte un turno.
+    // L'orchestrator è un id di task, e vale solo dove parte un turno.
     ['reply', '0a1b2c3d', 'x', '--orchestrator', 'epica'],
     ['reply', '0a1b2c3d', 'x', '--orchestrator'],
     ['status', '0a1b2c3d', '--orchestrator', 'T10'],
@@ -614,7 +594,6 @@ test('client: open stampa il sessionId, reply legge lo stdin, status mappa le us
   assert.match(a.out.stdout, new RegExp(`sessionId: ${SID}`));
   assert.match(a.out.stdout, /nessuna tab/);
 
-  // in corso → 3, senza attesa
   const running = { ...hio, running: () => true };
   const b = clientIo(root, running);
   assert.equal(await runHeadlessClient(['status', SID.slice(0, 8)], b.io), 3);
@@ -718,8 +697,6 @@ test('statusText: testo finale e righe dell’esito', () => {
   );
 });
 
-// ── lancio vero ────────────────────────────────────────────────────────────
-
 /** Un `claude` finto: scrive su stdout l'evento `result` col proprio argv, la
  *  propria sessione e dove punta il suo stdin, poi esce. */
 function fakeClaude(dir: string): string {
@@ -812,13 +789,9 @@ test('sessionProcesses: ogni forma di processo vivo della conversazione, parseLi
   assert.equal(parseRegistryEntry(raw({ entrypoint: 'sdk-cli' }), 1)!.entrypoint, 'sdk-cli');
 });
 
-// ── pulizia dei file di stato (T206) ───────────────────────────────────────
-
 const DAY = 24 * 60 * 60 * 1000;
 const FINISHED = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'fatto', session_id: 'x' });
 
-/** Un turno su disco: stato, esito (se finito) e stderr, tutti toccati `ageMs`
- *  prima di `NOW`; il transcript a parte. */
 function turnOnDisk(root: string, sid: string, o: { ageMs: number; finished?: boolean; pid?: number | null; transcript?: boolean }) {
   const st: HeadlessState = {
     sessionId: sid,

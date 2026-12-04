@@ -1,4 +1,4 @@
-// T178 — il cappello finto dei test del gitlink: un repo con un submodule
+// Il cappello finto dei test del gitlink: un repo con un submodule
 // clonato da un repo bare locale, che fa da suo `origin`.
 //
 // Non è un file di test (`*.test.ts`): il runner non lo esegue, lo importano

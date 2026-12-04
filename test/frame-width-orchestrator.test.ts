@@ -1,6 +1,5 @@
-// T232 — gate di larghezza (vedi `frame-width.test.ts`): l'orchestrator dei perimetri orchestrabili
-// — il bottone `direct` nel detail di un'epica e di una lista custom, la riga `orchestrator`
-// nella pagina delle azioni — sul progetto sintetico di `detail-fixture.ts`.
+// Gate di larghezza (vedi `frame-width.test.ts`) sul progetto sintetico di
+// `detail-fixture.ts`.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +8,7 @@ import { assertFrameFits, capture, lastFrame, toSpawnRow } from './frame-kit.js'
 import { detailProject } from './detail-fixture.js';
 
 const DETAIL_SCENARIOS: Array<[string, string, number[], string]> = [
-  // T203 — l'orchestrator in coda alla riga azioni dei perimetri orchestrabili: sei bottoni
+  // L'orchestrator in coda alla riga azioni dei perimetri orchestrabili: sei bottoni
   // sull'epica, cinque sulla lista custom. A 80 colonne la riga non ci sta intera e
   // `cutParts` la taglia attorno alla selezione: il gate misura che il taglio
   // tenga il bordo; a 100 la riga entra tutta, e `direct` è l'ultimo bottone.

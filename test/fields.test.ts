@@ -1,4 +1,4 @@
-// T117 — la grammatica dell'area di compilazione, condivisa fra il modale edit e
+// La grammatica dell'area di compilazione, condivisa fra il modale edit e
 // il detail. Sono unit e non un gate pty: qui si fissa cosa fa un tasto su una
 // riga, che è logica pura; il gate dei modi verifica poi che quelle regole
 // arrivino davvero a schermo.
@@ -36,7 +36,6 @@ const SPECS: readonly FieldSpec[] = [
   { kind: 'text' },
 ];
 
-/** Banco: valori mutabili + cursore, con l'IO che ci legge e ci scrive sopra. */
 function bench(cursor: FieldsCursor = { row: 0, caret: 0 }) {
   const state = { texts: { 1: '', 3: '' } as Record<number, string>, choices: { 0: 0, 2: 0 } as Record<number, number> };
   let cur = cursor;
@@ -90,7 +89,6 @@ test('←→ ciclano il valore di una riga a scelta', () => {
   assert.equal(b.state.choices[0], 1);
   b.press('', { leftArrow: true });
   assert.equal(b.state.choices[0], 0);
-  // Ciclico: da 0 all'indietro si finisce sull'ultima delle tre.
   b.press('', { leftArrow: true });
   assert.equal(b.state.choices[0], 2);
 });

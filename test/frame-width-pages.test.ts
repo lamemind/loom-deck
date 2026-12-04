@@ -1,15 +1,13 @@
-// T232 — gate di larghezza (vedi `frame-width.test.ts`): la pagina delle azioni
+// Gate di larghezza (vedi `frame-width.test.ts`): la pagina delle azioni
 // di spawn e la pagina delle voci launch.
 
 import { test } from 'node:test';
 import { CTRL_L, CTRL_S, SKIP } from './pty-harness.js';
 import { assertFrameFits, capture, toSpawnRow } from './frame-kit.js';
 
-/** `[label, tasti, larghezze, env?]` — le due schermate sostitutive (T52) si
- *  provano a una larghezza sola: il costo è un deck vero avviato per ogni
- *  combinazione. */
+/** `[label, tasti, larghezze, env?]` */
 const SCENARIOS: Array<[string, string, number[], NodeJS.ProcessEnv?]> = [
-  // T161 — la pagina delle azioni di spawn. Quattro colonne calcolate per
+  // La pagina delle azioni di spawn. Quattro colonne calcolate per
   // sottrazione, due delle quali elastiche: è la stessa aritmetica che ha fatto
   // uscire dal pane la lista sessioni due volte. A 80 colonne il prompt scende
   // sotto le venti celle, cioè il caso in cui una colonna di troppo mangia il
@@ -21,7 +19,7 @@ const SCENARIOS: Array<[string, string, number[], NodeJS.ProcessEnv?]> = [
   // La riga `bare`, dove due celle su tre non si modificano: l'area disegna
   // comunque le loro righe, con la ragione al posto del campo.
   ['pagina azioni · celle fisse', `${CTRL_S}${toSpawnRow('bare')}\r`, [80, 100, 176]],
-  // T168 — la pagina delle voci launch: due righe per voce, colonna comando
+  // La pagina delle voci launch: due righe per voce, colonna comando
   // elastica per sottrazione — a 80 colonne il comando del pull all del cappello
   // scende sotto le venti celle, cioè il caso in cui una colonna di troppo
   // mangia il bordo.

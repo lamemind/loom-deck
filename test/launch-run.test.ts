@@ -1,11 +1,9 @@
-// T168 — l'esecuzione con esito di una voce launch: il record su disco, la
-// fusione dell'exit scritto dal figlio, la guardia, la scadenza.
-//
 // Il gate bash è VERO: spawna il wrapper su un comando che esce con un codice
 // noto e aspetta il file `.exit`. È l'unico modo di misurare che l'esito
 // arriva dal figlio e non dal padre — un mock di `spawn` misurerebbe il mock.
-// Sopravvivenza alla chiusura del padre: misurata nel DLV1 (stdio su fd,
-// `analisi-voci-launch.md`), non ripetuta qui.
+// Sopravvivenza alla chiusura del padre: misurata in
+// `.26-11-06-script-custom-deck-compass/analisi-voci-launch.md` §4 (stdio su
+// fd), non ripetuta qui.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +38,7 @@ import {
   type LaunchRecord,
 } from '../src/launch-run.js';
 
-// T179 — su Windows il gate gira col bash di Git, lanciato dal tramite `node`
+// Su Windows il gate gira col bash di Git, lanciato dal tramite `node`
 // (`launch-platform.ts`): salta solo dove quel bash non c'è.
 const SKIP_BASH = process.platform === 'win32' && gitBash() === null ? 'bash di Git non trovato' : false;
 
@@ -80,7 +78,6 @@ async function waitChild(child: { exitCode: number | null; signalCode: string | 
   }
 }
 
-/** Aspetta il file `.exit` del figlio, al più `ms` millisecondi. */
 async function waitExit(root: string, slug: string, ms = 10_000): Promise<void> {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -89,8 +86,6 @@ async function waitExit(root: string, slug: string, ms = 10_000): Promise<void> 
   }
   throw new Error(`nessun .exit per ${slug} entro ${ms}ms`);
 }
-
-// ── il record ────────────────────────────────────────────────────────────────
 
 test('record: round-trip su disco, assente → null, corrotto → null', () => {
   const root = project();
@@ -121,8 +116,6 @@ test('settle: un record già chiuso non si tocca, e senza .exit resta aperto', (
   assert.equal(settleLaunchRecord(root, 'b')!.exit, null);
 });
 
-// ── la guardia e la scadenza ────────────────────────────────────────────────
-
 test('launchRunning: senza pid o con exit non è in corso; un pid morto nemmeno', () => {
   assert.equal(launchRunning(null), false);
   assert.equal(launchRunning(rec({ pid: null, exit: null })), false);
@@ -139,8 +132,6 @@ test('launchDue: mai girata → dovuta; finita da meno della soglia → no; da p
   // Record aperto con pid morto: conta dall'ora d'inizio, l'unica nota.
   assert.equal(launchDue(rec({ pid: 4_000_000, procStart: '1', startedAt: 8 * h, endedAt: null, exit: null }), h, 10 * h), true);
 });
-
-// ── il gate bash: l'esito lo scrive il figlio ───────────────────────────────
 
 test('runCaptured: exit code dal figlio, output nel log, record chiuso dopo settle', { skip: SKIP_BASH }, async () => {
   const root = project();
@@ -185,8 +176,6 @@ test('runCaptured: il comando con apici e $ arriva intatto al wrapper', { skip: 
   assert.equal(settleLaunchRecord(root, e.slug!)!.exit, 0);
   assert.match(readFileSync(launchLogPath(root, e.slug!), 'utf8'), /a'b ok/);
 });
-
-// ── T190 · i giri senza esito ───────────────────────────────────────────────
 
 const H = 3_600_000;
 const DAY = 24 * H;
@@ -250,7 +239,6 @@ test('testata: una voce senza noOutcome gira come prima — ogni exit diverso da
   assert.equal(launchIndicatorOf([pull], new Map([[pull.slug!, rec({ exit: 0 })]])), null);
   const running = new Map([[pull.slug!, rec({ pid: process.pid, procStart: null, endedAt: null, exit: null })]]);
   assert.deepEqual(launchIndicatorOf([pull], running), { kind: 'running', label: 'pull all', count: 1 });
-  // Spenta o senza capture: fuori dalla testata.
   assert.equal(launchIndicatorOf([voce('x', { enabled: false })], new Map([['x', rec({ exit: 1 })]])), null);
   assert.equal(launchIndicatorOf([{ ...pull, capture: false }], red), null);
 });
@@ -284,8 +272,6 @@ test('w nella pagina ^L lascia noOutcome nel file di progetto', () => {
   assert.deepEqual(doc.launch[0].noOutcome, [3]);
   assert.equal(doc.launch[0].startup, true);
 });
-
-// ── T179 · comando per piattaforma ──────────────────────────────────────────
 
 test('w nella pagina ^L riconosce una voce senza command dal suo windows, e rifiuta un windows cambiato', () => {
   const root = project();
@@ -332,7 +318,7 @@ test('runCaptured: l\'ultimo giro vero sopravvive ai rilanci senza esito', { ski
     await waitChild(child);
     return { record, settled: settleLaunchRecord(root, e.slug!)!, e };
   };
-  // T258 — il log che `l` apre per il record, come lo sceglie la pagina.
+  // Il log che `l` apre per il record, come lo sceglie la pagina.
   const shown = (r: { settled: LaunchRecord; e: LaunchEntry }) => {
     const pick = pickLaunchLog(r.settled, r.e.noOutcome, existsSync(launchOutcomeLogPath(root, r.e.slug!)));
     return readLaunchLog(root, r.e.slug!, pick.file);
@@ -443,8 +429,6 @@ test('legenda del log con tab: sta nelle 76 colonne utili di un terminale da 80'
     assert.ok(termWidth(legend) <= 76, `${termWidth(legend)} colonne: ${legend}`);
   }
 });
-
-// ── T190 · exit 1 contro 2 ──────────────────────────────────────────────────
 
 test('notifica: da scadenza e da startup a ogni cambio di codice, non quando si ripete', () => {
   for (const origin of ['every', 'startup'] as const) {

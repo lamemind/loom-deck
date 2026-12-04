@@ -1,9 +1,9 @@
-// T189 — progetto SINTETICO per il detail della task, condiviso dai due gate pty
+// Progetto SINTETICO per il detail della task, condiviso dai due gate pty
 // (`frame-width*.test.ts` misurano il frame, `modes-smoke*.test.ts` l'argv dello
 // spawn). Non è un file di test: il runner non lo esegue, lo importano.
 //
 // Perché sintetico. Gli scenari del detail sul cappello vero aprono la prima
-// task della lista, e da T189 il MODO di apertura dipende da quella task:
+// task della lista, e il MODO di apertura dipende da quella task:
 // eseguibile con DLV aperti → lista DLV, altrimenti area di compilazione. Sui
 // dati veri quella condizione cambia a ogni checkpoint, e uno scenario che batte
 // `→` sui campi finirebbe a batterlo su una lista che lo ignora — verde, senza
@@ -18,16 +18,15 @@
 //   T4  nessun `## Deliverables Checklist`          → campi; lista vuota
 //       (la apre chi collauda l'area di compilazione: ^F, ^K, rotella, hint)
 //   T5  Size: Custom, membri T1 T2 T3 T9 (T9 senza riga), con una checklist
-//       → coda `[1/3`, campi senza run, lista DLV spenta col motivo (T212)
-//   T6  Size: Epic senza figlie né DLV            → campi, con l'orchestrator (T203)
+//       → coda `[1/3`, campi senza run, lista DLV spenta col motivo
+//   T6  Size: Epic senza figlie né DLV            → campi, con l'orchestrator
 //
 // Il blocco `spawn` sovrascrive modello e titolo di `run`: il modo DLV deve
-// ereditarli (D3), ed è il caso che un default coincidente coprirebbe.
+// ereditarli, ed è il caso che un default coincidente coprirebbe.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** Il modello e il titolo che il blocco `spawn` della fixture dà a `run`. */
 export const DETAIL_RUN_MODEL = 'sonnet';
 export const DETAIL_RUN_TITLE = 'collaudo dlv';
 
@@ -101,7 +100,7 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
   writeFileSync(join(tasks, 'T2-chiusa.md'), file('T2', 'M', ['- [x] primo', '- [x] secondo'], preflight));
   writeFileSync(join(tasks, 'T3-size-l.md'), file('T3', 'L', ['- [ ] primo', '- [ ] secondo'], []));
   writeFileSync(join(tasks, 'T4-senza-dlv.md'), file('T4', 'M', [], preflight));
-  // T212 — la lista custom: T2 è l'unico membro chiuso, T9 non ha riga in tasks.md e
+  // La lista custom: T2 è l'unico membro chiuso, T9 non ha riga in tasks.md e
   // resta fuori dal conteggio. La checklist c'è apposta: il modo DLV resta spento
   // lo stesso.
   const members = ['## Membri', '', '- T1 (eseguibile)', '- T2 (chiusa)', '- T3 (Size L)', '- T9 (purgata)', ''];
@@ -109,7 +108,7 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
     join(tasks, 'T5-lista-custom.md'),
     file('T5', 'Custom', ['- [ ] una voce che la lista custom non esegue'], preflight, members),
   );
-  // T203 — l'epica: nessun DLV, così il detail si apre sui campi come sulla
+  // L'epica: nessun DLV, così il detail si apre sui campi come sulla
   // lista custom, e la riga azioni porta `direct` in coda.
   writeFileSync(join(tasks, 'T6-epica.md'), file('T6', 'Epic', [], preflight));
   return { proj, env: { HOME: join(root, 'home') } };

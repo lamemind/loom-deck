@@ -1,4 +1,4 @@
-// T232 — gli strumenti comuni dei gate di LARGHEZZA (`frame-width*.test.ts`):
+// Gli strumenti comuni dei gate di LARGHEZZA (`frame-width*.test.ts`):
 // la cattura a geometria variabile, la lettura del frame riga per riga, le due
 // misure che il gate pretende su ogni riga — la larghezza esatta e i bordi
 // intatti — e le fixture che più file usano.
@@ -60,7 +60,6 @@ export function lastFrame(raw: string): string[] {
   return rows.slice(start, end + 1);
 }
 
-/** Colonne in cui cade un bordo verticale su questa riga. */
 function borderColumns(line: string): number[] {
   const out: number[] = [];
   let col = 0;
@@ -98,7 +97,7 @@ export function assertFrameFits(raw: string, cols: number, label: string) {
 
 /** Due cose aprono un box a PIENA LARGHEZZA dentro la cornice del deck: un
  *  modale in flusso (`│ ╭…╮ │`, angoli round) e il blocco preview sotto le due
- *  liste (`│ ┌…┐ │`, angoli single — T70). Per quelle righe la struttura a due
+ *  liste (`│ ┌…┐ │`, angoli single). Per quelle righe la struttura a due
  *  pane non esiste, le colonne di bordo sono le loro. Si separano quindi le
  *  regioni e ognuna viene confrontata con la propria forma ricorrente — dentro
  *  il box il controllo resta pieno (una riga che ne mangia il bordo destro esce
@@ -162,7 +161,7 @@ function openerColumns(region: Array<{ line: string; i: number }>): number[] | n
  * La struttura si legge dalla riga di APERTURA della regione, non da un voto di
  * maggioranza sulle righe interne. Il voto sembra equivalente e non lo è: i
  * glifi di raggruppamento delle epiche (`┌ │ └` che legano un cappello alle sue
- * figlie, T67) sono CONTENUTO di una riga task, ma restano `│` come i bordi —
+ * figlie) sono CONTENUTO di una riga task, ma restano `│` come i bordi —
  * quando un'epica con molte figlie riempie il pane, quelle righe diventano la
  * maggioranza e la loro colonna di bracket entra nella forma attesa. Da lì ogni
  * riga che il bracket non ce l'ha — l'header del pane, una task senza cappello —
@@ -194,9 +193,9 @@ export function assertBordersHold(region: Array<{ line: string; i: number }>, la
   }
 }
 
-/** T203 — i `D` che dalla prima riga della pagina azioni portano sulla riga
+/** I `D` che dalla prima riga della pagina azioni portano sulla riga
  *  `id`. Derivati dal catalogo e non contati a mano: una riga aggiunta in mezzo
- *  (la `orchestrator` di T203, prima di `bare`) spostava di uno gli scenari sotto, che
+ *  (la `orchestrator`, prima di `bare`) spostava di uno gli scenari sotto, che
  *  restavano verdi misurando la riga accanto a quella del loro nome. */
 export function toSpawnRow(id: string): string {
   const at = SPAWN_ACTIONS.findIndex((a) => a.id === id);
@@ -204,14 +203,14 @@ export function toSpawnRow(id: string): string {
   return 'D'.repeat(at);
 }
 
-/** T61 — con la soglia reale (30gg) il contatore archiviabili è 0 su un progetto
+/** Con la soglia reale (30gg) il contatore archiviabili è 0 su un progetto
  *  giovane, quindi il segmento non renderizza e lo scenario non proverebbe
  *  nulla. A 1 giorno entrano quasi tutte le Done: header al massimo della sua
  *  lunghezza, che è il caso che deve stare dentro il pane. */
 export const ARCHIVABLE_ON = { LOOM_DECK_ARCHIVABLE_DAYS: '1' };
 
 /**
- * T118 — progetto SINTETICO su cui provare la lista task a id di larghezza
+ * Progetto SINTETICO su cui provare la lista task a id di larghezza
  * mista, con le colonne piene.
  *
  * Il cappello vero non serve allo scopo e non basterebbe: i suoi id sono quelli
@@ -230,7 +229,7 @@ export function mixedIdProject(): string {
   mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
   mkdirSync(join(proj, '.claude', 'loom'), { recursive: true });
 
-  // T121 — un `name` più largo del budget della testata: è l'unico pezzo di
+  // Un `name` più largo del budget della testata: è l'unico pezzo di
   // lunghezza libera di quella riga, quindi l'unico che può spingerla dentro la
   // versione ancorata a destra. Su un progetto vero il nome è corto per caso, e
   // uno scenario tarato su quello non proverebbe il taglio.

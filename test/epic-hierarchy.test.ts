@@ -1,6 +1,3 @@
-// T67 — lettura filesystem della parentela epica: gemello di
-// `commit-times.test.ts` ma sui task file invece che su `git log`.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -57,10 +54,9 @@ test('scanEpicHierarchy: cartella assente → mappa vuota, mai un throw', () => 
   assert.equal(epics.size, 0);
 });
 
-// T153/DLV6 — no-op del gate: mtime massima invariata → stessa istanza, il
-// read+parse non riparte. Poi un edit A MANO dentro un file già in tabella
-// (nessun file aggiunto/tolto) deve restare visibile: è il caso che una firma
-// sui soli id non coprirebbe, ed è la ragione per cui il gate è sulla mtime.
+// Un edit A MANO dentro un file già in tabella (nessun file aggiunto/tolto)
+// deve restare visibile: è il caso che una firma sui soli id non coprirebbe, ed
+// è la ragione per cui il gate è sulla mtime.
 test('scanEpicHierarchy: mtime invariata → stessa istanza; edit a mano su file esistente resta visibile', () => {
   withTaskFiles(
     {
@@ -89,8 +85,6 @@ test('scanEpicHierarchy: mtime invariata → stessa istanza; edit a mano su file
   );
 });
 
-// T212 — la lista custom nello stesso scan delle epiche: marcatore e membri, e
-// nessun arco di parentela. Un membro di una lista custom resta sotto la sua epica.
 // `Size: Mandate`, il nome di prima, dà lo stesso esito di `Size: Custom`.
 test('scanEpicHierarchy: una lista custom porta i suoi membri e non diventa la mamma di nessuno', () => {
   for (const size of ['Custom', 'Mandate']) {

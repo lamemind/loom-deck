@@ -1,5 +1,3 @@
-// T189 — il modo DLV del detail: cursore sui soli DLV aperti, selezione, e il
-// prompt che `⏎` fa partire.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dlvPrompt, stepOpen, toggleIn } from '../src/overlays/dlv-mode.js';

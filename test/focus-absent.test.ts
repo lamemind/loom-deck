@@ -1,4 +1,4 @@
-// T184 — il ripiego senza compass: binario del canale assente.
+// Il ripiego senza compass: binario del canale assente.
 //
 // È il ramo di Windows (nessun `gdbus`) e di un Linux senza glib, e non ha un
 // gate di piattaforma: lo spawn fallisce con ENOENT e quello basta. Su una viva

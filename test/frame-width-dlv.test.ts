@@ -1,5 +1,4 @@
-// T232 — gate di larghezza (vedi `frame-width.test.ts`): la lista DLV del detail
-// nei suoi stati, e la lista custom in lista e nel detail, sul progetto sintetico di
+// Gate di larghezza (vedi `frame-width.test.ts`) sul progetto sintetico di
 // `detail-fixture.ts`. Il contenuto si asserisce insieme alla larghezza: un gate
 // di sola larghezza resterebbe verde anche sul modo sbagliato.
 
@@ -29,7 +28,7 @@ const DETAIL_SCENARIOS: Array<[string, string, number[], string]> = [
   // La ricerca aperta sopra la lista: due righe fisse in più, pagate dalla
   // lista e dal testo insieme.
   ['detail DLV · ricerca aperta', `DD\r${CTRL_F}glifo`, [100], 'cerca glifo'],
-  // T212 — la lista custom T5. In lista: la Prog accesa e la coda dei membri in
+  // La lista custom T5. In lista: la Prog accesa e la coda dei membri in
   // quadra, nella colonna riservata — `[1/3` e non `[1/4`, perché T9 non ha riga.
   ['lista · riga della lista custom', 'DDDDDD', [80, 100, 176], '[1/3'],
   // Nel detail la riga azioni senza `run`: `preflight` e `status` adiacenti
