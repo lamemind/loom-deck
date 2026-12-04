@@ -1,7 +1,7 @@
-// T175 — i confronti di path sulla root del progetto, per piattaforma. Puri:
-// la piattaforma è un parametro, quindi i casi di Windows girano anche su Linux.
+// Test puri: la piattaforma è un parametro, quindi i casi di Windows girano
+// anche su Linux.
 //
-// Le grafie dei casi win32 sono quelle misurate da T174 (verdetto 1): la cwd
+// Le grafie dei casi win32 sono quelle misurate su Windows: la cwd
 // di VS Code con la lettera del drive minuscola, quella di Windows Terminal
 // maiuscola, e la forma MSYS di Git Bash nei record `cwd` dei transcript.
 
@@ -76,7 +76,7 @@ test('linux: una cartella sola, il nome esatto', () => {
   assert.deepEqual(matchingDirNames(['-home-u-p', '-Home-u-p'], '-home-u-p', 'linux'), ['-home-u-p']);
 });
 
-// T176 — la cartella della tab di un fork (P7 preflight): su Windows la cwd
+// La cartella della tab di un fork: su Windows la cwd
 // registrata dalla conversazione, perché `claude --resume` cerca il transcript
 // nella cartella che ricava dalla propria cwd, lettera del drive compresa.
 const TRANSCRIPT = 'C:\\Users\\u\\.claude\\projects\\c--coface-x\\s.jsonl';

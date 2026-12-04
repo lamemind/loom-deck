@@ -1,13 +1,9 @@
-// T52 — semantica dell'estrazione dei corpi cercabili dal transcript.
-// Fixture JSONL sintetiche: nessun accesso a ~/.claude, nessun file su disco.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareSessions, parseTranscript, type Session } from '../src/sessions.js';
 
 const PATH = '/p/aaaa-bbbb.jsonl';
 
-/** Compone un transcript da record già oggetto. Ogni riga = un record. */
 function transcript(records: unknown[]): string {
   return records.map((r) => JSON.stringify(r)).join('\n');
 }
@@ -177,8 +173,6 @@ test('un record assistant misto produce DUE corpi, uno per kind', () => {
   assert.deepEqual(last.map((b) => b.kind), ['ai', 'tool']);
 });
 
-// ── larghezza · le preview del detail pane sono testo NEL FRAME ──────────────
-
 test('le preview escono sanificate: il glifo largo del BMP porta il VS16', () => {
   // Senza HEAD: `firstPrompt` è il PRIMO prompt umano, e il record di testa
   // dell'helper lo occuperebbe.
@@ -205,9 +199,6 @@ test('le preview: il discorde a presentazione-testo diventa il gemello concorde'
   assert.match(s.lastReply, /✅️/);
 });
 
-// ── T110 · modello della conversazione ──────────────────────────────────────
-
-/** Record assistant con un modello dichiarato. */
 const assistantWith = (model: string, text = 'ok') => ({
   type: 'assistant',
   message: { model, content: [{ type: 'text', text }] },
@@ -254,17 +245,15 @@ test('modello: l\'id resta GREZZO, la normalizzazione è della resa', () => {
   assert.equal(s.model, 'claude-opus-5');
 });
 
-// ── date del primo prompt e dell'ultima risposta ────────────────────────────
-// Vengono dal `timestamp` del record, non dal mtime del file (che è `ts`), e
-// seguono ESATTAMENTE i due testi: stesso filtro sul primo prompt, stesso
-// last-wins sull'ultima risposta.
+// Le date del primo prompt e dell'ultima risposta vengono dal `timestamp` del
+// record, non dal mtime del file (che è `ts`), e seguono ESATTAMENTE i due
+// testi: stesso filtro sul primo prompt, stesso last-wins sull'ultima risposta.
 
 const T0 = '2026-09-23T13:39:43.437Z';
 const T1 = '2026-09-23T13:40:17.039Z';
 const T2 = '2026-09-23T13:41:00.000Z';
 
 test('date: il primo prompt porta il timestamp del SUO record, non del primo record del file', () => {
-  // HEAD non ha timestamp: la data resta 0 finché non arriva un prompt datato.
   const s = parse([
     { type: 'user', timestamp: T0, message: { content: [{ type: 'tool_result', content: 'x' }] } },
     { type: 'user', timestamp: T1, message: { content: 'primo prompt vero' } },
@@ -304,9 +293,6 @@ test('date: senza risposta → 0, e un timestamp malformato non sporca il valore
   assert.equal(parse([]).lastReplyTs, 0);
 });
 
-// ── ordine della lista: ultima risposta, chi aspetta in cima ────────────────
-
-/** Sessione con ultima risposta a `replyIso` (o nessuna) e mtime `mtime`. */
 function sessionAt(replyIso: string | null, mtime: number): Session {
   const records: unknown[] = [HEAD];
   if (replyIso) {

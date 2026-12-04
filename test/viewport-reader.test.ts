@@ -1,4 +1,4 @@
-// T52 — a-capo con offset tracciati (reader) e capienze delle due schermate
+// A-capo con offset tracciati (reader) e capienze delle schermate
 // sostitutive. Logica pura di layout: nessun terminale.
 
 import { test } from 'node:test';
@@ -83,7 +83,6 @@ test('il match a cavallo di due righe si ritrova su entrambe', () => {
   const lines = wrapWithOffsets(text, width);
   const touched = lines.filter((l) => l.end > from && l.start < to);
   assert.ok(touched.length >= 2, 'il match doveva coprire più di una riga');
-  // Ricomposto, il pezzo evidenziato copre esattamente il match.
   const painted = touched
     .map((l) => {
       const a = Math.max(0, Math.min(l.text.length, from - l.start));
@@ -104,13 +103,11 @@ test('testo vuoto: una riga vuota', () => {
 });
 
 test('messaggio della coda lunga: wrappa senza esplodere', () => {
-  const text = ('lorem ipsum dolor sit amet '.repeat(6000)).trim(); // ~160k char
+  const text = ('lorem ipsum dolor sit amet '.repeat(6000)).trim();
   const lines = wrapWithOffsets(text, 100);
   assert.ok(lines.length > 1500);
   assert.ok(lines.every((l) => l.text.length <= 100));
 });
-
-// ── capienze ────────────────────────────────────────────────────────────────
 
 test('le capienze scalano con le righe del terminale e lasciano lo SLACK', () => {
   assert.ok(searchListCapacity(40, false) > searchListCapacity(30, false));
@@ -166,8 +163,8 @@ test('il frame del reader non supera mai le righe del terminale', () => {
   }
 });
 
-// T57 — la schermata di assegnazione è la terza sostitutiva: stessa invariante
-// delle altre due, cornice propria (12 righe, un box filtro da una riga sola).
+// La schermata di assegnazione ha la stessa invariante delle altre
+// sostitutive, con una cornice propria (12 righe, un box filtro da una riga sola).
 test('il frame di assegnazione non supera mai le righe del terminale', () => {
   for (const rows of [20, 24, 30, 40, 60]) {
     for (const note of [false, true]) {
@@ -177,7 +174,7 @@ test('il frame di assegnazione non supera mai le righe del terminale', () => {
   }
 });
 
-// T66 — il detail è la quarta sostitutiva. Cornice di 14 righe: sei in più del
+// Il detail ha una cornice di 14 righe: sei in più del
 // reader — il marginTop dell'area di compilazione più le sue cinque righe
 // (azione, prompt, modello, titolo, priorità). Sono righe FISSE aggiunte dentro
 // l'overlay, che vanno scalate dalla capienza del testo o il frame sfonda `rows`
@@ -197,7 +194,7 @@ test("detail: l'area di compilazione costa sei righe in più del reader", () => 
   }
 });
 
-// T91 — il campo di ricerca è l'unica riga CONDIZIONALE dentro l'overlay: le
+// Il campo di ricerca è l'unica riga CONDIZIONALE dentro l'overlay: le
 // cinque dell'area di compilazione sono fisse e stanno in DETAIL_FIELD_ROWS.
 // Gemello del gate qui sopra: se un domani il campo si prendesse una riga in più
 // senza dirlo alla cornice, il frame sfonderebbe `rows` a terminale basso e Ink
@@ -213,7 +210,7 @@ test('detail con ricerca: capienza mai negativa a terminale basso', () => {
   for (const rows of [1, 5, 8, 10, 12]) {
     assert.ok(detailCapacity(rows, true) >= 0, `detail+ricerca a ${rows} righe`);
   }
-  // Il default resta quello di T66: un chiamante che non sa della ricerca
+  // Il default è senza ricerca: un chiamante che non sa della ricerca
   // continua a misurare la cornice senza campo.
   assert.equal(detailCapacity(40), detailCapacity(40, false));
 });
@@ -239,13 +236,9 @@ test('assegnazione: capienza scalante, compatto sui terminali bassi', () => {
   }
 });
 
-// ── anteprima dell'occorrenza ───────────────────────────────────────────────
-
 test("l'anteprima prende SOLO le righe che la lista non usa", () => {
   const cap = searchListCapacity(44, false);
-  // Pochi risultati → tanto spazio all'anteprima.
   assert.ok(searchPreviewCapacity(cap, 4) > 10);
-  // Lista piena → anteprima assente, lo spazio resta alla lista.
   assert.equal(searchPreviewCapacity(cap, cap), 0);
   // Quasi piena: non basta nemmeno per la cornice → 0, non un box vuoto.
   assert.equal(searchPreviewCapacity(cap, cap - 3), 0);
@@ -274,7 +267,7 @@ test('lista + anteprima insieme non superano mai le righe del terminale', () => 
   }
 });
 
-// T189 — il modo DLV: al posto delle cinque righe dei campi, la lista dei DLV
+// Il modo DLV: al posto delle cinque righe dei campi, la lista dei DLV
 // (altezza variabile) più una riga di stato. La cornice comune è quella del
 // detail senza area: 14 − 5 = 9 righe.
 const DETAIL_BASE = 14 - DETAIL_FIELD_ROWS;
@@ -318,7 +311,7 @@ test('detail: l’area di default sono i campi, come prima del modo DLV', () => 
   }
 });
 
-// T194 — la cornice del modale delle combo: 2 bordi + testata + hint + marginTop
+// La cornice del modale delle combo: 2 bordi + testata + hint + marginTop
 // del box + 2 bordi del box. Un numero diverso da quello che la schermata disegna
 // sfonda `rows` su un terminale basso.
 test('comboListCapacity: le righe sotto la cornice, zero quando la cornice non entra', () => {

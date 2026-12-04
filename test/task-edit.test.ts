@@ -24,7 +24,6 @@ test('updateTasksMdRow riscrive solo pri e prog della riga giusta', () => {
   const { content, ok } = updateTasksMdRow(TASKS_MD, 'T39', '🔥', '🟡');
   assert.equal(ok, true);
   assert.match(content, /\| T39 \| 🔥 \| 🟡 \| Deck: filtri \+ sort\s+\|/);
-  // la riga non toccata resta identica
   assert.match(content, /\| T40 \| 🔥 \| 🔵 \|/);
 });
 
@@ -63,14 +62,11 @@ test('updateTasksMdRow riscrive anche la descrizione quando la si passa', () => 
   const { content, ok } = updateTasksMdRow(TASKS_MD, 'T39', '⚡', '🟡', 'Titolo nuovo di zecca');
   assert.equal(ok, true);
   assert.match(content, /\| T39 \| ⚡ \| 🟡 \| Titolo nuovo di zecca \|/);
-  // nessun residuo del titolo vecchio in coda alla riga
   assert.doesNotMatch(content, /filtri \+ sort/);
 });
 
 test('updateTasksMdRow: desc undefined ≠ desc vuota', () => {
-  // undefined → cella intatta (chiamata di sola pri/prog)
   assert.match(updateTasksMdRow(TASKS_MD, 'T39', '⚡', '🟡').content, /Deck: filtri \+ sort/);
-  // '' → cella davvero svuotata
   assert.match(updateTasksMdRow(TASKS_MD, 'T39', '⚡', '🟡', '').content, /\| T39 \| ⚡ \| 🟡 \|  \|/);
 });
 
@@ -88,13 +84,13 @@ test('updateTasksMdRow: descrizione con `|` già presente collassa in una cella 
   assert.equal(content, '| ID | Pri | Prog | Task |\n| T39 | ⚡ | 🟡 | nuovo |\n');
 });
 
-// T172 — la riga cross-deps sbloccata (`| T07 | — | ✔️T08 |`) ha la forma di una
+// La riga cross-deps sbloccata (`| T07 | — | ✔️T08 |`) ha la forma di una
 // riga task. Senza confine sulla tabella, la scansione partiva dalla riga 0 del
 // file e riscriveva la PRIMA riga con quell'id: con la tabella cross-deps sopra
 // la Tasks Overview, Parent e Cross Deps diventavano Pri e Prog della task.
 // La fixture ha una colonna Note: a 3 colonne la riga cross-deps ha meno celle
-// della Overview e il vecchio codice la saltava come «malformata» — protetta per
-// caso dal conteggio, non dal confine, e il test non avrebbe morso.
+// della Overview e un codice senza confine la salterebbe come «malformata» —
+// protetta per caso dal conteggio, non dal confine, e il test non morderebbe.
 const CROSS_DEPS = [
   'Cross-deps:',
   '| Task  | Parent | Cross Deps | Note |',
@@ -114,7 +110,6 @@ test('updateTasksMdRow: cross-deps PRIMA della Tasks Overview restano intatte', 
   assert.equal(ok, true);
   assert.ok(content.includes('| T07   | —      | ✔️T08      | x    |'), 'riga cross-deps intatta');
   assert.ok(content.includes('| T07 | 🔥 | 🟡 | Sette bis |'), 'riga Overview riscritta');
-  // diff di una riga sola
   const diff = md.split('\n').filter((l, i) => l !== content.split('\n')[i]);
   assert.deepEqual(diff, ['| T07 | ⚡ | 🔵 | Sette |']);
 });

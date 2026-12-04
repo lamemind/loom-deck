@@ -1,5 +1,3 @@
-// Le due invarianti di `width.ts`, più il taglio e l'a-capo che ci si appoggiano.
-//
 // Il test che conta davvero è il primo: verifica la CONCORDANZA (Ink misura
 // come il terminale) su un alfabeto reale, non su una manciata di casi scelti.
 // Gli altri difendono i corollari.
@@ -151,11 +149,10 @@ test('wrapWithOffsets: righe entro la larghezza e fette contigue del sorgente', 
   }
 });
 
-// ── T54 · finestra ancorata al caret ────────────────────────────────────────
-//
-// È la meccanica dove stanno gli off-by-one del campo di testo, ed è pura:
-// testo + caret + budget → i tre pezzi da renderizzare. Si prova qui, senza
-// pty — il gate sul frame verifica poi che il budget passato sia quello giusto.
+// `caretWindow` è la meccanica dove stanno gli off-by-one del campo di testo,
+// ed è pura: testo + caret + budget → i tre pezzi da renderizzare. Si prova
+// qui, senza pty — il gate sul frame verifica poi che il budget passato sia
+// quello giusto.
 
 /** Larghezza della finestra COME VERRÀ DISEGNATA (cioè dopo `sanitize`). */
 function winWidth(w: ReturnType<typeof caretWindow>): number {
@@ -238,8 +235,6 @@ test('caretWindow: budget degenere → niente da disegnare, mai una finestra sfo
 });
 
 
-// ── T60 · celle a larghezza esatta (l'invariante che regge l'incolonnamento) ──
-
 test('pad: la cella misura ESATTAMENTE le colonne chieste, glifo largo o stretto', () => {
   // È il caso che rendeva ragged la lista: `○` largo 1 e `🔗` largo 2 devono
   // uscire entrambi larghi 2, o tutto ciò che segue slitta di una colonna.
@@ -276,8 +271,6 @@ test('pad: budget degenere → cella vuota, mai una stringa a sorpresa', () => {
   assert.equal(pad('qualsiasi', 0), '');
   assert.equal(pad('qualsiasi', -3), '');
 });
-
-// ── riga composita: budget della RIGA, resa del PEZZO ────────────────────────
 
 /** Larghezza del testo in un pane al 50% su un terminale da 100 colonne: è il
  *  budget su cui il difetto si è manifestato. */
@@ -350,8 +343,6 @@ test('cutParts: budget degenere → tutti i pezzi vuoti, mai una stringa a sorpr
   assert.deepEqual(cutParts(['a', 'b'], -5), ['', '']);
 });
 
-// ---- T100/D6 · la voce attiva ha la precedenza sul budget ---------------------
-
 /** Header-selettore del pane task, tutte le voci presenti (catalogo fisso). */
 const HEADER_VISTE = ['Tasks (20/78)', ' · 58 nascoste', ' · 23 archiviabili', ' · ↑7', ' · ↓9'];
 
@@ -416,8 +407,6 @@ test('cutParts: priorità fuori range → comportamento identico a prima', () =>
   assert.deepEqual(cutParts(HEADER_SESSIONI, 30, -1), cutParts(HEADER_SESSIONI, 30));
   assert.deepEqual(cutParts(HEADER_SESSIONI, 30, 99), cutParts(HEADER_SESSIONI, 30));
 });
-
-// ── cutMiddle · la coda sopravvive al taglio ──────────────────────────────
 
 test('cutMiddle: sotto budget la stringa esce intatta', () => {
   assert.equal(cutMiddle('/bin/deck-run T1', 40), '/bin/deck-run T1');

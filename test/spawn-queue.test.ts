@@ -1,11 +1,7 @@
-// T229 — la coda degli spawn: messa in coda col `sessionId` annunciato, rifiuto
-// quando l'attesa non può partire, apertura in ordine d'arrivo al ritorno del
-// focus, ritorno in attesa, scadenza, morte con nota e notifica.
-//
 // Compass, orologio e spawn sono finti: `awaitFocus` registra le chiamate e il
 // test risponde quando vuole, `open` registra lo spawn vero.
 //
-// T234 — anche lo shell: `screenLocked` risponde ciò che il test dichiara e
+// Anche lo shell: `screenLocked` risponde ciò che il test dichiara e
 // conta le domande, `awaitCompass` registra le attese dello sblocco come
 // `awaitFocus`. Il blocco dello schermo si collauda senza bloccarlo.
 import { test } from 'node:test';
@@ -108,7 +104,6 @@ function harness(
   return { queue, awaits, compassWaits, lockProbes, opened, notes, notified, clock, openResult };
 }
 
-/** Aspetta che le promesse e i timer della coda abbiano girato. */
 const settle = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 test('messa in coda: risposta col sessionId e la scadenza, attesa su compass, nessuno spawn', async () => {
@@ -190,7 +185,6 @@ test('ritorno del focus: tutte le richieste si aprono in ordine d’arrivo, col 
   ]);
   assert.equal(h.awaits[0]!.stopped, true);
   assert.equal(h.awaits[2]!.stopped, true);
-  // Le risposte tardive delle attese interrotte non riaprono niente.
   h.awaits[0]!.reply({ word: 'si' });
   h.awaits[2]!.reply({ unreachable: 'timeout (SIGTERM)' });
   await settle(5);
@@ -296,8 +290,6 @@ test('spawnLabel: task, kind effettivo e perimetro eseguibile', () => {
   assert.equal(spawnLabel(req({ kind: 'run', scope: [2, 4] }), { kind: 'run' }), 'T9 run DLV 2,4');
 });
 
-// T234 — lo schermo bloccato.
-
 test('T234 richiesta a schermo bloccato: in coda col sessionId, attesa del ritorno di compass, nessuna domanda a compass', async () => {
   const h = harness();
   const r = await h.queue.enqueue(req(), PLAN, 'locked');
@@ -369,7 +361,6 @@ test('T234 lo schermo si blocca con richieste in coda: interrotta, lo shell dice
   assert.deepEqual(h.compassWaits.map((w) => w.deadlineS), [25 * 60, 25 * 60]);
   assert.match(h.notes.at(-1)!, /^🔒 T10 preflight: schermo bloccato, resta in coda fino allo sblocco \(scade alle \d\d:\d\d\)$/);
   assert.deepEqual(h.notified, []);
-  // Allo sblocco, finestra del progetto in focus: la tab nasce subito (D1).
   h.compassWaits[0]!.reply({ back: true });
   h.compassWaits[1]!.reply({ back: true });
   h.awaits[2]!.reply({ word: 'si' });

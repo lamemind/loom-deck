@@ -1,13 +1,8 @@
-// T232 — gli strumenti comuni dei gate dei MODI (`modes-smoke*.test.ts`): la
-// cattura a geometria fissa, la lettura del frame come testo, i progetti
-// sintetici che più file usano.
-//
-// I gate dei modi verificano un COMPORTAMENTO — il modo compare, `esc` torna,
-// lo spawn porta l'argv giusto — e non il layout: leggono il frame come testo
-// senza sequenze, su un terminale di 120×44 sempre uguale. La larghezza la
-// misura `frame-width*.test.ts`, coi suoi strumenti in `frame-kit.ts`.
-//
-// Non è un file di test (`*.test.ts`): il runner non lo esegue, lo importano.
+// I gate dei modi (`modes-smoke*.test.ts`) verificano un COMPORTAMENTO — il
+// modo compare, `esc` torna, lo spawn porta l'argv giusto — e non il layout:
+// leggono il frame come testo senza sequenze, su un terminale di 120×44 sempre
+// uguale. La larghezza la misura `frame-width*.test.ts`, coi suoi strumenti in
+// `frame-kit.ts`.
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +17,7 @@ export function capture(
 }
 
 /** I byte come sono usciti dal pty. Serve solo a chi misura le SEQUENZE invece
- *  del testo — il tracking mouse acceso e poi ripristinato (T21), che
+ *  del testo — il tracking mouse acceso e poi ripristinato, che
  *  `stripAnsi` cancellerebbe insieme al resto. */
 export function captureRaw(
   keys: string,
@@ -53,7 +48,7 @@ export function lastFrame(captured: string): string {
   return at >= 0 ? captured.slice(at, end + 1) : captured;
 }
 
-/** T116 — il deck è sopravvissuto alla sequenza: `pty-frame.py` lo dichiara in
+/** Il deck è sopravvissuto alla sequenza: `pty-frame.py` lo dichiara in
  *  coda (`<<PROC alive|exit=N>>`). Il buffer di un deck vivo e quello di un deck
  *  appena morto sono indistinguibili senza quella riga — l'ultimo frame
  *  disegnato è lo stesso. */
@@ -67,7 +62,7 @@ export const alive = (captured: string) => /<<PROC alive>>/.test(captured);
 export const LIST_FRAME = /\d+×\d+ · v\d/;
 
 /**
- * T154 — progetto SINTETICO con una sola conversazione, di modello NOTO e
+ * Progetto SINTETICO con una sola conversazione, di modello NOTO e
  * deterministico: i test sul bersaglio RESUME di `m` non possono appoggiarsi
  * al cappello vero, la cui storia di sessioni cambia a ogni conversazione
  * lanciata su di esso — un modello «oggi» diventerebbe un calco che scade alla
@@ -108,7 +103,7 @@ export function singleSessionProject(): { proj: string; env: NodeJS.ProcessEnv }
 }
 
 /**
- * T161 — un progetto con tasks.md e config, su cui la pagina delle azioni può
+ * Un progetto con tasks.md e config, su cui la pagina delle azioni può
  * salvare. TEMPORANEO e col suo `.claude/loom-works.json`: `w` scrive davvero,
  * e scriverlo nel cappello vero significherebbe che lanciare i test riconfigura
  * il deck di chi li lancia.

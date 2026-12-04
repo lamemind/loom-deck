@@ -1,4 +1,4 @@
-// T198 — il controllo della finestra prima di una tab chiesta da una
+// Il controllo della finestra prima di una tab chiesta da una
 // conversazione: la decisione pura sulla risposta di compass, e il canale vero
 // contro un `gdbus` finto.
 //
@@ -8,7 +8,7 @@
 // File separato perché il binario si legge a import-time
 // (`LOOM_DECK_FOCUS_CMD`), come in `focus-channel.test.ts`.
 //
-// T234 — lo stesso finto risponde anche alle due domande allo shell sul ramo
+// Lo stesso finto risponde anche alle due domande allo shell sul ramo
 // `ServiceUnknown`: `GetActive` legge il file `active` (assente = shell senza
 // il salvaschermo), `GetExtensionInfo` il file `extinfo`. Ogni metodo chiamato
 // si accoda a `calls`, così un test vede quali domande sono partite. Il blocco
@@ -33,7 +33,6 @@ writeFileSync(
 printf '%s\\n' "$@" > '${argvLog}'
 printf '%s\\n' "$8" >> '${callsLog}'
 for last; do :; done
-# T234 — le domande allo shell: il salvaschermo e la scheda di compass.
 case "$8" in
   *GetActive)
     if [ -f '${activeFile}' ]; then cat '${activeFile}'; exit 0; fi
@@ -43,7 +42,7 @@ case "$8" in
     cat '${extinfoFile}'
     exit 0 ;;
 esac
-# T229 — AwaitProjectFocus: l'id del progetto è l'undicesimo argomento.
+# AwaitProjectFocus: l'id del progetto è l'undicesimo argomento.
 case "$8" in
   *AwaitProjectFocus)
     case "\${11}" in
@@ -82,7 +81,7 @@ const {
   WINDOW_CHECK_TIMEOUT_S,
 } = await import('../src/window-check.js');
 
-// T175 — il `gdbus` finto è uno script sh con exec bit, che Windows non lancia.
+// Il `gdbus` finto è uno script sh con exec bit, che Windows non lancia.
 const channel = (name: string, fn: () => Promise<void>) =>
   nodeTest(name, { skip: unixOnly('gdbus finto in sh, metodo ProjectFocused di compass') }, fn);
 
@@ -160,8 +159,6 @@ nodeTest('progetto senza id: nessuna chiamata, apre con l’avviso', async () =>
   assert.match(w.warning, /progetto senza id/);
 });
 
-// T229 — l'attesa del focus: il metodo AwaitProjectFocus con progetto, avviso e
-// scadenza, il timeout di gdbus oltre la scadenza, e l'interruzione.
 type Reply = Parameters<Parameters<typeof awaitProjectFocus>[3]>[0];
 const awaitOnce = (id: string, deadlineS = 1800) =>
   new Promise<Reply>((resolve) => {
@@ -197,7 +194,7 @@ channel('attesa interrotta: il gdbus si uccide, e la sua fine arriva come canale
   assert.ok(got !== null && 'unreachable' in got, JSON.stringify(got));
 });
 
-// T234 — il ramo `ServiceUnknown` chiede allo shell: salvaschermo attivo e
+// Il ramo `ServiceUnknown` chiede allo shell: salvaschermo attivo e
 // compass abilitato insieme fanno `locked`, ogni altro esito resta l’avviso.
 const COMPASS_ON = `({'uuid': <'compass@lamemind'>, 'state': <2.0>, 'enabled': <true>, 'sessionModes': <[<'user'>]>},)`;
 const COMPASS_OFF = `({'uuid': <'compass@lamemind'>, 'state': <2.0>, 'enabled': <false>},)`;

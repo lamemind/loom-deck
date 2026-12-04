@@ -1,4 +1,4 @@
-// T234 — il blocco dello schermo visto dal deck: le domande allo shell e la
+// Il blocco dello schermo visto dal deck: le domande allo shell e la
 // lettura delle risposte. Il canale vero contro un `gdbus` finto sta in
 // `window-check.test.ts`, che lo esercita dal controllo della finestra.
 import { test } from 'node:test';

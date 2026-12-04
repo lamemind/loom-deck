@@ -1,6 +1,3 @@
-// T91 — scan di un documento singolo e taglio della riga da evidenziare.
-// Logica pura: nessun Ink, nessun terminale, nessun filesystem.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanText, sliceLine, topForOffset, LITERAL } from '../src/text-search.js';
@@ -117,10 +114,8 @@ test('sliceLine ricompone sempre la riga intera', () => {
 test('topForOffset centra l occorrenza nella finestra', () => {
   const lines = wrapWithOffsets(Array.from({ length: 100 }, (_, i) => `riga ${i}`).join('\n'), 20);
   const cap = 10;
-  // Occorrenza a metà: la finestra la mette al centro, non in cima.
   const mid = lines[50]!.start;
   assert.equal(topForOffset(lines, mid, cap), 45);
-  // Ai bordi degrada invece di uscire dal documento.
   assert.equal(topForOffset(lines, 0, cap), 0);
   assert.equal(topForOffset(lines, lines[99]!.start, cap), lines.length - cap);
 });
@@ -141,8 +136,6 @@ test('le occorrenze sopravvivono al re-wrap, la posizione no', () => {
   const largo = wrapWithOffsets(text, 60);
   assert.notEqual(stretto.length, largo.length);
 
-  // Stesso offset, due topForOffset diversi — e in entrambi i casi la riga che
-  // contiene il match cade dentro la finestra.
   for (const lines of [stretto, largo]) {
     const cap = 10;
     const top = topForOffset(lines, occ[0]!.start, cap);

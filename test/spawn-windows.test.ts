@@ -1,4 +1,4 @@
-// T176 — il tasto `t` su Windows (P10 preflight): stessa primitiva delle
+// Il tasto `t` su Windows: stessa primitiva delle
 // conversazioni, una tab di Windows Terminal col profilo del deck e il titolo
 // bloccato, ma senza comando — la shell è il `commandline` del profilo.
 

@@ -28,13 +28,11 @@ import { loadPromptCatalog } from '../src/prompt-catalog.js';
 import { taskSlug } from '../src/tasks.js';
 import { sanitize } from '../src/width.js';
 
-// La forma degli argv È il contratto col primitive `deck-run`, e finora non la
-// fissava nulla: un flag rinominato da un lato si scopriva solo aprendo una tab.
+// La forma degli argv È il contratto col primitive `deck-run`: un flag
+// rinominato da un lato si scoprirebbe solo aprendo una tab.
 
 test('deckArgs pinna il sessionId e porta sempre il modello', () => {
-  // T161 — il kind non compare più nella firma: dal deck viaggia il TESTO del
-  // prompt, risolto sul catalogo delle azioni e sugli override di progetto.
-  // Il modello ha un default (T108): i percorsi che non passano dal selettore
+  // Il modello ha un default: i percorsi che non passano dal selettore
   // del detail non hanno un intento da dichiarare, e il loro unico valore
   // sensato è quello che il selettore stesso mostra all'apertura.
   // Il VALORE del default non si ricopia qui: quale sia lo decide
@@ -52,7 +50,7 @@ test('deckArgs pinna il sessionId e porta sempre il modello', () => {
   assert.deepEqual(deckArgs('T104', 'sid-1', 'sonnet').slice(-2), ['--model', 'sonnet']);
 });
 
-// T111 — la nota data alla nascita viaggia sullo STESSO flag del resume, perché
+// La nota data alla nascita viaggia sullo STESSO flag del resume, perché
 // deck-run appende il suffisso al titolo prima che i rami si separino: il flag
 // non appartiene alla ripresa, vale su ogni spawn.
 test('deckArgs porta la nota nel titolo solo quando c\'è', () => {
@@ -73,7 +71,7 @@ test('deckArgs porta la nota nel titolo solo quando c\'è', () => {
   assert.ok(!deckArgs('T111', 'sid-1').includes('--title-note'));
 });
 
-// T220 — l'orchestrator in coda, solo quando c'è: ogni spawn da tasto non la passa.
+// L'orchestrator in coda, solo quando c'è: ogni spawn da tasto non la passa.
 // Su una ripresa la passa solo `loom-deck-headless reply --orchestrator`.
 test('deckArgs e resumeArgs portano --orchestrator solo quando l’orchestrator c\'è', () => {
   assert.deepEqual(deckArgs('T5', 'sid-1', 'opus', '', 'p', 'T197').slice(-2), ['--orchestrator', 'T197']);
@@ -82,7 +80,7 @@ test('deckArgs e resumeArgs portano --orchestrator solo quando l’orchestrator 
   assert.ok(!resumeArgs('T5', 'sid-1', 'opus').includes('--orchestrator'));
 });
 
-// T117/T161 — il prompt è un TESTO e non un simbolo, su OGNI percorso: dal
+// Il prompt è un TESTO e non un simbolo, su OGNI percorso: dal
 // detail perché il campo è editabile, dagli acceleratori perché la risoluzione
 // (catalogo dati + override di progetto) sta nel deck. `--prompt` e
 // `--prompt-kind` sono mutuamente esclusivi in deck-run.
@@ -157,9 +155,9 @@ test('resumeArgs aggiunge la nota al titolo solo quando c\'è', () => {
   ]);
 });
 
-// T148 — il modello viaggia SEMPRE nell'argv: un resume senza `--model`
+// Il modello viaggia SEMPRE nell'argv: un resume senza `--model`
 // lascerebbe `deck-run` risolvere il proprio default fisso invece del valore
-// che il chiamante ha già deciso (P2 preflight).
+// che il chiamante ha già deciso.
 test('resumeArgs porta --model con qualunque valore il chiamante scelga', () => {
   for (const m of ['fable', 'opus', 'sonnet', 'haiku'] as const) {
     assert.ok(resumeArgs('T81', 'sid-1', m).includes('--model'));
@@ -167,7 +165,6 @@ test('resumeArgs porta --model con qualunque valore il chiamante scelga', () => 
   }
 });
 
-// T154 — la nuda (`c`) porta il modello SEMPRE, come deckArgs/resumeArgs/forkArgs.
 test('emptyArgs porta sempre --model, anche sul valore di default', () => {
   assert.deepEqual(emptyArgs('fable'), ['--no-task', '--model', 'fable']);
   for (const m of ['fable', 'opus', 'sonnet', 'haiku'] as const) {
@@ -248,12 +245,9 @@ test('specializeRecap: solo `recap` si sdoppia, gli altri kind passano intatti',
     assert.equal(specializeRecap(k, true), k);
     assert.equal(specializeRecap(k, false), k);
   }
-  // Idempotente: un kind già specializzato non si ri-specializza.
   assert.equal(specializeRecap('recap-epic', false), 'recap-epic');
   assert.equal(specializeRecap('recap-task', true), 'recap-task');
 });
-
-// ── T150 · titolo di fallback quando il campo nota è vuoto ────────────────
 
 function withTaskFiles(files: Record<string, string>, run: (dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'deck-fallback-title-'));
@@ -268,14 +262,11 @@ function withTaskFiles(files: Record<string, string>, run: (dir: string) => void
   }
 }
 
-// T161 — il titolo di una conversazione non è più derivato da una tabella
-// dentro `spawn.ts` (`fallbackTitle`, caduto): è il TEMPLATE della riga di
-// catalogo dell'azione, interpolato coi buchi della task e ridotto all'alfabeto
+// Il titolo di una conversazione è il TEMPLATE della riga di catalogo
+// dell'azione, interpolato coi buchi della task e ridotto all'alfabeto
 // di `_sane_note`. Quello che qui si fissa è il risultato di quella catena,
 // perché è la forma che il gate bash di `deck-run.test.ts` si aspetta.
 
-/** La stessa catena che percorre l'attuatore: template della riga → buchi della
- *  task → riduzione. */
 function titleOf(dir: string, id: string, action: SpawnActionId): string | null {
   return resolveSpawnId(action, new Map(), loadPromptCatalog(), {
     TASK: id,
@@ -294,13 +285,12 @@ test('titolo: ogni azione del detail produce un titolo distinto', () => {
       '🏁 deck titolo conversazione auto',
       '🎬 deck titolo conversazione auto',
     ]);
-    // Cinque azioni, cinque titoli: nessuna collisione.
     assert.equal(new Set(titles).size, titles.length);
   });
 });
 
-// T156 — il prefisso è fatto di caratteri che `_sane_note` toglierebbe, se non
-// li avesse in whitelist: senza l'altra metà della modifica il titolo della tab
+// Il prefisso è fatto di caratteri che `_sane_note` toglierebbe, se non
+// li avesse in whitelist: senza la whitelist il titolo della tab
 // perderebbe il prefisso mentre la lista del deck lo tiene. Il gate che lo
 // misura sul vero script bash sta in `deck-run.test.ts`; qui si fissa la FORMA
 // che quel gate si aspetta, così un cambio di formato fatto da un lato solo
@@ -363,7 +353,7 @@ test('titolo → deckArgs: il titolo risolto viaggia in --title-note', () => {
 // le emoji del BMP a presentazione testo divergono sempre. Un'emoji che non
 // sopravvive qui arriverebbe intera nella tab Ptyxis (la whitelist di
 // `_sane_note` la nomina) e `·` nella lista del deck: la stessa divergenza fra
-// i due titoli che T156 chiude, nel verso opposto.
+// i due titoli descritta sopra, nel verso opposto.
 test('titolo: le emoji del prefisso sopravvivono a sanitize', () => {
   withTaskFiles({ 'T150-deck-titolo-conversazione-auto.md': '# Task: x\n' }, (dir) => {
     for (const kind of ['preflight', 'run', 'recap', 'checkpoint'] as const) {
@@ -373,8 +363,6 @@ test('titolo: le emoji del prefisso sopravvivono a sanitize', () => {
     }
   });
 });
-
-// ── il comando esatto nella riga di stato ─────────────────────────────────
 
 test('shellQuote lascia nudo ciò che una shell non interpreta', () => {
   for (const arg of ['T115', '--prompt-kind', 'opus', '/home/tizio/.local/bin/deck-run', 'a-b_c.d']) {
@@ -404,8 +392,6 @@ test('shellCommand ricompone eseguibile e argv come si scriverebbero in bash', (
   );
   assert.equal(shellCommand('/opt/deck-run', ['--no-task']), '/opt/deck-run --no-task');
 });
-
-// ── l'annuncio del comando in-tab, letto dallo stdout di deck-run ─────────
 
 /** Figlio finto col solo stdout: è tutto ciò che `onInTabCommand` guarda. */
 function fakeChild(): { child: ChildProcess; out: PassThrough } {

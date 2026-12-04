@@ -1,4 +1,4 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): il mouse sulla riga launch
+// Gate dei modi (vedi `modes-smoke.test.ts`): il mouse sulla riga launch
 // e la rotella nei contenuti lunghi.
 
 import { test } from 'node:test';
@@ -9,13 +9,11 @@ import { detailProject } from './detail-fixture.js';
 import { loadLaunch } from '../src/config.js';
 import { launchRow } from '../src/frame.js';
 
-// ── T21 · mouse (prima passata: superfici della riga launch) ──────────────
-
 /**
  * Click su una colonna della riga launch, che sta a riga 4 del terminale.
  *
  * `t 💻` comincia a colonna 3 (bordo + padding) — quella non si muove. `c 🤖`
- * invece è il blocco selettore della nuda, ancorato al bordo DESTRO (T154/P9):
+ * invece è il blocco selettore della nuda, ancorato al bordo DESTRO:
  * la sua colonna dipende dalle voci `launch` del progetto e dalla larghezza
  * del terminale, quindi si CALCOLA con la stessa `launchRow` che il deck usa,
  * non si indovina — un bersaglio spostato non passa silenziosamente solo
@@ -41,14 +39,14 @@ test('click su `c 🤖` spawna la sessione, come il tasto c', { skip: SKIP }, ()
 test('un click su un bottone modello del blocco nuda è inerte: nessun tasto lo nomina', {
   skip: SKIP,
 }, () => {
-  // P9 — solo l'etichetta `c 🤖` è cliccabile: `m` cicla, non seleziona, quindi
+  // Solo l'etichetta `c 🤖` è cliccabile: `m` cicla, non seleziona, quindi
   // un bottone non ha un tasto da sintetizzare.
   //
   // Sul progetto SINTETICO, con `HOME` dirottato: l'asserzione legge il frame
   // intero, e sul cappello vero `deck-run` compare anche nel titolo di una
-  // task o nell'anteprima di una conversazione (la riga T217 «Deck: deck-run
-  // rifiuta…» lo faceva scattare senza nessun click attivo). Qui task e
-  // conversazioni sono del test. La colonna si calcola dalle voci `launch`
+  // task o nell'anteprima di una conversazione (una riga di `tasks.md` col titolo
+  // «Deck: deck-run rifiuta…» lo faceva scattare senza nessun click attivo). Qui
+  // task e conversazioni sono del test. La colonna si calcola dalle voci `launch`
   // dello stesso progetto su cui gira il deck.
   const { proj, env } = detailProject();
   const bare = launchRow(loadLaunch(proj), 120).regions.find((r) => r.key === 'c')!;
@@ -69,7 +67,7 @@ test('lo spazio fra due superfici non attiva la vicina', { skip: SKIP }, () => {
 });
 
 test('un click fuori dalla riga launch è inerte', { skip: SKIP }, () => {
-  // Prima passata: le liste non sono cliccabili. Riga 6 è dentro il pane task.
+  // Riga 6 è il bordo superiore dei pane: il click non cade su nessuna superficie.
   const frame = lastFrame(capture('@4,6;'));
   assert.doesNotMatch(frame, /terminale su/i, `una riga estranea ha attivato t: ${frame}`);
 });
@@ -88,15 +86,12 @@ test('col modale aperto il click non scrive nel campo né attiva la surface', {
   assert.doesNotMatch(frame, /terminale su/i, `il click ha attivato t dal modale: ${frame}`);
 });
 
-// ── T21 · mouse (seconda passata: rotella nei contenuti lunghi) ───────────
-
 /** Una tacca di rotella: `^` su, `_` giù nella mappa di `pty-frame.py`. Le
  *  coordinate sono irrilevanti per il deck — la rotella scorre il modo, non un
  *  punto — ma il driver le emette perché un terminale le manda sempre. */
 const WHEEL_UP = '^10,10;';
 const WHEEL_DOWN = '_10,10;';
 
-/** La finestra `righe A-B di N` del viewer in cui si è scorso. */
 function linesAt(frame: string): number {
   const m = frame.match(/righe (\d+)-\d+ di \d+/);
   assert.ok(m, `nessun indicatore di posizione nel frame: ${frame}`);
@@ -104,11 +99,11 @@ function linesAt(frame: string): number {
 }
 
 test('nel detail la rotella scorre il testo, non il fuoco fra i campi', { skip: SKIP }, () => {
-  // T117: `↑↓` nel detail muovono il fuoco fra le quattro righe dell'area di
+  // `↑↓` nel detail muovono il fuoco fra le quattro righe dell'area di
   // compilazione. Una rotella che sintetizzasse `↓` sposterebbe il fuoco e
   // lascerebbe il testo fermo — il contrario di quello che la mano ha chiesto.
   //
-  // T252 — sul progetto SINTETICO, su T4 (`DDDDD⏎`): senza DLV il detail si
+  // Sul progetto SINTETICO, su T4 (`DDDDD⏎`): senza DLV il detail si
   // apre sull'area di compilazione, col fuoco sulla riga azione. Sul cappello
   // vero si apriva la prima task di `tasks.md`, e sulla lista dei DLV quando
   // quella task ne aveva di aperti. Le tre catture leggono soltanto, quindi
@@ -122,13 +117,11 @@ test('nel detail la rotella scorre il testo, non il fuoco fra i campi', { skip: 
   // `PgUp` travestito.
   const back = lastFrame(capture(`DDDDD\r${WHEEL_DOWN}${WHEEL_UP}`, proj, env));
   assert.equal(linesAt(back), 1, `una tacca su non ha riavvolto tre righe: ${back}`);
-  // Il fuoco è ancora sulla riga `azione`, che porta il caret; `↓` l'avrebbe
-  // spostato sulla riga del prompt.
   assert.match(after, /▸ azione/, `il fuoco ha lasciato la riga azione: ${after}`);
 });
 
 test('sulla lista la rotella non muove la selezione', { skip: SKIP }, () => {
-  // D5: la rotella scorre testo, mai una scelta. La riga col caret deve restare
+  // La rotella scorre testo, mai una scelta. La riga col caret deve restare
   // la stessa dopo due tacche, mentre una `↓` vera la sposta — il secondo
   // confronto è ciò che prova che il metodo vede il movimento.
   // Il caret (`▸`, cioè `CARET` dopo `sanitize`) precede la riga a fuoco in

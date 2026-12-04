@@ -1,4 +1,4 @@
-// GATE dei dieci modi — che ognuno si APRA, si navighi e si CHIUDA.
+// GATE dei modi — che ognuno si APRA, si navighi e si CHIUDA.
 //
 // `frame-width*.test.ts` misura la larghezza del frame e passa anche se un modo
 // non si apre più: è cieco al comportamento per costruzione. Questo gate copre
@@ -10,7 +10,7 @@
 // vero. `LOOM_DECK_NO_SPAWN=1` tiene inerti gli spawn — senza, ogni run
 // aprirebbe tab Ptyxis reali sulla macchina di chi lancia i test.
 //
-// T232 — i gate dei modi stanno in più file `modes-smoke*.test.ts`, uno per
+// I gate dei modi stanno in più file `modes-smoke*.test.ts`, uno per
 // gruppo di comportamenti: il runner esegue i file in parallelo e le catture di
 // un file in serie. La cattura e la lettura del frame sono in `modes-kit.ts`,
 // il lancio del deck in `pty-harness.ts`. Questo file tiene i modi che si aprono
@@ -24,7 +24,6 @@ import { detailProject } from './detail-fixture.js';
 
 type Project = { proj: string; env: NodeJS.ProcessEnv };
 
-/** Il cappello vero: cwd del deck e nessun ambiente aggiunto. */
 const realProject = (): Project => ({ proj: PROJECT, env: {} });
 
 // Ogni voce: i tasti da battere e un frammento che DEVE comparire nel frame
@@ -46,33 +45,31 @@ const MODES: Array<{
   { name: 'sort', keys: 'S', expect: /sort|ordina/i },
   { name: 'filter', keys: 'F', expect: /filtr/i },
   { name: 'search', keys: CTRL_F, expect: /ricerca|hash/i },
-  // T252 — sul progetto SINTETICO, su T4 (`DDDDD⏎`, nessun DLV → area di
+  // Sul progetto SINTETICO, su T4 (`DDDDD⏎`, nessun DLV → area di
   // compilazione): sul cappello vero il modo di apertura dipende dalla prima
   // task di `tasks.md`. L'attesa sta sull'ultimo frame, perché nella lista
   // della fixture c'è il titolo «Size L senza preflight».
   { name: 'detail', keys: 'DDDDD\r', expect: /preflight|checkpoint/i, project: detailProject, last: true },
-  // T111 ha rinominato il concetto in «titolo della conversazione»: l'attesa
-  // deve citare ciò che la barra disegna oggi, non il nome di prima.
+  // Il modo `note` disegna «titolo conversazione»: l'attesa cita la barra, non il
+  // nome del modo.
   { name: 'note', keys: 'RN', expect: /titolo conversazione/i },
   { name: 'assign', keys: 'RA', expect: /assegn|detach/i },
-  // `DD` prima di `E`: il deck apre su `≡ tutte` (D4), e le righe meta non
+  // `DD` prima di `E`: il deck apre su `≡ tutte`, e le righe meta non
   // sono task — `E` lì risponde «nessuna task selezionata», correttamente.
   { name: 'edit', keys: 'DDE', expect: /priorit|progress/i },
-  // T112 — `DD` porta sulla prima task reale, `CANC` apre la conferma. La
-  // conferma NOMINA l'effetto sul disco, non l'etichetta della vista.
+  // La conferma NOMINA l'effetto sul disco, non l'etichetta della vista.
   { name: 'purge', keys: `DD${CANC}`, expect: /eliminare/i },
-  // T161 — la pagina delle azioni di spawn. L'attesa è sulla riga di TESTATA,
-  // che è l'unica a nominare la pagina: le celle della tabella portano valori
-  // che il progetto può aver cambiato.
+  // L'attesa è sulla riga di TESTATA, che è l'unica a nominare la pagina: le celle
+  // della tabella portano valori che il progetto può aver cambiato.
   { name: 'spawn', keys: CTRL_S, expect: /azioni di spawn/i },
-  // T168 — la pagina delle voci launch: l'attesa è sulla testata, l'unica a
-  // nominarla (le righe portano le voci del progetto, che cambiano).
+  // L'attesa è sulla testata della pagina, l'unica a nominarla (le righe portano
+  // le voci del progetto, che cambiano).
   { name: 'launch', keys: CTRL_L, expect: /voci launch/i },
-  // T169 — il finder si apre con `T` maiuscola, che nel driver pty è il tab: il
+  // Il finder si apre con `T` maiuscola, che nel driver pty è il tab: il
   // backtick la manda letterale. L'attesa è la riga hint, l'unica a nominarlo.
   { name: 'finder', keys: '`T', expect: /trova task/i },
-  // T194 — il modale delle combo: l'attesa è sulla sua testata, perché le voci
-  // stanno anche in altre schermate.
+  // L'attesa è sulla testata del modale, perché le voci stanno anche in altre
+  // schermate.
   { name: 'combo', keys: 'H', expect: /tutte le azioni del deck/ },
 ];
 
@@ -85,8 +82,7 @@ for (const m of MODES) {
   });
 }
 
-// Il reader è l'unico modo che non si apre dalla lista: ci si arriva da dentro
-// la ricerca, con `⏎` su una riga occorrenza.
+// Il reader è l'unico modo che non si apre dalla lista.
 test('modo reader: si apre da dentro la ricerca', { skip: SKIP }, () => {
   const frame = capture(`${CTRL_F}task\r`);
   // Nel reader la barra dice `esc torna` (alla lista), non `esc chiude`.
@@ -102,10 +98,10 @@ test('esc dal reader torna alla ricerca, non al deck', { skip: SKIP }, () => {
   assert.match(frame, /ricerca|hash/i);
 });
 
-// T252 — i due scenari del detail girano sul progetto SINTETICO e aprono T4
+// I due scenari del detail girano sul progetto SINTETICO e aprono T4
 // (`DDDDD⏎`): una task senza DLV, che il detail apre sull'area di compilazione
-// con la riga azione. Sul cappello vero il detail si apriva sulla prima task di
-// `tasks.md`, e sulla lista dei DLV quando quella task ne aveva di aperti.
+// con la riga azione. Sul cappello vero il detail si apre sulla prima task di
+// `tasks.md`, e sulla lista dei DLV quando quella task ne ha di aperti.
 test('^F dentro il detail apre la ricerca nel testo, non quella conversazioni', {
   skip: SKIP,
 }, () => {
@@ -116,8 +112,7 @@ test('^F dentro il detail apre la ricerca nel testo, non quella conversazioni', 
   assert.match(frame, /preflight|checkpoint/i);
 });
 
-// Gli acceleratori sono inerti dentro il detail: è l'informazione che prima
-// viveva solo nell'ordine testuale delle `if`, e che ora `input-modes.ts`
+// Gli acceleratori sono inerti dentro il detail, e `input-modes.ts` lo
 // dichiara. Con NO_SPAWN un `^K` che passasse non aprirebbe una tab, ma
 // scriverebbe comunque la sua nota di spawn nella riga di stato.
 test('^K dentro il detail non spawna', { skip: SKIP }, () => {
@@ -129,7 +124,6 @@ test('^K dentro il detail non spawna', { skip: SKIP }, () => {
   assert.match(frame, /preflight|checkpoint/i);
 });
 
-// Chiusura: ogni modale torna alla lista con `esc`, e il deck resta vivo.
 for (const m of MODES.filter((x) => x.name !== 'normal')) {
   test(`modo ${m.name}: esc riporta alla lista`, { skip: SKIP }, () => {
     const { proj, env } = (m.project ?? realProject)();

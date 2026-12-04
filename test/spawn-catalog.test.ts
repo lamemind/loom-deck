@@ -1,5 +1,3 @@
-// T161 — il catalogo delle azioni di spawn.
-//
 // Quasi tutte le asserzioni qui sono su INVARIANTI del dato, non su valori: un
 // id duplicato, un buco nominato in un template e non dichiarato, una riga senza
 // nessuna cella editabile non producono un errore a runtime — producono una
@@ -26,10 +24,8 @@ import {
 } from '../src/spawn-catalog.js';
 
 test('drain, rebalance, project-status e unwrap non sono id del catalogo', () => {
-  // Le tre prime righe lanciavano skill che il plugin non distribuisce più, la
-  // quarta srotolava l'hard-wrap che il deck non misura più: un id che il
-  // catalogo non conosce è ciò che fa cadere all'avvio un override di progetto
-  // scritto su di loro, col suo avviso.
+  // Un id che il catalogo non conosce è ciò che fa cadere all'avvio un override
+  // di progetto scritto su di loro, col suo avviso.
   for (const id of ['drain', 'rebalance', 'project-status', 'unwrap']) {
     assert.equal(isSpawnActionId(id), false, `${id} è ancora un id del catalogo`);
     assert.equal(spawnAction(id), undefined);
@@ -64,7 +60,6 @@ test('i kind sono anche id: nessuna mappa kind → id da tenere allineata', () =
   for (const kind of ['none', 'recap', 'recap-task', 'recap-epic', 'preflight', 'run', 'checkpoint', 'orchestrator']) {
     assert.ok(isSpawnActionId(kind), `il kind ${kind} non ha una riga di catalogo`);
   }
-  // Il ponte fra detail e catalogo: specializzare un kind sceglie già la riga.
   assert.ok(isSpawnActionId(specializeRecap('recap', true)));
   assert.ok(isSpawnActionId(specializeRecap('recap', false)));
 });
@@ -107,7 +102,7 @@ test('ogni cella fissa dice il PERCHÉ, non solo che lo è', () => {
 
 test('i buchi usati nei template sono tutti dichiarati', () => {
   // Un buco non dichiarato resta letterale nel titolo (`📐 {slag}` finisce
-  // nella tab così com'è, graffe comprese, e `_sane_note` le toglie lasciando
+  // nella tab così com'è, graffe comprese, e `saneNote` le toglie lasciando
   // la parola): nessun errore, solo un titolo sbagliato.
   for (const a of SPAWN_ACTIONS) {
     for (const template of [a.title, a.prompt]) {
@@ -152,10 +147,8 @@ test('un titolo esiste se e solo se non è dichiarato fisso', () => {
   }
 });
 
-// ── T161/DLV2 · il contratto di cella ──────────────────────────────────────
-
 test('nessuna cella della tabella resta muta', () => {
-  // Il perimetro fa entrare righe non commensurabili: la nuda non ha un titolo
+  // Il catalogo tiene righe non commensurabili: la nuda non ha un titolo
   // né un prompt. Una cella vuota si leggerebbe come un dato mancante.
   for (const a of SPAWN_ACTIONS) {
     for (const f of SPAWN_FIELDS) {
@@ -202,8 +195,6 @@ test('MODELS e MODEL_DEFAULT restano gli alias del CLI, mai id versionati', () =
   // configurazione da aggiornare.
   for (const m of MODELS) assert.ok(!m.includes('-'), `alias sospetto: ${m}`);
 });
-
-// ── T212 · le azioni del detail per forma della task ────────────────────────
 
 test('detailActions: sulla lista custom il run non c è, l ordine delle altre resta', () => {
   assert.deepEqual(

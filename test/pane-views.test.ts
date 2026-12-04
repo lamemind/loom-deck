@@ -1,5 +1,3 @@
-// T100 — il catalogo delle viste dei due pane.
-//
 // Due invarianti che il render non può difendere da solo: il catalogo è FISSO
 // (le voci ci sono tutte anche a contatore 0, o navigando si spostano sotto le
 // dita) e ogni vista è un sottoinsieme ESATTO — `nascoste` è il complemento dei
@@ -61,8 +59,6 @@ const ids = (rows: { sessionId: string }[]) => rows.map((r) => r.sessionId);
 const TASK_COUNTS: TaskViewCounts = { filtered: 2, total: 5, hidden: 3, archivable: 0 };
 const SESSION_COUNTS: SessionViewCounts = { total: 7, live: 0, pinned: 2, older: 4 };
 
-// ── catalogo fisso ─────────────────────────────────────────────────────────
-
 test('il catalogo è fisso: 3 voci task e 4 sessioni, contatori a parte', () => {
   assert.deepEqual(
     TASK_VIEWS.map((v) => v.id),
@@ -92,7 +88,7 @@ test('la voce 1 del pane task mostra n/N solo con filtri attivi', () => {
 });
 
 test('la voce 1 del pane sessioni porta il parent: è variabile per costruzione', () => {
-  // D2 create — i due assi sono ortogonali: il pane task sceglie il parent,
+  // I due assi sono ortogonali: il pane task sceglie il parent,
   // l'header quale sottoinsieme di quel parent.
   assert.equal(sessionView('context').label(SESSION_COUNTS, 'tutte'), 'tutte (7)');
   assert.equal(sessionView('context').label(SESSION_COUNTS, 'T100'), 'T100 (7)');
@@ -105,8 +101,6 @@ test('ogni vista ha una nota di lista vuota, tranne la voce 1 del pane sessioni'
     else assert.ok((v.empty ?? '').length > 0, v.id);
   }
 });
-
-// ── navigazione ciclica ────────────────────────────────────────────────────
 
 test('←/→ sono ciclici agli estremi, in entrambi i cataloghi', () => {
   assert.equal(cycleTaskView('archivable', 1), 'tasks', '→ sull ultima torna alla prima');
@@ -126,12 +120,10 @@ test('N passi avanti tornano al punto di partenza (nessuna voce irraggiungibile)
   assert.equal(visited.size, SESSION_VIEWS.length);
 });
 
-// ── viste del pane task ────────────────────────────────────────────────────
-
 const TASKS = [task('T1', '🔥'), task('T2', '⚡'), task('T3', '🔹'), task('T4', '⚡', '✔️')];
 
-// Nessuna epica in gioco in questi test: il grouping gerarchico di T67 è
-// coperto da `test/view.test.ts`, qui si torna la lista piatta come prima.
+// Nessuna epica in gioco in questi test: il grouping gerarchico è
+// coperto da `test/view.test.ts`.
 const NO_EPICS = { epicOf: new Map<string, string>(), epics: new Set<string>() };
 
 test('`nascoste` è il complemento ESATTO dei filtri correnti', () => {
@@ -166,10 +158,9 @@ test('`archiviabili` è CIECA ai filtri: li ignora, non li applica al contrario'
   );
 });
 
-// T251 — la chain configurabile vale solo per la prima vista. La fixture è
-// scelta perché `pri↓` e `id↓` diano un ordine diverso su ognuna delle tre
-// viste: un test in cui i due ordini coincidono passerebbe anche col codice di
-// prima.
+// La fixture è scelta perché `pri↓` e `id↓` diano un ordine diverso su ognuna
+// delle tre viste: un test in cui i due ordini coincidono passerebbe anche se
+// la chain ordinasse tutte le viste.
 test('la chain ordina solo la prima vista: nascoste e archiviabili stanno per id discendente', () => {
   const tasks = [task('T249', '🔥'), task('T250', '🔹'), task('T248', '⚡'), task('T247', '🔥', '✔️')];
   const ctx = {
@@ -220,10 +211,8 @@ test('taskViewSort: la riga `sort:` dice la chain sulla prima vista, id↓ sulle
   }
 });
 
-// ── viste del pane sessioni ────────────────────────────────────────────────
-
 test('`+N più vecchie` sono ESATTAMENTE le troncate dal cap, nello stesso ordine', () => {
-  // D4 preflight — la coda, non la lista intera senza cap: il numero
+  // La coda, non la lista intera senza cap: il numero
   // dell'header e il numero di righe devono coincidere, o la voce `+2` mostra 5
   // righe di cui 3 doppioni della vista 1.
   const child = [sess('c1', 5), sess('c2', 4), sess('c3', 3), sess('c4', 2)];
@@ -243,7 +232,7 @@ test('`+N più vecchie` sono ESATTAMENTE le troncate dal cap, nello stesso ordin
 });
 
 test('`📌` mostra le pinnate del progetto, anche quelle che la lista non contiene', () => {
-  // T133 D7 — è l'unica vista che non filtra `rows`: il suo insieme è più largo
+  // È l'unica vista che non filtra `rows`: il suo insieme è più largo
   // della lista, e un filtro mostrerebbe le sole pinnate del parent selezionato.
   const child = [sess('c1', 5), sess('c2', 4)];
   const all = [...child, sess('p1', 9)];
@@ -285,10 +274,8 @@ test('la vista di default è la lista assemblata, senza trasformazioni', () => {
   );
 });
 
-// ── reset della selezione ──────────────────────────────────────────────────
-
 test('cambiando vista la selezione precedente non è più una riga: cade in cima', () => {
-  // D4 create — nessuna regola di mantenimento. Il meccanismo è quello già in
+  // Nessuna regola di mantenimento. Il meccanismo è quello già in
   // esercizio (selezione keyed su id + fallback alla prima riga): qui si verifica
   // che il cambio vista lo faccia scattare invece di lasciare un caret fantasma.
   const child = [sess('c1', 5), sess('c2', 4)];

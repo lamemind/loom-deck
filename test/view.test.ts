@@ -54,8 +54,6 @@ const t = (id: string, pri: string, prog: string): Task => ({
 
 const NO_COMMITS: SortCtx = { commitAt: new Map(), epicOf: new Map(), epics: new Set() };
 
-// `TaskRowData` senza nessuna epica: il caso comune dei test pre-T67, così le
-// firme restano leggibili come prima con uno spread invece che tre righe in più.
 const NO_EPIC_DATA = {
   epics: new Set<string>(),
   epicRollup: new Map(),
@@ -96,7 +94,6 @@ test('id numerico: T9 precede T10 (non lessicografico)', () => {
   );
 });
 
-// Un id fuori forma non deve far esplodere il comparator: va in coda.
 test('id: forma ignota in coda, ordine comunque deterministico', () => {
   assert.ok(idNum('T999') < idNum('D01'));
   assert.deepEqual(
@@ -107,9 +104,6 @@ test('id: forma ignota in coda, ordine comunque deterministico', () => {
   );
 });
 
-// T118 — la colonna id è larga quanto l'id più lungo della POPOLAZIONE, e con
-// una popolazione tutta a due cifre non c'è nessun padding da aggiungere: il
-// rendering resta identico a quello di prima della colonna.
 test('larghezza colonna id: massimo della lista, nessun padding se omogenea', () => {
   const list = [t('T9', '⚡', '🔵'), t('T90', '⚡', '🔵')];
   assert.equal(idColumnWidth(list), 3);
@@ -133,7 +127,7 @@ test('padId: spazi dentro il prefisso, cifre allineate a destra', () => {
   for (const task of mixed) assert.equal(padId(task.id, w).length, w);
 });
 
-// T124 — la colonna coda si misura sulla STESSA stringa che il render disegna,
+// La colonna coda si misura sulla STESSA stringa che il render disegna,
 // e il chiamante non ha modo di comporne una gemella: `taskColumns` prende i tre
 // lookup e chiama `taskTail` per conto suo.
 test('taskColumns: la coda è il massimo della popolazione, più il proprio gutter', () => {
@@ -266,8 +260,6 @@ test('sequenza "ppi" produce [pri desc, id asc]', () => {
   assert.equal(describeSort(sort), 'pri↓ id↑');
 });
 
-// ── T136 · chiave `commit` ────────────────────────────────────────────────
-
 test('commit↓: la testa della lista è il commit più recente', () => {
   const tasks = [t('T1', '⚡', '🔵'), t('T2', '⚡', '🔵'), t('T3', '⚡', '🔵')];
   const ctx: SortCtx = {
@@ -326,8 +318,6 @@ test('persistenza: la chain con `commit` sopravvive al round-trip', () => {
   assert.deepEqual(loadView(root), view);
 });
 
-// ── T67 · grouping gerarchico (cappello + figlie) ───────────────────────────
-
 const epicCtx = (
   epicOf: Record<string, string>,
   epics: string[] = [],
@@ -355,14 +345,13 @@ test('groupHierarchy: il blocco segue la mamma su qualunque chain, chiave `commi
     ctx,
   );
   assert.deepEqual(byPri.tasks.map((x) => x.id), ['T3', 'T4', 'T1', 'T2']);
-  // stessa mamma, chain `commit`: il blocco si sposta insieme a lei.
   const byCommit = groupHierarchy(tasks, [{ key: 'commit', dir: 'desc' }], ctx);
   assert.deepEqual(byCommit.tasks.map((x) => x.id), ['T1', 'T3', 'T4', 'T2']);
 });
 
 test('groupHierarchy: capo-blocco quando il cappello non è nella lista passata (inesistente o fuori vista)', () => {
-  // Stessa regola per un cappello mai esistito e per uno filtrato via altrove
-  // (P6): la funzione vede solo l'array che riceve.
+  // Stessa regola per un cappello mai esistito e per uno filtrato via altrove:
+  // la funzione vede solo l'array che riceve.
   const tasks = [t('T9', '⚡', '🔵'), t('T1', '⚡', '🔵')];
   const ctx = epicCtx({ T9: 'T34' });
   const { tasks: order, blockMark } = groupHierarchy(tasks, [{ key: 'id', dir: 'asc' }], ctx);
@@ -377,7 +366,6 @@ test('applyView: figlia nascosta dal filtro, mamma visibile → resta capo-blocc
   const shown = applyView(tasks, view, ctx);
   assert.deepEqual(shown.visible.map((x) => x.id), ['T1']);
   assert.equal(shown.blockMark.size, 0, 'T1 senza T2 in vista non ha nessun blocco da disegnare');
-  // La sola figlia, senza la mamma: la lista che il filtro esclude.
   const { blockMark } = groupHierarchy(
     tasks.filter((x) => x.id === 'T2'),
     view.sort,
@@ -398,15 +386,15 @@ test('groupHierarchy: ciclo A→B→A — entrambi capi-blocco, nessuna task spa
 });
 
 test('groupHierarchy: epica annidata — porta le proprie figlie subito sotto di sé, senza chiudere il blocco', () => {
-  // Fixture sintetica (Description): il repo non ha più un esemplare reale da
-  // quando T141 è stata resa una task normale, ma il contratto la ammette.
+  // Fixture sintetica: il repo non ha un esemplare reale, ma il contratto la
+  // ammette.
   const tasks = [t('A', '⚡', '🔵'), t('B', '⚡', '🔵'), t('C', '⚡', '🔵'), t('D', '⚡', '🔵')];
   const ctx = epicCtx({ B: 'A', C: 'A', D: 'B' }, ['A', 'B']);
   const { tasks: order, blockMark } = groupHierarchy(tasks, [{ key: 'id', dir: 'asc' }], ctx);
   assert.deepEqual(order.map((x) => x.id), ['A', 'B', 'D', 'C']);
   assert.equal(blockMark.get('A'), '┌');
   // B è epica ma qui è FIGLIA: porta la spina di figlia, non un secondo '┌'
-  // (D4) — la si riconosce come cappello dalla cella di stato vuota, altrove.
+  // — la si riconosce come cappello dalla cella di stato vuota, altrove.
   assert.equal(blockMark.get('B'), '│');
   assert.equal(blockMark.get('D'), '│');
   assert.equal(blockMark.get('C'), '└', 'ultima dell intero sottoalbero, non della sola lista figli di A');
@@ -434,8 +422,6 @@ test('epicTail: coda vuota senza figlie, graffa senza chiusa altrimenti', () => 
   assert.equal(epicTail({ closed: 0, total: 0 }), '', 'P9 — mai {0/0}');
   assert.equal(epicTail({ closed: 3, total: 11 }), '{3/11');
 });
-
-// ── T212 · la lista custom nella lista ───────────────────────────────────────
 
 test('customRollup: conta i membri con una riga in tasks.md, chiusi compresi', () => {
   const tasks = [t('T1', '⚡', '✔️'), t('T2', '⚡', '🟡'), t('T3', '⚡', '✔️'), t('T5', '⚡', '🔵')];
@@ -606,9 +592,7 @@ test('identity: name presente → identità; owner ignorato, name mancante o vuo
   assert.equal(parseIdentity(null), null);
 });
 
-// ── T43 · legenda launch ─────────────────────────────────────────────────────
-
-// T179 — le voci delle legende portano il comando di Linux e quello di Windows:
+// Le voci delle legende portano il comando di Linux e quello di Windows:
 // la riga è la stessa sulle due piattaforme, senza marcatore `n/d`.
 const L = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -638,8 +622,9 @@ test('legenda: nessuna voce → riga vuota, nessun contatore', () => {
 test('legenda: label mancante → parseLaunch mette il comando, la legenda lo mostra', () => {
   const entries = parseLaunch({ launch: [{ emoji: '☕', command: 'idea ud-maven-parent', windows: 'idea64 ud-maven-parent' }] });
   // `☕️` con VS16: parseLaunch normalizza la larghezza dei glifi al confine
-  // (vedi normalizeEmoji). Senza il timbro Ink riserva una cella sola per `☕`
-  // mentre il terminale ne disegna due, e la riga della legenda va a capo.
+  // (vedi `sanitize` in `src/width.ts`). Senza il timbro Ink riserva una cella
+  // sola per `☕` mentre il terminale ne disegna due, e la riga della legenda va
+  // a capo.
   assert.equal(launchLegend(entries, 200).shown, '1 ☕️ idea ud-maven-parent');
 });
 
@@ -648,9 +633,6 @@ test('legenda: emoji mancante → fallback ▸, non voce vuota', () => {
   assert.equal(launchLegend(entries, 200).shown, '1 ▸ lazygit');
 });
 
-// ── T179 · comando per piattaforma ───────────────────────────────────────────
-
-/** Esegue `fn` con la piattaforma delle funzioni forzata, poi la rimette. */
 function onPlatform<T>(p: NodeJS.Platform, fn: () => T): T {
   const prev = process.env.LOOM_DECK_PLATFORM;
   process.env.LOOM_DECK_PLATFORM = p;
@@ -738,7 +720,7 @@ test('legenda: le celle riservate alle surface built-in escono dal budget', () =
 });
 
 test('legenda: oltre la decima voce → configurate ma senza cifra, contate a parte', () => {
-  // T168/P10 — lo `0` entra nello spazio delle cifre: dieci slot, `1..9` poi `0`.
+  // Lo `0` entra nello spazio delle cifre: dieci slot, `1..9` poi `0`.
   const legend = launchLegend(L(12), 400);
   assert.equal(legend.unreachable, 2);
   assert.equal(legend.shown.split(' · ').length, 10);
@@ -746,8 +728,6 @@ test('legenda: oltre la decima voce → configurate ma senza cifra, contate a pa
   assert.ok(!legend.shown.includes('app11'));
   assert.deepEqual([...legend.digits], ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
 });
-
-// ── T168 · attributi, cifre pinnate, voci spente ─────────────────────────────
 
 test('launch: gli attributi hanno i loro default, e un valore fuori dominio cade con avviso', () => {
   const { entries, warnings } = parseLaunchConfig({
@@ -854,8 +834,6 @@ test('cellWidth: emoji largo 2, VS16 a larghezza 0, ascii 1', () => {
   assert.equal(cellWidth('📝'), 2);
   assert.equal(cellWidth('⚡️'), 2); // simbolo BMP + VS16 → 2, non 3
 });
-
-// ── T190 · noOutcome ─────────────────────────────────────────────────────────
 
 test('launch: noOutcome è una lista di exit code fra 1 e 255, il resto cade con avviso', () => {
   const ok = parseLaunchConfig({ launch: [{ label: 'custodia', command: 'giro.sh', noOutcome: [3, 75] }] });

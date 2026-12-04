@@ -1,4 +1,4 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): il modo DLV del detail, la
+// Gate dei modi (vedi `modes-smoke.test.ts`): il modo DLV del detail, la
 // lista custom e l'orchestrator, sul progetto sintetico di `detail-fixture.ts`.
 
 import { test } from 'node:test';
@@ -7,8 +7,6 @@ import { CTRL_R, ESC, SKIP } from './pty-harness.js';
 import { capture, lastFrame } from './modes-kit.js';
 import { DETAIL_RUN_MODEL, DETAIL_RUN_TITLE, detailProject } from './detail-fixture.js';
 
-// ── T189 · il modo DLV del detail ────────────────────────────────────────
-//
 // Sul progetto SINTETICO di `detail-fixture.ts`: il modo di apertura dipende
 // dalla task, e sul cappello vero quella condizione cambia a ogni checkpoint.
 // L'argv si legge dalla riga di stato (`NO_SPAWN`), che `cutMiddle` taglia nel
@@ -34,7 +32,6 @@ test('modo DLV: ⏎ coi DLV selezionati lancia run col perimetro eseguibile, mod
 });
 
 test('modo DLV: ↑↓ si fermano solo sui DLV aperti', { skip: SKIP }, () => {
-  // Dal 2, un `↓` salta il 3 (fatto): la selezione cade sul 4, non sul 3.
   const frame = captureDetail('DD\rD \r');
   assert.ok(frame.includes(`'/loom-works:run-task T1 DLV 4' ${RUN_TAIL}`), `cursore su un fatto: ${frame}`);
 });
@@ -46,8 +43,6 @@ test('modo DLV: ⏎ senza selezione → apre a vuoto, come l\'azione open dei ca
 });
 
 test('modo DLV: la selezione non sopravvive alla chiusura del detail', { skip: SKIP }, () => {
-  // Seleziona il 2, chiude con `esc`, riapre (`⏎` sulla lista) e lancia: il
-  // perimetro eseguibile armato prima non deve partire.
   const frame = captureDetail(`DD\r ${ESC}\r\r`);
   assert.match(frame, /--prompt-kind none/, `selezione sopravvissuta: ${frame}`);
 });
@@ -74,13 +69,10 @@ test('modo DLV: task chiusa → lista spuntata, ⏎ apre a vuoto', { skip: SKIP 
 });
 
 test('modo DLV: una task non eseguibile si apre sui campi, come prima', { skip: SKIP }, () => {
-  // T4 non ha DLV: `⏎` all'apertura è l'azione `open` dei campi.
   const frame = captureDetail('DDDDD\r\r');
   assert.match(frame, /--prompt-kind none/, `non si è aperta sui campi: ${frame}`);
 });
 
-// ── T212 · la lista custom ───────────────────────────────────────────────
-//
 // T5 della fixture è una lista custom: `DDDDDD` la seleziona, `\r` apre il detail.
 
 test('lista custom: ^R scrive una nota e non apre nessuna tab', { skip: SKIP }, () => {
@@ -102,8 +94,6 @@ test('lista custom: `s` nel detail apre il recap del perimetro orchestrabile', {
   assert.match(frame, /recap-status-epic T5/, `non è il recap della lista custom: ${frame}`);
 });
 
-// ── T203 · l'orchestrator ──────────────────────────────────────────────────────
-//
 // `d` seleziona `direct` sui soli perimetri orchestrabili: T6 (epica, `DDDDDDD`) e T5
 // (lista custom, `DDDDDD`). Il prompt, il modello e il titolo sono quelli della riga
 // `orchestrator` del catalogo, senza override nella fixture. Su T4 (task semplice,

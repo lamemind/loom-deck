@@ -1,6 +1,3 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): il finder delle task, il
-// modale delle combo e la riga due.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -10,8 +7,6 @@ import { ESC, PROJECT, SKIP } from './pty-harness.js';
 import { LIST_FRAME, capture, lastFrame } from './modes-kit.js';
 import { detailProject } from './detail-fixture.js';
 
-// ── T169 · il finder delle task ──────────────────────────────────────────
-//
 // Sul progetto SINTETICO di `detail-fixture.ts`, con la vista salvata che
 // nasconde le chiuse: T2 (✔️) è proprio la task che il pane non mostra, cioè il
 // caso per cui il finder esiste. Sul cappello vero gli id cambiano a ogni purga.
@@ -30,7 +25,6 @@ test('finder: esc chiude senza effetti, il deck torna alla lista', { skip: SKIP 
   const frame = lastFrame(capture(`\`T2${ESC}`, proj, env));
   assert.doesNotMatch(frame, /trova task/i, `il finder è rimasto aperto: ${frame}`);
   assert.match(frame, LIST_FRAME, `il deck non è tornato alla lista: ${frame}`);
-  // Nessun salto: il pane resta sulla vista principale, sulla riga d'apertura.
   assert.doesNotMatch(frame, /→ T2/, `esc ha fatto il salto: ${frame}`);
 });
 
@@ -48,11 +42,8 @@ test('finder: → su una task nascosta porta il pane su nascoste e il fuoco sull
   const { proj, env } = finderProject();
   const frame = lastFrame(capture('`T2R', proj, env));
   assert.match(frame, /→ T2 · vista 1 nascoste · conversazioni/, `riga di stato del salto: ${frame}`);
-  // L'header del pane conversazioni nomina il parent: è la task selezionata.
   assert.match(frame, /Sessions · T2/, `il pane conversazioni non segue T2: ${frame}`);
 });
-
-// ── T194 · il modale delle combo ─────────────────────────────────────────
 
 test('combo: esc torna alla lista, col fuoco sul pane da cui si è entrati', { skip: SKIP }, () => {
   const closed = lastFrame(capture(`RH${ESC}`));
@@ -82,8 +73,6 @@ test('combo: le tre liste stanno insieme, qualunque sia il pane a fuoco', { skip
 });
 
 test('combo: il deck non ha un modo doc, e `^B` non monta niente', { skip: SKIP }, () => {
-  // T249 — via l'albero doc e il pane inbox: `^B` non ha più un ramo, e il
-  // modale resta quello delle task e delle conversazioni.
   const frame = lastFrame(capture('\x02H'));
   assert.match(frame, /task\s+conversazioni/, `colonne del deck assenti: ${frame}`);
   assert.doesNotMatch(frame, /\^B|albero doc|inbox/, `il modo doc è ancora annunciato: ${frame}`);

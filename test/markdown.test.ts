@@ -1,6 +1,3 @@
-// T75 — parser markdown del detail: testo reso + span tipizzati.
-// Logica pura: nessun Ink, nessun terminale, nessun filesystem.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMarkdown, sliceSpans, type Span, type SpanKind } from '../src/markdown.js';
@@ -229,9 +226,6 @@ test('idempotenza dell\'ordine con sanitize: i marker attraversano intatti (D1)'
   );
 });
 
-// --- sliceSpans: intersezione riga ↔ span ------------------------------------
-
-/** Il documento reso, wrappato, con le sue righe pronte da intersecare. */
 function wrapped(src: string, width: number) {
   const doc = parseMarkdown(src);
   return { doc, lines: wrapWithOffsets(doc.text, width) };
@@ -270,8 +264,6 @@ test('sliceSpans: gli span delle altre righe non sporcano questa', () => {
   const { doc, lines } = wrapped('# Titolo\ntesto\n`codice`', 80);
   assert.deepEqual(sliceSpans(lines[1]!, doc.spans), [{ text: 'testo', kind: null }]);
 });
-
-// --- integrazione parse → wrap ----------------------------------------------
 
 test('parse→wrap: nessuna riga supera il budget in COLONNE', () => {
   // È la condizione che tiene in piedi il bordo del pane: una riga più larga

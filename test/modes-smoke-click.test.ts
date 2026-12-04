@@ -1,4 +1,4 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): il click sulle liste, che
+// Gate dei modi (vedi `modes-smoke.test.ts`): il click sulle liste, che
 // porta fuoco e selezione, e il tracking del mouse acceso e spento.
 
 import { test } from 'node:test';
@@ -9,8 +9,6 @@ import { join } from 'node:path';
 import { CTRL_C, SKIP } from './pty-harness.js';
 import { capture, captureRaw, lastFrame } from './modes-kit.js';
 
-// ── T21 · mouse (terza passata: focus via click sulle liste) ──────────────
-//
 // Le righe non sono indovinate: il frame è ancorato a riga 1 e sopra i pane
 // tutto è incondizionato in modalità normale, quindi l'header con le viste sta
 // a riga 7, il corpo del pane sessioni da riga 8, la lista task da riga 9 (la
@@ -66,7 +64,6 @@ test('click su una riga task la seleziona senza aprire il detail', { skip: SKIP 
   // Riga 13 = terza task della finestra (9 `≡`, 10 `○`, 11 prima task).
   const after = lastFrame(capture('@10,13;'));
   assertTaskCaretAtRow(after, 13, 'il caret non è sulla riga cliccata');
-  // D2: solo fuoco. La lista è ancora a schermo e `⏎` aprirebbe il detail ora.
   assert.match(after, /t 💻/, `il click ha lasciato la lista: ${after}`);
   // Il fuoco si legge da `N`: dal pane task rifiuta con una nota.
   const refused = lastFrame(capture('@10,13;N'));
@@ -119,7 +116,7 @@ test('click sulla vista già attiva non muove la selezione', { skip: SKIP }, () 
 
 test('secondo click sulla task già selezionata apre il detail, come ⏎', { skip: SKIP }, () => {
   // Il primo click seleziona e mette a fuoco, il secondo — stessa riga, pane
-  // già a fuoco — sintetizza `⏎`. Niente doppio-click a timer (D2): sono due
+  // già a fuoco — sintetizza `⏎`. Niente doppio-click a timer: sono due
   // click qualsiasi, comunque distanti nel tempo.
   const target = taskIdAtRow(lastFrame(capture('')), 13).replace(/ /g, ' ?');
   const after = lastFrame(capture('@10,13;@10,13;'));
@@ -128,7 +125,7 @@ test('secondo click sulla task già selezionata apre il detail, come ⏎', { ski
 });
 
 /**
- * T229 — progetto SINTETICO con cinque conversazioni ferme, per i click sulla
+ * Progetto SINTETICO con cinque conversazioni ferme, per i click sulla
  * lista conversazioni che devono riprenderne una.
  *
  * Sul cappello vero la riga cliccata è quella che capita: una conversazione
@@ -182,7 +179,7 @@ test('secondo click sulla conversazione già selezionata fa il resume, come ⏎'
   // conversazioni è ordinata su dati che arrivano asincroni, quindi la riga 10
   // di un secondo avvio del deck può portare un'altra conversazione.
   //
-  // T229 — su un progetto sintetico di sole conversazioni ferme: il resume è
+  // Su un progetto sintetico di sole conversazioni ferme: il resume è
   // l'esito del secondo click solo su una conversazione che non è viva e non
   // ha un turno headless in corso (`enterSession`).
   //

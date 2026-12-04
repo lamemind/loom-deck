@@ -113,8 +113,6 @@ test('helper: firstSelectableId, rowIndexOf, selectedSession', () => {
   assert.equal(selectedSession(rows, 'c2')?.sessionId, 'c2');
 });
 
-// ── T53 · etichetta di riga (strip del core + nota) ─────────────────────────
-
 const CORE = 'loom-works';
 const TITLE = '🧵 loom-works · T52';
 
@@ -164,8 +162,6 @@ test('budget stretto: il resto sparisce invece di ridursi a un moncone', () => {
   assert.ok(l.note.length <= 20, `nota entro budget, invece ${l.note.length}`);
 });
 
-// T150 — la nota non porta più i caporali « » (decorazione del render, tolta
-// dal budget): resta solo lo spazio che la separa dal residuo.
 test('budget stretto: nota + spazio di separazione non superano MAI il budget (riga a capo = altezza sforata)', () => {
   for (const budget of [0, 1, 2, 4, 8, 12, 16, 30, 44]) {
     const l = rowLabel('T52', 'nota molto molto lunga che non entra', budget);
@@ -180,8 +176,6 @@ test('nota lunga con resto: la nota cede spazio ma non scende sotto il minimo', 
   assert.ok(l.note.length >= 14, 'la nota conserva il suo minimo');
   assert.ok(l.note.endsWith('…'), 'nota troncata, non silenziosamente tagliata');
 });
-
-// ── T60 · pulizia del titolo: via ciò che le colonne accanto dicono già ─────
 
 const sessOf = (customTitle: string, firstPrompt: string) => ({
   title: customTitle || firstPrompt || '(senza titolo)',
@@ -224,8 +218,6 @@ test('stripTaskId: match per TOKEN intero, mai per substring', () => {
   assert.equal(stripTaskId('qualcosa', null), 'qualcosa');
 });
 
-// ── T57 · dove atterra la selezione quando una sessione cambia parent ───────
-
 test('vicino: la riga SUCCESSIVA, non la prima della lista', () => {
   const child = [sess('c1', 3), sess('c2', 2), sess('c3', 1)];
   const a = assembleSessionList(child, child, new Map(), 30);
@@ -249,7 +241,6 @@ test('vicino: unica riga → null (nessun posto dove atterrare)', () => {
 
 test('unpin dalla vista dedicata: si atterra sulla pinnata vicina della stessa vista', () => {
   const all = [sess('p1'), sess('p2'), sess('p3'), sess('c1')];
-  // Rango desc → l'ultima pinnata sta in cima: p3, p2, p1.
   const pins = new Map([['p1', 0], ['p2', 1], ['p3', 2]]);
   const a = assembleSessionList([sess('c1')], all, pins, 30);
   assert.deepEqual(ids(a.pinnedRows), ['p3', 'p2', 'p1']);
@@ -268,10 +259,8 @@ test('unpin: unica pinnata → null (nessun posto dove atterrare)', () => {
 
 test('cambio di parent: la sessione riassegnata esce dalla lista', () => {
   const all = [sess('s1', 3), sess('s2', 2)];
-  // Prima: entrambe spot (nessun binding) → entrambe figlie della riga spot.
   const prima = assembleSessionList(all, all, new Map(), 30);
   assert.deepEqual(ids(prima.rows), ['s1', 's2']);
-  // Dopo: s1 assegnata a T42 → il contesto spot la perde, e chi guarda T42 la trova.
   const spotDopo = assembleSessionList([sess('s2', 2)], all, new Map(), 30);
   assert.deepEqual(ids(spotDopo.rows), ['s2']);
   const taskDopo = assembleSessionList([sess('s1', 3)], all, new Map(), 30);
@@ -281,8 +270,6 @@ test('cambio di parent: la sessione riassegnata esce dalla lista', () => {
 test('cambio di parent su una PINNATA: esce dalla lista come ogni altra riga', () => {
   const all = [sess('s1', 3), sess('s2', 2)];
   const pin = new Map([['s1', 0]]);
-  // s1 pinnata e assegnata altrove: sparisce dalla lista di spot, e resta
-  // raggiungibile dalla sola vista dedicata.
   const a = assembleSessionList([sess('s2', 2)], all, pin, 30);
   assert.deepEqual(ids(a.rows), ['s2']);
   assert.deepEqual(ids(a.pinnedRows), ['s1']);
@@ -290,8 +277,8 @@ test('cambio di parent su una PINNATA: esce dalla lista come ogni altra riga', (
 
 test('vista "tutte": contesto === universo → una riga per sessione, la pinnata al suo posto', () => {
   // La riga meta `≡ tutte` passa `sessions` come PRIMO argomento, cioè lo stesso
-  // array che fa da universo: ogni pinnata è anche figlia, e col vecchio blocco
-  // in cima sarebbe comparsa due volte.
+  // array che fa da universo: ogni pinnata è anche figlia, e un blocco di pinnate
+  // in cima la farebbe comparire due volte.
   const all = [sess('s1', 3), sess('s2', 2), sess('s3', 1)];
   const a = assembleSessionList(all, all, new Map([['s2', 0]]), 100);
   assert.deepEqual(ids(a.rows), ['s1', 's2', 's3']);

@@ -1,11 +1,3 @@
-// T161 — il gemello TypeScript di `_sane_note` e l'interpolazione dei buchi.
-//
-// Qui si misura il COMPORTAMENTO; che i due lati diano la stessa risposta lo
-// misura `deck-run.test.ts`, che ha lo shim `ptyxis` e può far girare lo script
-// bash vero. Le due cose sono distinte apposta: questo file resta verde anche su
-// una macchina senza bash, e quello là fallisce se una delle due sedi cambia
-// senza l'altra.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SANE_CAP, interpolate, saneNote, saneTemplate } from '../src/sane-note.js';
@@ -22,9 +14,7 @@ test('apici e metacaratteri di shell spariscono senza sostituto', () => {
 });
 
 test('le otto emoji dei titoli sopravvivono, le altre no', () => {
-  // T160 — 🧭 nasce col titolo della riga `rebalance`, T203 — 🎬 con quello
-  // della riga `orchestrator`. La
-  // whitelist ha tre sedi (questo lato, `deck-run`, i template del catalogo) e
+  // La whitelist ha due sedi (`src/sane-note.ts` e i template del catalogo) e
   // un'emoji aggiunta a una sola sparisce fra la tabella e la tab, senza errore.
   for (const e of ['📐', '🚀', '📊', '🏁', '🧹', '📏', '🧭', '🎬']) {
     assert.equal(saneNote(`${e} prova`), `${e} prova`, `${e} non sopravvive`);
@@ -50,8 +40,6 @@ test('una nota tutta fuori alfabeto si riduce a vuoto', () => {
   // sola label del progetto, invece di guadagnare uno spazio a vuoto.
   assert.equal(saneNote('🔥🔥 !!! 🔥'), '');
 });
-
-// ── i buchi ────────────────────────────────────────────────────────────────
 
 test('saneTemplate preserva i buchi, che l’alfabeto non ammetterebbe', () => {
   // Le graffe non sono nell'alfabeto: passare un template da `saneNote` lo

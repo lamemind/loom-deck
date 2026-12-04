@@ -1,10 +1,8 @@
-// T121 — la notifica di fine generazione non deve poter portare via la TUI.
-//
 // File separato e non un caso dentro `spawn.test.ts`: l'override del binario
 // (`LOOM_DECK_NOTIFY_CMD`) si legge a import-time, quindi l'env va scritta
 // prima che il modulo entri — e in `spawn.test.ts` è già importato in cima.
 //
-// T180 — gira anche su Windows: le notifiche lì sono accese, e l'override
+// Gira anche su Windows: le notifiche lì sono accese, e l'override
 // sostituisce PowerShell come sostituisce `notify-send`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

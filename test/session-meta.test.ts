@@ -29,8 +29,6 @@ const sess = (over: Partial<Session> = {}): Session => ({
   ...over,
 });
 
-// ── titolo custom: il residuo, non il grezzo ────────────────────────────────
-
 test('titolo custom: togli core e task id, resta la nota di spawn', () => {
   const s = sess({ title: '🧵 loom-works · T32 revisione reader', customTitle: 'x' });
   assert.equal(sidecarTitle(s, 'loom-works', 'T32'), 'revisione reader');
@@ -59,8 +57,6 @@ test('titolo custom: il task id si toglie per token intero, T5 non morde T59', (
   assert.equal(sidecarTitle(s, 'loom-works', 'T5'), 'T59 prova');
 });
 
-// ── senza titolo custom: il primo prompt, intatto ───────────────────────────
-
 test('senza titolo custom: il titolo è il primo prompt e vale intatto', () => {
   const s = sess({ title: 'come si chiude un worktree lane?' });
   assert.equal(
@@ -73,8 +69,6 @@ test('senza titolo custom: il titolo è il primo prompt e vale intatto', () => {
 test('segnaposto: (senza titolo) è assenza, non un titolo da copiare', () => {
   assert.equal(sidecarTitle(sess({ title: NO_TITLE }), 'loom-works', null), '');
 });
-
-// ── cap ─────────────────────────────────────────────────────────────────────
 
 test('cap: taglia a SIDECAR_TITLE_MAX code point', () => {
   const s = sess({ title: 'a'.repeat(SIDECAR_TITLE_MAX + 40) });
@@ -94,8 +88,6 @@ test('cap: un titolo sotto soglia passa identico', () => {
   const s = sess({ title: 'corto' });
   assert.equal(sidecarTitle(s, null, null), 'corto');
 });
-
-// ── i buchi da riempire ─────────────────────────────────────────────────────
 
 const gapsOf = (input: {
   pinned?: [string, number][];
@@ -202,8 +194,6 @@ test('buchi: il task id del binding entra nello strip della pinnata', () => {
   ]);
 });
 
-// ── la scrittura, e il freno sulla scrittura ────────────────────────────────
-
 // Entrambi i casi girano in un SOTTOPROCESSO, e non per comodità: `NO_SPAWN` è
 // letto all'import del modulo, quindi dentro la suite il valore è già fissato —
 // la suite gira col freno tirato, o il gate su pseudo-terminale scriverebbe nel
@@ -214,7 +204,7 @@ test('buchi: il task id del binding entra nello strip della pinnata', () => {
 // loader di `tsx`. Il prezzo è che il test pretende un `npm run build` prima —
 // che il publish fa da sé, e in locale è il comando che si lancia comunque.
 function fillInSubprocess(root: string, brake: boolean): { status: number | null; err: string } {
-  // T175 — un URL `file://` e non un path: su Windows `import('C:\…')` fallisce
+  // Un URL `file://` e non un path: su Windows `import('C:\…')` fallisce
   // (`ERR_UNSUPPORTED_ESM_URL_SCHEME`), perché il loader legge `C:` come uno schema.
   const script = `
     const {fillSidecarGaps} = await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist', 'session-meta.js')).href)});

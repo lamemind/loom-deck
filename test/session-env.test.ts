@@ -1,4 +1,4 @@
-// T217 — la lista unica delle variabili di sessione che nessun `claude` lanciato
+// La lista unica delle variabili di sessione che nessun `claude` lanciato
 // dal deck eredita, e il terzo dei suoi consumatori: il `claude -p` delle skill
 // (`spawnSkill`), lanciato davvero con un `claude` finto che scrive su file
 // l'env ricevuto. Gli altri due — tab di Windows Terminal e turni headless —
@@ -15,10 +15,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dropEnv, INHERITED_SESSION_ENV } from '../src/session-env.js';
 import { SKILL_DROP_ENV, skillEnv } from '../src/spawn.js';
 
-// ── la lista ───────────────────────────────────────────────────────────────
-
 test('la lista è l’unione delle due liste di prima, le tre variabili misurate su Windows e LOOM_ORCHESTRATOR', () => {
-  // Le 10 delle tab di Windows Terminal (`SESSION_MARKERS`)…
+  // Le 10 delle tab di Windows Terminal…
   const tabs = [
     'CLAUDECODE',
     'CLAUDE_CODE_CHILD_SESSION',
@@ -31,11 +29,11 @@ test('la lista è l’unione delle due liste di prima, le tre variabili misurate
     'CLAUDE_CODE_SESSION_ATTENDED',
     'CLAUDE_CODE_EXECPATH',
   ];
-  // …le 2 in più dei turni headless (`INHERITED_SESSION_ENV`, 12 nomi)…
+  // …le 2 in più dei turni headless…
   const headless = [...tabs, 'CLAUDE_AFK_TIMEOUT_MS', 'CLAUDE_CODE_BRIDGE_SESSION_ID'];
   // …e le 3 lette nell'env di una sessione su Windows.
   const added = ['BUN_INSPECT', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP'];
-  // T220 — l'orchestrator che ha aperto la conversazione che lancia: la mette solo il
+  // L'orchestrator che ha aperto la conversazione che lancia: la mette solo il
   // deck, a uno spawn chiesto da un orchestrator.
   const orchestrator = ['LOOM_ORCHESTRATOR'];
   assert.deepEqual([...INHERITED_SESSION_ENV].sort(), [...headless, ...added, ...orchestrator].sort());
@@ -48,16 +46,12 @@ test('la configurazione dell’utente non è nella lista', () => {
   }
 });
 
-// ── dropEnv ────────────────────────────────────────────────────────────────
-
 test('dropEnv toglie ignorando le maiuscole, tiene il resto e non tocca l’originale', () => {
   const env = { Claude_Pid: '42', CLAUDECODE: '1', PATH: '/usr/bin', CLAUDE_CONFIG_DIR: '/cfg' };
   const out = dropEnv(env, INHERITED_SESSION_ENV);
   assert.deepEqual(out, { PATH: '/usr/bin', CLAUDE_CONFIG_DIR: '/cfg' });
   assert.equal(env.Claude_Pid, '42', 'originale modificato');
 });
-
-// ── skillEnv ───────────────────────────────────────────────────────────────
 
 const SESSION = Object.fromEntries(INHERITED_SESSION_ENV.map((k) => [k, '1']));
 const BASH = 'C:\\Git\\bin\\bash.exe';
@@ -72,8 +66,6 @@ test('skillEnv: su Windows anche il bash di Git', () => {
   const env = skillEnv({ ...SESSION, PTYXIS_PROFILE: 'loom-works', PATH: 'C:\\x' }, 'win32', () => BASH);
   assert.deepEqual(env, { PATH: 'C:\\x', CLAUDE_CODE_GIT_BASH_PATH: BASH });
 });
-
-// ── spawnSkill, davvero ────────────────────────────────────────────────────
 
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 const SPAWN_TS = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'spawn.ts');

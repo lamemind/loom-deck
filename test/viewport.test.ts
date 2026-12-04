@@ -29,20 +29,20 @@ const input = (over: Partial<BudgetInput> = {}): BudgetInput => ({
  * componente: è QUESTA la proprietà che tiene chiuso il bug (frame < rows),
  * non i singoli numeri.
  *
- * T70 — il blocco preview non sta più DENTRO una colonna: è una riga di frame a
+ * Il blocco preview non sta DENTRO una colonna: è una riga di frame a
  * sé, sotto il `max` delle due, quindi si somma invece di competere.
  */
 const frameHeight = (i: BudgetInput, b: ReturnType<typeof layoutBudget>) => {
   if (b.compact) return 1; // riga singola, nessun box
   const outer =
     2 + 1 + 1 + (i.launchLine ? 1 : 0) + MODAL_HEIGHT[i.mode] + 1 + (i.noteLine ? 1 : 0);
-  // T59 — 6 di chrome: 2 bordi + header + riga sort + le DUE righe meta
+  // 6 di chrome: 2 bordi + header + riga sort + le DUE righe meta
   // (`≡ tutte`, `○ spot`).
   const tasksCol = 6 + b.taskRows;
   const sessionsCol = 3 + b.sessionRows;
   // Blocco preview: 3 chrome (marginTop + 2 bordi) + le righe fisse del suo
   // contenuto (task: titolo/meta/commit · sessione: titolo + meta + bottoni
-  // modello, T148) + le variabili.
+  // modello) + le variabili.
   const preview = !b.preview
     ? 0
     : i.preview === 'task'
@@ -110,9 +110,8 @@ test('layoutBudget: terminale basso → sacrifica la preview, non la lista', () 
   assert.ok(b.taskRows >= 3);
 });
 
-// T70 — il costo del blocco lo pagano ENTRAMBE le colonne, perché sta sotto di
-// esse e non dentro una. Con i due pannelli separati quello del pane sessioni
-// era di fatto gratis (la colonna più corta non decideva l'altezza del frame).
+// Il costo del blocco lo pagano ENTRAMBE le colonne, perché sta sotto di
+// esse e non dentro una.
 test('layoutBudget: la preview scala righe da entrambe le liste, non da una sola', () => {
   const base = layoutBudget(input({ rows: 60 }));
   for (const kind of ['task', 'session'] as const) {
@@ -153,14 +152,12 @@ test('layoutBudget: preview sessione su terminale alto → entrambe le anteprime
   assert.equal(b.preview, true);
   assert.equal(b.sessionFirstLines, 3);
   assert.equal(b.sessionLastLines, 3);
-  // Costo intero del blocco: 3 chrome + 3 fisse (T148: + bottoni modello) + 3
-  // first + 3 last.
+  // Costo intero del blocco: 3 chrome + 3 fisse + 3 first + 3 last.
   assert.equal(base.sessionRows - b.sessionRows, 12);
 });
 
-// T148 — SESSION_DETAIL_FIXED è salita da 2 a 3 (P4 preflight): la riga
-// bottoni del modello di resume/fork costa una riga fissa in più, sempre
-// presente indipendentemente dalle due anteprime variabili.
+// La riga bottoni del modello di resume/fork costa una riga fissa,
+// sempre presente indipendentemente dalle due anteprime variabili.
 test('layoutBudget: la riga bottoni del modello costa 1 riga fissa in più del blocco pre-T148', () => {
   const bare = layoutBudget(input({ rows: 60 }));
   const b = layoutBudget(input({ rows: 60, preview: 'session' }));
@@ -178,7 +175,6 @@ test('layoutBudget: solo ultima risposta (nessun titolo custom) → riservate so
 });
 
 test('layoutBudget: primo prompt ha priorità sull\'ultima risposta quando lo spazio è poco', () => {
-  // spare = 1: basta per 1 riga di anteprima, va al primo prompt, l'ultima resta a 0.
   let found = false;
   for (let rows = 8; rows <= 80; rows++) {
     const b = layoutBudget(
@@ -225,7 +221,7 @@ test('layoutBudget: preview concessa → nessuna delle due liste sotto il minimo
 });
 
 test('layoutBudget: modale su terminale medio-basso → compact anziché sforare', () => {
-  // La cornice della modale edit (8 righe) da sola non lascia spazio ai pane.
+  // La cornice della modale edit da sola non lascia spazio ai pane.
   assert.equal(layoutBudget(input({ rows: 18, mode: 'edit' })).compact, true);
   assert.equal(layoutBudget(input({ rows: 30, mode: 'edit' })).compact, false);
 });
@@ -292,7 +288,7 @@ test('wrapLines: input vuoto o tetto zero → nessuna riga', () => {
   assert.deepEqual(wrapLines('alfa', 20, 0), []);
 });
 
-// T112 — il modale di conferma è IN FLUSSO: spinge giù i pane, quindi il suo
+// Il modale di conferma è IN FLUSSO: spinge giù i pane, quindi il suo
 // costo esce dal budget delle due liste. Un modale non contabilizzato è
 // esattamente ciò che fa sfondare `rows` e manda Ink in `clearTerminal`.
 test('MODAL_HEIGHT.purge toglie righe alle liste, e le toglie a entrambe', () => {
@@ -309,8 +305,6 @@ test('il costo del modale purge non dipende dal bersaglio', () => {
   assert.equal(MODAL_HEIGHT.purge, 7);
 });
 
-// Terminale basso: il modale non deve mai far scendere una lista sotto zero né
-// portare il frame oltre `rows` — è lì che il ramo compatto deve subentrare.
 test('purge su terminale basso: frame sotto rows o riga compatta', () => {
   for (let rows = 8; rows <= 24; rows++) {
     const i = input({ rows, mode: 'purge', launchLine: false, noteLine: true });

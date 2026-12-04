@@ -1,4 +1,4 @@
-// T175 — i gate dei test che non possono girare su ogni piattaforma, col
+// I gate dei test che non possono girare su ogni piattaforma, col
 // MOTIVO del salto.
 //
 // Un gate senza motivo si legge nel report come un test saltato per caso, e un
@@ -16,8 +16,6 @@ export function unixOnly(why: string): string | false {
   return process.platform === 'win32' ? `solo Unix: ${why}` : false;
 }
 
-/** Il gemello di `unixOnly`: il test interroga uno strumento che c'è solo su
- *  Windows. */
 export function windowsOnly(why: string): string | false {
   return process.platform === 'win32' ? false : `solo Windows: ${why}`;
 }
@@ -32,7 +30,7 @@ function hasPython(): boolean {
 }
 
 /**
- * T232 — la variabile con cui `test/run.mjs` chiede la suite RAPIDA, quella di
+ * La variabile con cui `test/run.mjs` chiede la suite RAPIDA, quella di
  * `npm test`: i gate pty — i test che avviano il deck vero sotto
  * `test/pty-frame.py` — non partono, e la suite sta nel timeout di foreground di
  * chi la lancia. La suite completa è `npm run test:full`.
@@ -43,7 +41,6 @@ function hasPython(): boolean {
  */
 export const QUICK_SUITE_ENV = 'LOOM_DECK_TEST_QUICK';
 
-/** Il motivo per cui un gate pty non gira nella suite rapida, o `false`. */
 export function quickSuite(): string | false {
   return process.env[QUICK_SUITE_ENV] === '1'
     ? 'suite rapida: i gate pty girano con npm run test:full'

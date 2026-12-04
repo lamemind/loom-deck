@@ -1,12 +1,12 @@
-// T175 — il custode di `windowsHide`: ogni processo figlio del deck nasce
+// Il custode di `windowsHide`: ogni processo figlio del deck nasce
 // senza finestra su Windows.
 //
 // Una sede di spawn che dimentica l'opzione non rompe niente su Linux, dove
 // l'opzione non ha effetto, e su Windows fa lampeggiare una finestra console a
 // ogni giro di uno scan. Il guasto non si vede da nessun test di
 // comportamento, quindi il custode legge il sorgente: le chiamate dirette a
-// `child_process` stanno in pochi file, e ognuna deve nominare l'opzione — tranne
-// `spawn` dentro `spawnOut`, che la impone a tutti i suoi chiamanti.
+// `child_process` stanno in pochi file, e ognuna deve nominare l'opzione. I
+// chiamanti di `spawnOut` non la nominano: `spawnOut` la impone a tutti.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

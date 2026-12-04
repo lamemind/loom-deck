@@ -1,6 +1,3 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): l'azione distruttiva
-// (`CANC`) e l'uscita a doppio `^C`.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -8,8 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CANC, CTRL_C, ESC, PROJECT, SKIP } from './pty-harness.js';
 import { alive, capture, configProject, lastFrame, singleSessionProject } from './modes-kit.js';
-
-// ── T112 · l'azione distruttiva ───────────────────────────────────────────
 
 // Sul pane sessioni il bersaglio di `CANC` lo decide il FOCUS, come per `⏎`:
 // la conferma è quella della CONVERSAZIONE, mai quella della task. Progetto e
@@ -45,9 +40,8 @@ test('la conferma nomina la task e l\'effetto, non la parola "archiviare"', {
   skip: SKIP,
 }, () => {
   const frame = lastFrame(capture(`DD${CANC}`));
-  // ② gli ID bersaglio: una conferma che non dice COSA sparisce non è informata.
+  // Gli ID bersaglio: una conferma che non dice COSA sparisce non è informata.
   assert.match(frame, /T\d+/, `nessun ID nella conferma: ${frame}`);
-  // ③ l'effetto sul disco, e il fatto che il lavoro resta locale.
   assert.match(frame, /tasks\.md/, `la conferma non nomina l'effetto: ${frame}`);
   assert.match(frame, /nessun push/, `la conferma non dice che resta locale: ${frame}`);
   assert.doesNotMatch(frame, /archiviare/i, `«archiviare» promette un archivio che non esiste`);
@@ -59,7 +53,7 @@ test('CANC su una riga meta della vista archiviabili prende l\'insieme', {
   // `TT` porta il pane task sulla vista `archiviabili` e riporta la selezione su
   // `≡ tutte` (il reset di `cycleView`), cioè una riga meta: è la condizione del
   // bulk. Con soglia a 1 giorno l'insieme non è vuoto su un progetto giovane, e
-  // il bersaglio è quello che la vista MOSTRA (D6) — la conferma parla di N
+  // il bersaglio è quello che la vista MOSTRA — la conferma parla di N
   // task, non di una.
   const frame = lastFrame(capture(`TT${CANC}`, PROJECT, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
   assert.match(frame, /eliminare \d+ task\?/i, `bulk non riconosciuto: ${frame}`);
@@ -78,7 +72,7 @@ test('con una task selezionata CANC resta sulla singola, anche su archiviabili',
 });
 
 test('la conferma dice che una task con 💎 o file non tracciati resta', { skip: SKIP }, () => {
-  // T266 — il deck non misura più i file non tracciati prima della conferma:
+  // Il deck non misura i file non tracciati prima della conferma:
   // lo script, col modo `skip`, lascia intera la task con la folder sporca e
   // l'esito la nomina. Promettere 7 e farne 5 senza averlo detto sarebbe una
   // bugia che non compare da nessuna parte: la conferma lo annuncia, e la riga
@@ -87,12 +81,6 @@ test('la conferma dice che una task con 💎 o file non tracciati resta', { skip
   assert.match(frame, /resta una task con 💎 o file non tracciati/i, `la conferma non dice chi resta: ${frame}`);
 });
 
-// ── T116 · uscita a doppio ^C ─────────────────────────────────────────────
-//
-// L'esito qui non è solo il frame: è se il PROCESSO sia sopravvissuto alla
-// sequenza, che `pty-frame.py` dichiara in coda (`<<PROC alive|exit=N>>`). Il
-// buffer di un deck vivo e quello di un deck appena morto sono indistinguibili
-// senza quella riga — l'ultimo frame disegnato è lo stesso.
 /** Attesa senza tasti: ogni `W` vale 0,7 s di attesa fissa (`WAIT_S` di
  *  `pty-frame.py`), otto superano la finestra di 5s. */
 const WAIT_OVER_WINDOW = 'W'.repeat(8);

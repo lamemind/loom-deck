@@ -1,4 +1,4 @@
-// T117 — il catalogo dei prompt come file DATI condiviso col primitive bash.
+// Il catalogo dei prompt come file DATI condiviso col primitive bash.
 //
 // Il test più importante non è il parser: è che il file esista davvero dove
 // entrambi i lati lo cercano, e che contenga i kind che il deck sa nominare. Un
@@ -38,7 +38,7 @@ test('ogni azione del detail trova il proprio testo, tranne open', () => {
 });
 
 // I due specializzati non stanno in DETAIL_ACTIONS — il catalogo delle azioni
-// resta a cinque voci con `status` sola — quindi il test sopra non li vede: la
+// porta il solo recap `status` — quindi il test sopra non li vede: la
 // specializzazione avviene DOPO, su un kind che l'azione non nomina.
 test('i recap specializzati hanno un testo, e nomina la sotto-skill giusta', () => {
   const catalog = loadPromptCatalog();
@@ -72,7 +72,6 @@ test('{TASK} si interpola ovunque compaia, non solo la prima volta', () => {
   assert.equal(promptFor(loadPromptCatalog(f), 'run', 'T9'), 'T9 poi ancora T9');
 });
 
-// T152 — la colonna modello, terza e opzionale.
 test('modelFor: riga a tre colonne restituisce il modello, a due colonne niente', () => {
   const dir = mkdtempSync(join(tmpdir(), 'catalog-'));
   const f = join(dir, 'cat');
@@ -80,7 +79,7 @@ test('modelFor: riga a tre colonne restituisce il modello, a due colonne niente'
   const c = loadPromptCatalog(f);
   assert.equal(modelFor(c, 'run'), 'sonnet');
   assert.equal(modelFor(c, 'preflight'), undefined);
-  // Il template non deve portarsi dietro il tab del modello (T152 — il parser
+  // Il template non deve portarsi dietro il tab del modello (il parser
   // taglia sull'ULTIMO tab, non sul primo).
   assert.equal(promptFor(c, 'run', 'T9'), '/loom-works:run-task T9');
 });
@@ -109,13 +108,12 @@ test('catalogo reale: opus su ogni kind, fable sul solo preflight', () => {
   assert.equal(modelFor(catalog, 'preflight'), 'fable');
   assert.equal(modelFor(catalog, 'run'), 'opus');
   assert.equal(modelFor(catalog, 'checkpoint'), 'opus');
-  // T203 — l'orchestrator segue un perimetro orchestrabile per ore e ne decide i passi: opus (D3.C
-  // di T197).
+  // L'orchestrator segue un perimetro orchestrabile per ore e ne decide i passi: opus.
   assert.equal(modelFor(catalog, 'orchestrator'), 'opus');
   assert.equal(promptFor(catalog, 'orchestrator', 'T42'), '/loom-works:orchestrate-perimeter T42');
 });
 
-// T161 — il catalogo dati e quello delle azioni sono due gradini dello stesso
+// Il catalogo dati e quello delle azioni sono due gradini dello stesso
 // default, e le loro chiavi devono restare allineate: una riga qui che non
 // corrisponde a nessuna azione è un template che nessun percorso del deck legge
 // più, e un'azione con `kind` senza riga qui apre una sessione senza prompt.

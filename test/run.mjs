@@ -1,10 +1,10 @@
 // Il runner di `npm test` e di `npm run test:full`: elenca i file di test da sé
 // e dà alla suite una cartella temporanea propria, cancellata alla fine.
 //
-// L'elenco. `tsx --test test/*.test.ts` contava sulla shell per espandere il
+// L'elenco. `tsx --test test/*.test.ts` conterebbe sulla shell per espandere il
 // glob: sh lo fa, cmd.exe — la shell degli script npm su Windows — no, e il
-// pattern arrivava intero al test runner di Node, che lo espande da sé solo da
-// Node 21. Con `engines: >=18` la suite su Windows reggeva per caso. Qui i file
+// pattern arriverebbe intero al test runner di Node, che lo espande da sé solo da
+// Node 21, mentre `engines` dichiara `>=18`. Qui i file
 // li elenca `readdirSync`, su ogni piattaforma e ogni versione di Node.
 //
 // La cartella temporanea. Molti test creano cartelle con `mkdtempSync(tmpdir())`
@@ -12,14 +12,14 @@
 // no, e ne restavano centinaia. Il figlio riceve `TMPDIR`, `TEMP` e `TMP` su una
 // cartella di questa corsa — `os.tmpdir()` legge la prima su POSIX, le altre due
 // su Windows —, e la cartella sparisce quando la suite finisce, comunque finisca.
-// T196 — anche `XDG_RUNTIME_DIR`, la sede dei socket dell'endpoint del deck: i
+// Anche `XDG_RUNTIME_DIR`, la sede dei socket dell'endpoint del deck: i
 // test avviano deck veri, e senza un'altra sede uno di loro ascolterebbe
 // sull'indirizzo del progetto vero, al posto del deck aperto dall'utente.
 //
 // Gli argomenti dopo `npm test --` passano al test runner prima dei file
 // (`npm test -- --test-name-pattern=docs`).
 //
-// Le due suite (T232). `npm test` è la suite RAPIDA: il figlio riceve
+// Le due suite. `npm test` è la suite RAPIDA: il figlio riceve
 // `LOOM_DECK_TEST_QUICK=1`, e i gate pty — i test che avviano il deck vero sotto
 // `test/pty-frame.py` e lo pilotano tasto per tasto — risultano saltati, ognuno
 // col suo motivo. Sono loro a pesare: la suite completa dura più del timeout di
@@ -31,8 +31,8 @@
 // chi lancia i test legge sempre, anche senza aver letto nessuna doc.
 //
 // Il build. La suite gira sui sorgenti, ma tre file lanciano il BUILD in un
-// sottoprocesso: `deck-run.test.ts` esegue lo shim `scripts/deck-run`, che da
-// T176 fa `exec node dist/deck-run.js`, e `live-marks`/`session-meta` importano
+// sottoprocesso: `deck-run.test.ts` esegue lo shim `scripts/deck-run`, che
+// fa `exec node dist/deck-run.js`, e `live-marks`/`session-meta` importano
 // `dist/` per misurare un freno letto all'import. Su un `dist/` vecchio quei
 // test misurerebbero il codice di prima e passerebbero: `npm test` e
 // `npm run test:full` buildano prima (`pretest`, `pretest:full`), e chi lancia

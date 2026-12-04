@@ -1,13 +1,3 @@
-// T266 — il giro periodico della potatura (`purge-round.ts`).
-//
-// I casi dell'AC del giro: con `purgeDays` e soglia N il giro parte al più una
-// volta al giorno per progetto (la voce ha una scadenza di un giorno, misurata
-// dal record su disco), passa allo script solo `--days N` e lascia allo script
-// la selezione delle task chiuse da almeno N giorni, passa sempre
-// `--ignored-files skip` e mai `keep` né `purge`, e non parte quando una
-// sessione del progetto è in un turno. Più la guardia sullo stato di git, e lo
-// script vero eseguito con la riga di comando della voce.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -38,8 +28,6 @@ import { fakeProject, git, PLUGIN_SRC, scriptSkip, untracked, withPluginCache } 
 
 const HOUR = 60 * 60 * 1000;
 
-// ── la chiave ───────────────────────────────────────────────────────────────
-
 test('purgeDays: intero positivo, altrimenti giro spento', () => {
   assert.equal(parsePurgeDays({ purgeDays: 60 }), 60);
   for (const v of [0, -3, 1.5, '60', null, true]) assert.equal(parsePurgeDays({ purgeDays: v }), null, String(v));
@@ -56,8 +44,6 @@ test('loadPurgeDays legge il file di progetto; senza file o senza chiave il giro
   writeFileSync(join(root, '.claude', 'loom-works.json'), JSON.stringify({ id: 'x', purgeDays: 45 }));
   assert.equal(loadPurgeDays(root), 45);
 });
-
-// ── la voce ─────────────────────────────────────────────────────────────────
 
 test('purgeArgs passa la soglia e il modo skip, mai keep né purge', () => {
   const args = purgeArgs(60);
@@ -131,8 +117,6 @@ test('purgeRoundFor: spento senza purgeDays, avviso senza plugin, voce con entra
     assert.match(round.entry?.command ?? '', /cleanup-done-tasks\.sh --days 60 --apply --ignored-files skip$/);
   });
 });
-
-// ── la guardia ──────────────────────────────────────────────────────────────
 
 test('una sessione in un turno ferma il giro, una ferma no', () => {
   assert.equal(sessionsBlocker([]), null);
@@ -219,8 +203,6 @@ test('purgeBlocker: le letture si fermano alla prima che blocca', () => {
   assert.match(purgeBlocker(root, []) ?? '', /non sul branch di default/);
 });
 
-// ── l'esito ─────────────────────────────────────────────────────────────────
-
 test('il riassunto e la notifica nominano le task rimaste, non un fallimento', () => {
   const log = '-> rifiutate: T01 — materiale 💎 nella folder\n-> rimaste: T03 — file ignorati o non tracciati nella folder\n';
   assert.equal(purgeRoundSummary(log), '💎 T01 · non tracciati T03');
@@ -230,8 +212,6 @@ test('il riassunto e la notifica nominano le task rimaste, non un fallimento', (
   assert.equal(purgeRoundNotice(0, ''), 'potatura fatta');
   assert.equal(purgeRoundNotice(1, 'ERROR'), 'fallita (exit 1)');
 });
-
-// ── lo script vero con la riga di comando della voce ─────────────────────────
 
 function runLine(line: string, cwd: string): { exit: number; out: string } {
   const bash = process.platform === 'win32' ? gitBash() ?? 'bash' : 'bash';

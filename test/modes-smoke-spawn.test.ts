@@ -1,4 +1,4 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): il selettore del modello
+// Gate dei modi (vedi `modes-smoke.test.ts`): il selettore del modello
 // della nuda e del resume, e l'alfabeto del detail misurato sull'argv dello
 // spawn.
 
@@ -11,11 +11,10 @@ import { SKIP } from './pty-harness.js';
 import { capture, lastFrame, singleSessionProject } from './modes-kit.js';
 import { detailProject } from './detail-fixture.js';
 
-// T117 — l'ALFABETO del detail dopo il passaggio all'area di compilazione a
-// righe. Cosa un tasto faccia dipende ora dalla RIGA IN FUOCO, ed è precisamente
-// l'informazione che un merge futuro può perdere senza che nulla smetta di
-// compilare: una lettera che finisce nel campo sbagliato è un comportamento, non
-// un tipo.
+// L'ALFABETO del detail nell'area di compilazione a righe. Cosa un tasto faccia
+// dipende dalla RIGA IN FUOCO, ed è precisamente l'informazione che un merge
+// futuro può perdere senza che nulla smetta di compilare: una lettera che
+// finisce nel campo sbagliato è un comportamento, non un tipo.
 //
 // Lo spawn è l'unico punto in cui i quattro valori diventano osservabili in
 // testo semplice: la riga di stato porta il COMANDO esatto, quindi tutti come
@@ -29,7 +28,7 @@ import { detailProject } from './detail-fixture.js';
 // (`cutMiddle` sacrifica il mezzo): è ciò che rende queste asserzioni stabili
 // nonostante il path assoluto di `deck-run` in testa.
 //
-// T252 — ogni scenario gira su un progetto SINTETICO, nessuno sul cappello
+// Ogni scenario gira su un progetto SINTETICO, nessuno sul cappello
 // vero né su una copia del suo `tasks.md`: la lista del cappello cambia a ogni
 // create-task e a ogni checkpoint, e con lei la task che il detail apre.
 
@@ -72,13 +71,10 @@ const OPEN_DETAIL = 'DD\r';
 /** Dalla riga azione alla riga titolo: `D` (↓) scende di una riga. */
 const TO_TITLE_ROW = 'DDD';
 
-/** L'ultimo frame dopo i tasti, su un `rowOnlyProject` nuovo. */
 function captureRowOnly(keys: string): string {
   const { proj, env } = rowOnlyProject();
   return lastFrame(capture(keys, proj, env));
 }
-
-// ── T154 · il selettore della nuda e il tasto `m` bifronte ───────────────
 
 test('c senza toccare il selettore apre comunque su un modello esplicito (il default)', {
   skip: SKIP,
@@ -91,7 +87,7 @@ test('c senza toccare il selettore apre comunque su un modello esplicito (il def
 test('m senza una riga sessione in fuoco cicla il modello della nuda: c la spawna col valore ciclato', {
   skip: SKIP,
 }, () => {
-  // Focus di apertura è `tasks` (D4): `m` deve cadere sul bersaglio nuda.
+  // Focus di apertura è `tasks`: `m` deve cadere sul bersaglio nuda.
   const frame = captureRowOnly('mc');
   assert.match(frame, /--no-task/, `c non ha spawnato la nuda: ${frame}`);
   assert.match(frame, /--model sonnet/, `m fuori dal pane sessioni non ha cambiato la nuda: ${frame}`);
@@ -101,9 +97,8 @@ test('m con una riga sessione selezionata cicla il modello di resume, non quello
   skip: SKIP,
 }, () => {
   const { proj, env } = singleSessionProject();
-  // `R` porta il focus sul pane sessioni, sulla sola riga esistente. Il suo
-  // modello d'origine è `fable`: `m` deve avanzare quella riga a `opus`, e
-  // `⏎` (resume) lo porta nell'argv.
+  // Il modello d'origine della sola riga sessione è `fable`: `m` deve avanzare
+  // quella riga a `opus`.
   const frame = lastFrame(capture('Rm\r', proj, env));
   assert.match(frame, /--resume/, `⏎ non ha fatto resume: ${frame}`);
   assert.match(frame, /--model opus/, `m sulla riga sessione non ha cambiato il resume: ${frame}`);
@@ -111,20 +106,18 @@ test('m con una riga sessione selezionata cicla il modello di resume, non quello
 
 test('i due selettori non si contaminano: la nuda ciclata non muove il resume', { skip: SKIP }, () => {
   const { proj, env } = singleSessionProject();
-  // `m` (nuda → sonnet) col focus ancora sui task, poi `R` porta il focus sulla
-  // riga sessione e `⏎` fa resume: se i due stati fossero lo stesso, il
-  // resume partirebbe già su `sonnet` invece che sul modello d'origine (`fable`).
+  // Se i due stati fossero lo stesso, il resume partirebbe già su `sonnet`
+  // invece che sul modello d'origine (`fable`).
   const frame = lastFrame(capture('mR\r', proj, env));
   assert.match(frame, /--model fable/, `il resume ha ereditato il modello della nuda: ${frame}`);
 });
 
 test('i due selettori non si contaminano: il resume ciclato non muove la nuda', { skip: SKIP }, () => {
   const { proj, env } = singleSessionProject();
-  // `R` seleziona la riga sessione, `mm` cicla il suo resume da `fable` a
-  // `sonnet`; `L` torna sul pane task e `c` apre la nuda: se i due stati
-  // fossero lo stesso, aprirebbe già su `sonnet` invece che sul proprio default
-  // (`opus`). Due `m` e non uno: un solo giro porterebbe il resume proprio su
-  // `opus`, e il test resterebbe verde anche con i due stati fusi.
+  // `mm` cicla il resume della riga sessione da `fable` a `sonnet`: se i due
+  // stati fossero lo stesso, la nuda aprirebbe già su `sonnet` invece che sul
+  // proprio default (`opus`). Due `m` e non uno: un solo giro porterebbe il
+  // resume proprio su `opus`, e il test resterebbe verde anche con i due stati fusi.
   const frame = lastFrame(capture('RmmLc', proj, env));
   assert.match(frame, /--no-task/, `c non ha spawnato la nuda: ${frame}`);
   assert.match(frame, /--model opus/, `la nuda ha ereditato il modello del resume: ${frame}`);
@@ -155,9 +148,8 @@ test('detail: le lettere entrano nel campo solo quando la sua riga è in fuoco',
 });
 
 test('detail: il prompt modificato a mano è quello che parte', { skip: SKIP }, () => {
-  // `r` sceglie run (prompt pre-riempito col template), poi si scende sul campo
-  // e si scrive in coda: quello che parte dev'essere il testo MODIFICATO, che
-  // nessun `--prompt-kind` saprebbe più descrivere.
+  // Quello che parte dev'essere il testo MODIFICATO, che nessun `--prompt-kind`
+  // saprebbe più descrivere.
   const frame = captureRowOnly(`${OPEN_DETAIL}rDzz\r`);
   assert.match(frame, /--prompt .\/loom-works:run-task T\d+zz./, `prompt non modificato: ${frame}`);
   assert.doesNotMatch(frame, /--prompt-kind/, `kind e prompt insieme: ${frame}`);
@@ -173,18 +165,17 @@ test('detail: azione open → nessun prompt iniziale allo spawn', { skip: SKIP }
 });
 
 test('detail: tab alterna i due modi senza toccare il modello', { skip: SKIP }, () => {
-  // `T` = tab nel mapping del pty. T189 gli dà un binding — alterna area di
-  // compilazione e lista DLV — ma il modello resta un dato dei campi: si cambia
-  // con `←→` dalla sua riga, e `tab` non deve muoverlo di nascosto. Due `tab`
-  // tornano ai campi, e `⏎` parte col modello dell'azione iniziale.
+  // Tab alterna area di compilazione e lista DLV, ma il modello resta un dato dei
+  // campi: si cambia con `←→` dalla sua riga, e `tab` non deve muoverlo di
+  // nascosto. Due `tab` tornano ai campi, e `⏎` parte col modello dell'azione
+  // iniziale.
   const frame = captureRowOnly(`${OPEN_DETAIL}TT\r`);
   assert.match(frame, /--model opus/, `tab ha cambiato modello: ${frame}`);
 });
 
 test('detail: la riga modello risponde a ←→ quando è in fuoco', { skip: SKIP }, () => {
-  // Due `D` portano dalla riga azione a quella modello; `R` (→) avanza di una
-  // voce nel giro di `MODELS`, cioè da `opus` (il modello dell'azione
-  // iniziale `open`) a `sonnet`.
+  // `R` (→) avanza di una voce nel giro di `MODELS`, cioè da `opus` (il modello
+  // dell'azione iniziale `open`) a `sonnet`.
   const frame = captureRowOnly(`${OPEN_DETAIL}DDR\r`);
   assert.match(frame, /--model sonnet/, `←→ non ha cambiato modello: ${frame}`);
 });

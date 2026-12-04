@@ -1,7 +1,7 @@
-// T266 — il CANC esegue `clean-tasks.sh` del plugin col modo `skip`, e legge
+// Il CANC esegue `clean-tasks.sh` del plugin col modo `skip`, e legge
 // dall'esito quali task sono rimaste e perché.
 //
-// Il deck non misura più i file non tracciati prima della potatura: lo script
+// Il deck non misura i file non tracciati prima della potatura: lo script
 // lascia intera la task con la folder sporca, pota le altre e la nomina nelle
 // righe finali. Il test esegue lo script vero, dal sorgente del plugin
 // attraverso una cache finta, su un progetto finto.

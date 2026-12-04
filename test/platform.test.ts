@@ -1,7 +1,3 @@
-// T175 — la mappa delle funzioni per piattaforma, e le tre superfici che la
-// leggono senza React: l'avviso di un tasto, il marcatore di un indicatore,
-// l'etichetta della vista `vive`.
-//
 // Gira su ogni piattaforma: `LOOM_DECK_PLATFORM` sostituisce quella vera per la
 // sola mappa delle funzioni, e si legge a ogni chiamata — un caso la imposta e
 // la rimette com'era, senza re-importare niente.
@@ -24,7 +20,6 @@ import { sessionView } from '../src/pane-views.js';
 
 const ALL: Feature[] = ['spawn', 'liveSessions', 'pluginScripts', 'launch', 'notify', 'windowCheck'];
 
-/** Esegue `fn` con la piattaforma delle funzioni forzata, poi la rimette. */
 function onPlatform<T>(p: NodeJS.Platform, fn: () => T): T {
   const prev = process.env.LOOM_DECK_PLATFORM;
   process.env.LOOM_DECK_PLATFORM = p;
@@ -40,22 +35,16 @@ test('su Linux nessuna funzione è spenta', () => {
   for (const f of ALL) assert.equal(isAvailable(f, 'linux'), true, f);
 });
 
-// T176 — `spawn` è la prima funzione riaccesa: tab di Windows Terminal al
-// posto di Ptyxis. T177 — la seconda è `liveSessions`: liveness senza `/proc`.
-// T180 — la terza è `notify`: toast WinRT al posto di `notify-send`.
-// T178 — la quarta è `pluginScripts`: gli script `.sh` col bash di Git.
-// T179 — la quinta è `launch`: il comando `windows` delle voci col bash di Git.
 const WIN_ON: Feature[] = ['spawn', 'liveSessions', 'notify', 'pluginScripts', 'launch'];
 const WIN_OFF: Feature[] = ALL.filter((f) => !WIN_ON.includes(f));
 
-/** Gli strumenti di una macchina finta: col bash di Git, o senza. */
 const WITH_BASH: Tools = { gitBash: () => 'C:\\Git\\bin\\bash.exe' };
 const NO_BASH: Tools = { gitBash: () => null };
 
 test('su Windows col bash di Git è spento il solo controllo della finestra (T199), le altre sono accese', () => {
   for (const f of WIN_OFF) assert.equal(isAvailable(f, 'win32', WITH_BASH), false, f);
   for (const f of WIN_ON) assert.equal(isAvailable(f, 'win32', WITH_BASH), true, f);
-  // La mappa è il punto che una figlia tocca per riaccendere: nessuna voce
+  // La mappa è il punto che si tocca per riaccendere una funzione: nessuna voce
   // doppia, o togliere una voce sola lascerebbe la funzione spenta.
   const win = UNAVAILABLE.win32 ?? [];
   assert.equal(new Set(win).size, win.length);
@@ -106,7 +95,7 @@ test("l'avviso nomina il tasto, la funzione e la piattaforma", () => {
   );
 });
 
-// T179 — `windowCheck` e non più `launch` come funzione spenta di riferimento:
+// `windowCheck` come funzione spenta di riferimento, e non `launch`:
 // su Windows `launch` dipende dal bash di Git della macchina, e il caso
 // cambierebbe esito fra la macchina Windows e quella Linux.
 test('LOOM_DECK_PLATFORM sostituisce la piattaforma vera, e si legge a ogni chiamata', () => {

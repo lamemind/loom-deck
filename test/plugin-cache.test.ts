@@ -1,5 +1,3 @@
-// T134 — il risolutore della cache del plugin.
-//
 // Un solo difetto vale davvero un test qui, ed è silenzioso: la cartella delle
 // cache contiene decine di versioni, e in ordine lessicografico `10.1.3`
 // precede `7.9.1`. Un sort ingenuo sceglierebbe quindi una cache vecchia di due
@@ -34,9 +32,9 @@ test('ordine numerico su ogni componente', () => {
 });
 
 test('pickLatestVersion sulla forma reale della cartella cache', () => {
-  // Le versioni realmente presenti su una macchina in esercizio: quaranta
-  // cartelle in cui il massimo lessicografico (`9.0.0`) e quello numerico
-  // (`11.3.1`) sono due cose diverse.
+  // Le versioni realmente presenti su una macchina in esercizio, in cui il
+  // massimo lessicografico (`9.0.0`) e quello numerico (`11.3.1`) sono due cose
+  // diverse.
   const names = [
     '6.3.0', '7.0.0', '7.1.0', '7.1.2', '7.1.3', '7.2.0', '7.3.0', '7.9.0',
     '7.9.1', '7.10.0', '7.11.0', '7.12.0', '7.13.0', '8.0.0', '8.2.1', '9.0.0',
@@ -101,7 +99,7 @@ test('un file semver-simile non è una cache: solo directory', () => {
 });
 
 /**
- * T248 — una radice di cache vuota più una cartella FUORI dalla radice, verso
+ * Una radice di cache vuota più una cartella FUORI dalla radice, verso
  * cui puntano i symlink: un link che punta dentro la radice stessa sarebbe una
  * versione in più, e il test misurerebbe anche quella.
  */
@@ -145,9 +143,7 @@ test(
       writeFileSync(file, 'sono un file');
       symlinkSync(join(outside, 'inesistente'), join(root, '98.0.0'), 'dir');
       symlinkSync(file, join(root, '99.0.0'), 'file');
-      // Solo link scartati: nessuna versione, e null invece di un throw.
       assert.equal(resolvePluginCache(), null);
-      // Con una cache vera accanto, vince lei anche se è la più bassa.
       mkdirSync(join(root, '1.0.0'));
       assert.equal(resolvePluginCache()?.version, '1.0.0');
     });

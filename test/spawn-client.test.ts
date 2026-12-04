@@ -1,4 +1,4 @@
-// T196 — `loom-deck-spawn`: argomenti, uscite, e lo scambio con un endpoint vero.
+// `loom-deck-spawn`: argomenti, uscite, e lo scambio con un endpoint vero.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ test('argomenti: kind, perimetro eseguibile solo con run, modello e nota', () =>
   for (const argv of bad) assert.ok('usage' in parseClientArgs(argv), argv.join(' '));
 });
 
-// T220 — l'orchestrator dichiarato con --orchestrator; la sua sessione il client la legge
+// L'orchestrator dichiarato con --orchestrator; la sua sessione il client la legge
 // dal proprio ambiente, e solo se è un sessionId intero.
 const ORCHESTRATOR_SID = '0a1b2c3d-1111-2222-3333-444455556666';
 
@@ -93,7 +93,7 @@ test('argomenti: --orchestrator, con la sessione dell’orchestrator letta dall�
   assert.equal(orchestratorSessionOf({}), null);
 });
 
-// T221 — il kind orchestrator: il successore di un passaggio di consegne, chiesto
+// Il kind orchestrator: il successore di un passaggio di consegne, chiesto
 // dall'orchestrator stesso, che il client nomina dal proprio ambiente.
 test('argomenti: kind orchestrator porta chi passa le consegne, e senza la sessione è un errore d’uso', () => {
   assert.deepEqual(parseClientArgs(['T197', 'orchestrator'], { CLAUDE_CODE_SESSION_ID: ORCHESTRATOR_SID }), {
@@ -166,10 +166,9 @@ test('orchestrator: riportato dal deck nella sua riga; un deck vecchio che lo ig
   assert.match(old.out, /^⚠ LOOM_ORCHESTRATOR non impostata: il deck acceso è più vecchio, riavvialo$/m);
   assert.doesNotMatch(old.out, /^orchestrator:/m);
 
-  // Scartata di proposito (kind orchestrator, P3): `orchestrator: null`, nessun avviso.
+  // Scartata di proposito (kind orchestrator): `orchestrator: null`, nessun avviso.
   const dropped = await withDeck(p, async (req) => reply(req, null), () => client(['T5', 'none', '--orchestrator', 'T197'], p));
   assert.doesNotMatch(dropped.out, /⚠|^orchestrator:/m);
-  // Nessun orchestrator chiesto, nessun avviso anche da un deck vecchio.
   const plain = await withDeck(p, async (req) => reply(req), () => client(['T5', 'none'], p));
   assert.doesNotMatch(plain.out, /⚠/);
 });
@@ -265,8 +264,6 @@ test('rifiuto del deck: uscita 1 col motivo; spawn inerte: uscita 0 e avviso', a
   assert.doesNotMatch(inert.out, /in-tab/);
 });
 
-// T198 — il rifiuto per la finestra arriva com'è, istruzione compresa; la tab
-// aperta senza verifica porta l'avviso subito sotto la prima riga.
 test('finestra del progetto: rifiuto con l’istruzione, o tab aperta con l’avviso', async () => {
   const p = project();
   const refused = await withDeck(
@@ -307,7 +304,7 @@ test('finestra del progetto: rifiuto con l’istruzione, o tab aperta con l’av
   );
 });
 
-// T229 — la richiesta in coda: uscita 4, sessionId e scadenza su stdout, niente
+// La richiesta in coda: uscita 4, sessionId e scadenza su stdout, niente
 // titolo; il motivo «in coda» resta per i client più vecchi, che escono 1.
 test('richiesta in coda: uscita 4, sessionId, task, prompt, orchestrator e scadenza su stdout', async () => {
   const p = project();
@@ -340,7 +337,7 @@ test('richiesta in coda: uscita 4, sessionId, task, prompt, orchestrator e scade
   assert.equal(code, 4);
   assert.equal(err, '');
   const lines = out.trimEnd().split('\n');
-  // T234 — la prima riga porta il motivo del deck, senza il suo `in coda: `.
+  // La prima riga porta il motivo del deck, senza il suo `in coda: `.
   assert.match(lines[0]!, /^⏳ in coda sul deck di .*: finestra del progetto non in focus \(demo\), la tab nasce quando …$/);
   assert.deepEqual(lines.slice(1, 5), [
     'sessionId: 0a1b2c3d-1111-2222-3333-444455556666',
@@ -376,7 +373,7 @@ test('due progetti, due deck: ogni richiesta arriva al deck del proprio progetto
   );
 });
 
-// T234 — a schermo bloccato la stessa forma, col motivo del deck nella prima
+// A schermo bloccato la stessa forma, col motivo del deck nella prima
 // riga: chi ha chiesto dice all'utente che la tab aspetta lo sblocco.
 test('richiesta in coda a schermo bloccato: la prima riga dice lo sblocco, il resto non cambia', () => {
   const expires = new Date(Date.UTC(2026, 10, 20, 17, 30, 0));

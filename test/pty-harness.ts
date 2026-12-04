@@ -1,10 +1,9 @@
-// T232 — il driver comune dei gate pty: i file che avviano il deck VERO sotto
+// Il driver comune dei gate pty: i file che avviano il deck VERO sotto
 // `test/pty-frame.py` e lo pilotano tasto per tasto.
 //
-// Perché un modulo. I gate pty erano due file oltre le 1.000 righe, ognuno col
-// proprio lanciatore del deck. Il runner di `node:test` parallelizza per FILE e
-// dentro un file le catture vanno in serie: spezzarli è ciò che accorcia la
-// suite completa, e un lanciatore per file avrebbe moltiplicato le copie. Qui
+// Il runner di `node:test` parallelizza per FILE e dentro un file le catture
+// vanno in serie: spezzare i gate in più file è ciò che accorcia la suite
+// completa, e un lanciatore per file moltiplicherebbe le copie. Qui
 // vive ciò che ogni gate pty condivide — dove sta il progetto, quale deck si
 // avvia e con quale ambiente, il gate di salto, i nomi dei tasti. La lettura
 // del frame resta per famiglia (`modes-kit.ts`, `frame-kit.ts`): le due
@@ -28,7 +27,7 @@ export const TASKS = join(PROJECT, 'runtime', 'tasks.md');
 
 /**
  * Il deck che i gate avviano è la BUILD, non i sorgenti: `tsx src/cli.tsx`
- * transpilava il deck a ogni cattura, e le catture sono centinaia per suite.
+ * transpilerebbe il deck a ogni cattura, e le catture sono centinaia per suite.
  *
  * Il prezzo: un file pty lanciato a mano senza `npm run build` misura la build
  * precedente, e può passare su codice che non esiste più. `npm test` e
@@ -39,8 +38,8 @@ export const TASKS = join(PROJECT, 'runtime', 'tasks.md');
 export const DECK_CLI = join(PKG, 'dist', 'cli.js');
 const DECK_CMD = [process.execPath, DECK_CLI];
 
-// T175 — il motivo del salto lo dà `ptyGate`, e nomina la dipendenza vera: su
-// Windows il gate non parte nemmeno con Python installato. T232 — nella suite
+// Il motivo del salto lo dà `ptyGate`, e nomina la dipendenza vera: su
+// Windows il gate non parte nemmeno con Python installato. Nella suite
 // rapida (`npm test`) non parte nessun gate pty, e senza build non c'è il deck
 // da avviare.
 export const SKIP = ptyGate(TASKS) || (existsSync(DECK_CLI) ? false : 'build assente: npm run build');
@@ -72,12 +71,12 @@ export function runDeck({ cols, rows, keys, cwd = PROJECT, env = {} }: DeckRun):
         // un'azione — `⏎` apre una tab Ptyxis, `t` un terminale, `⏎` nel modale
         // edit committa. Senza freno ogni run dei test aprirebbe finestre reali.
         LOOM_DECK_NO_SPAWN: '1',
-        // La docs-root del progetto arriva da qui e non dal file config
-        // (`resolveTasksPath` legge `LOOM_DECK_DOCS_ROOT`): senza, il deck
-        // cerca `docs/tasks.md`, la lista task è vuota e i modi che richiedono
-        // una task selezionata non si aprono affatto.
+        // La docs-root del progetto arriva da qui: `docsRootName` legge
+        // `LOOM_DECK_DOCS_ROOT` prima del file config, e i progetti sintetici dei gate
+        // non dichiarano `docsRoot`. Senza, il deck cerca `docs/tasks.md`, la lista
+        // task è vuota e i modi che richiedono una task selezionata non si aprono affatto.
         LOOM_DECK_DOCS_ROOT: 'runtime',
-        // T216 — un endpoint per deck: i deck degli scenari girano anche in
+        // Un endpoint per deck: i deck degli scenari girano anche in
         // parallelo sullo stesso progetto, e con una cartella dei socket in
         // comune quello che resta aperto subentrerebbe a quello che muore, e la
         // nota del subentro coprirebbe la nota che lo scenario guarda.
@@ -93,8 +92,6 @@ export function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '').replace(/\x1b\][^\x07]*\x07/g, '');
 }
 
-// ── I tasti ──────────────────────────────────────────────────────────────────
-//
 // I tasti CTRL non hanno voce nella mappa di `pty-frame.py`: si scrivono nudi
 // dentro `keys`, perché ogni carattere fuori mappa viene digitato tale e quale.
 
@@ -102,13 +99,13 @@ export const ESC = '\x1b';
 export const CTRL_A = '\x01';
 export const CTRL_C = '\x03';
 export const CTRL_F = '\x06';
-/** T168 — `^L` apre la pagina delle voci launch. */
+/** `^L` apre la pagina delle voci launch. */
 export const CTRL_L = '\x0c';
 export const CTRL_R = '\x12';
-/** T161 — `^S` apre la pagina delle azioni di spawn. È anche l'XOFF del
+/** `^S` apre la pagina delle azioni di spawn. È anche l'XOFF del
  *  flow-control: che arrivi al deck invece di essere mangiato dal terminale è
  *  ciò che i gate misurano. */
 export const CTRL_S = '\x13';
-/** T112 — `CANC` nella mappa di `pty-frame.py`: la sequenza è di 4 byte e
+/** `CANC` nella mappa di `pty-frame.py`: la sequenza è di 4 byte e
  *  scritta nuda arriverebbe come quattro tasti separati. */
 export const CANC = 'K';

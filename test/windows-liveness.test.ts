@@ -11,7 +11,7 @@ import {
 } from '../src/windows-liveness.js';
 import { windowsOnly } from './platform-gates.js';
 
-// Coppie vere della macchina Windows (T174, verdetto 2): `procStart` del
+// Coppie vere della macchina Windows: `procStart` del
 // registro, uguale al tick a `(Get-Process -Id <pid>).StartTime.ToFileTimeUtc()`.
 const A: LivePair = { pid: 17192, procStart: '134371439599957616' };
 const B: LivePair = { pid: 14984, procStart: '134371432653345923' };

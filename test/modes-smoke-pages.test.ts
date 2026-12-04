@@ -1,4 +1,4 @@
-// T232 — gate dei modi (vedi `modes-smoke.test.ts`): la pagina delle azioni di
+// Gate dei modi (vedi `modes-smoke.test.ts`): la pagina delle azioni di
 // spawn e la pagina delle voci launch.
 
 import { test } from 'node:test';
@@ -10,8 +10,6 @@ import { CANC, CAN_RUN, CTRL_L, CTRL_S, ESC, SKIP, TASKS } from './pty-harness.j
 import { LIST_FRAME, capture, configProject, lastFrame } from './modes-kit.js';
 import { MODELS, MODEL_DEFAULT, spawnAction } from '../src/spawn-catalog.js';
 
-// ── T161 · la pagina delle azioni di spawn ─────────────────────────────────
-//
 // Il gate di larghezza (`frame-width-pages.test.ts`) misura che la tabella non sfondi
 // il frame ed è cieco al comportamento; qui si verifica il CICLO: l'area si
 // apre, il valore cambia, `w` scrive il blocco nel file di progetto.
@@ -59,8 +57,6 @@ test('pagina azioni: senza un file di progetto `w` rifiuta e lo dice', { skip: S
   assert.match(frame, /⚠|ENOENT|no such file/i, frame);
 });
 
-// ── T168 · la pagina delle voci launch ──────────────────────────────────────
-//
 // Sul progetto temporaneo con due voci: una nuda e una con esito. Gli spawn sono
 // inerti (`LOOM_DECK_NO_SPAWN`), quindi `⏎` misura la nota e non il processo;
 // `w` scrive davvero nel file del progetto temporaneo.
@@ -117,8 +113,6 @@ test('pagina launch: tab + spazio spegne header, w lo scrive nel file', { skip: 
   assert.equal(doc.id, 'prova');
 });
 
-// ── T258 · il log del giro vero dopo un tentativo senza esito ───────────────
-//
 // Lo stato su disco di una voce con `noOutcome` dopo un giro vero (exit 1) e un
 // tentativo (exit 3): il record, `<slug>.log` col testo del tentativo e
 // `<slug>.outcome.log` col testo del giro vero. Scritto a mano e non prodotto

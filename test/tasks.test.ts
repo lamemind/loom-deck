@@ -79,7 +79,7 @@ test('parseTasks senza header non parsa niente', () => {
   assert.deepEqual(parseTasks('| T01 | 🔥 | 🔵 | orfana |\n'), []);
 });
 
-// T172 — caso reale: `checkpoint-task` chiude T08 e toglie il 🔒 dalle righe
+// Caso reale: `checkpoint-task` chiude T08 e toglie il 🔒 dalle righe
 // cross-deps di T07 e T09. Da lì `| T07 | — | ✔️T08 |` ha la forma di una riga
 // task, e senza confine il deck la leggeva come una seconda T07 (Pri `—`,
 // Prog `✔️T08`) → key React duplicata in TasksPane.
@@ -120,7 +120,6 @@ Cross-deps:
 
 test('parseTasks: le righe cross-deps sbloccate non diventano task', () => {
   const conPlan = parseTasks(`${OVERVIEW_T01_T11}\n${EXECUTION_PLAN_SBLOCCATO}`);
-  // stesso elenco del file senza Execution Plan
   assert.deepEqual(conPlan, parseTasks(OVERVIEW_T01_T11));
   const ids = conPlan.map((t) => t.id);
   assert.equal(ids.length, 11);
@@ -184,7 +183,6 @@ test('parseTasks tiene la desc GREZZA accanto a quella sanificata', () => {
   assert.notEqual(t01.desc, t01.rawDesc);
 });
 
-// Il cappello `Task:` del template va via: resta la descrizione.
 const EPIC_MD = `# Task: Asfaltamento del sistema documentale
 
 - **ID**: T74
@@ -204,10 +202,10 @@ test('taskIsEpic: `Size: Epic` marca il cappello', () => {
   assert.equal(taskIsEpic('T74', EPIC_MD.replace('Epic', 'EPIC')), true);
 });
 
-// T212/S1 — una grammatica sola per il `Size`, la prima parola, come
-// `taskIsCustom`, `taskSize` e `lw_task_members` del plugin: prima l'epica
-// voleva l'uguaglianza intera, e `Size: Epic (cappello)` era un cappello per il
-// plugin e una task qualunque per il deck.
+// Una grammatica sola per il `Size`, la prima parola, come
+// `taskIsCustom`, `taskSize` e `lw_task_members` del plugin: con l'uguaglianza
+// intera `Size: Epic (cappello)` sarebbe un cappello per il plugin e una task
+// qualunque per il deck.
 test('taskIsEpic: la prima parola di `Size` decide, una coda dopo non conta', () => {
   assert.equal(taskIsEpic('T74', EPIC_MD.replace('Epic', 'Epic (cappello)')), true);
   assert.equal(taskIsEpic('T74', EPIC_MD.replace('Epic', 'epic — fasi F1-F5')), true);
@@ -246,8 +244,6 @@ Il marker si scrive cosi:
   assert.equal(taskIsEpic('T113', citante), false);
 });
 
-// ── T67 · taskEpicOf ─────────────────────────────────────────────────────
-
 test('taskEpicOf: T142 (maniglia) → primo token, la maniglia si ignora', () => {
   const md = '# Task: Figlia\n\n- **ID**: T99\n- **Parent Task**: T142 (epica sistema documentale)\n';
   assert.equal(taskEpicOf('T99', md), 'T142');
@@ -279,8 +275,6 @@ test('parseTaskDetail legge i bullet header', () => {
   assert.equal(detail.fields['Parent Task'], 'T34');
   assert.equal(detail.description, 'corpo');
 });
-
-// ── T212 · la lista custom ───────────────────────────────────────────────────
 
 const CUSTOM_MD = `# Task: Lista custom: convention e orchestrator insieme
 
@@ -320,7 +314,6 @@ Testo fuori dalla lista con T71 dentro.
 - T76 fuori dalla sezione
 `;
 
-/** Il file della lista custom con un altro valore di `Size`. */
 const withSize = (value: string) => CUSTOM_MD.replace('- **Size**: Custom', `- **Size**: ${value}`);
 
 test('taskIsCustom: la prima parola di `Size` decide, in qualunque maiuscola', () => {
@@ -377,8 +370,8 @@ test('parseCustomMembers: le cifre sono greedy — T64 non si legge T6', () => {
   assert.deepEqual(parseCustomMembers('T1', '## Membri\n\n- T64x\n- T6\n'), ['T64', 'T6']);
 });
 
-// Il deck replica la grammatica di `## Membri` invece di lanciare lo script (P2
-// preflight T212): la parità la tiene questo test, contro il SORGENTE del
+// Il deck replica la grammatica di `## Membri` invece di lanciare lo script:
+// la parità la tiene questo test, contro il SORGENTE del
 // plugin nel submodule — la versione che verrà pubblicata.
 const PLUGIN_LIB = join(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),

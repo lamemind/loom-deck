@@ -1,5 +1,3 @@
-// T52 — core della ricerca full-text. Modulo puro: nessun I/O, nessun terminale.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -51,8 +49,6 @@ function opts(over: Partial<SearchOptions> = {}): SearchOptions {
 
 const ALL_KINDS = { ai: true, tool: true, human: true };
 
-// ── soglia e stati leciti ───────────────────────────────────────────────────
-
 test(`sotto ${MIN_QUERY} char non si cerca: lista vuota, nessun errore`, () => {
   const s = [sess('a', [['ai', 'longest-label vince sempre']])];
   for (const q of ['', 'l', 'lo']) {
@@ -82,8 +78,6 @@ test('lista di sessioni vuota non esplode', () => {
   assert.equal(searchSessions([], '', 'query', opts()).shown, 0);
 });
 
-// ── hash per prefisso ───────────────────────────────────────────────────────
-
 test('hash filtra per PREFISSO, non per uguaglianza', () => {
   const all = [sess('79e653ae-1111', [['ai', 'match qui']]), sess('4dccc30c-2222', [['ai', 'match qui']])];
   const r = searchSessions(all, '79e653ae', 'match', opts());
@@ -100,8 +94,6 @@ test('hash vuoto = tutte le sessioni', () => {
   const all = [sess('a1', [['ai', 'match']]), sess('b2', [['ai', 'match']])];
   assert.equal(searchSessions(all, '', 'match', opts()).sessionCount, 2);
 });
-
-// ── toggle di tipo ──────────────────────────────────────────────────────────
 
 test('default: solo IA — tools e human sono fuori indice', () => {
   const s = [sess('a', [['ai', 'chiave ai'], ['tool', 'chiave tool'], ['human', 'chiave human']])];
@@ -122,8 +114,6 @@ test('spegnere tutti i tipi: nessun risultato, nessun errore', () => {
   assert.equal(r.shown, 0);
   assert.equal(r.error, '');
 });
-
-// ── matcher: literal, case, whole-word, regex ───────────────────────────────
 
 test('literal: i metacaratteri della query sono testo, non sintassi', () => {
   const s = [sess('a', [['ai', 'usa a.b come chiave'], ['ai', 'ma non axb']])];
@@ -197,8 +187,6 @@ test('buildMatcher restituisce null senza lanciare su query invalida', () => {
   assert.equal(re, null);
   assert.notEqual(error, '');
 });
-
-// ── estratto centrato ───────────────────────────────────────────────────────
 
 test('estratto: match al centro, ellissi su entrambi i bordi', () => {
   const text = 'x'.repeat(100) + 'CHIAVE' + 'y'.repeat(100);
@@ -274,8 +262,6 @@ test('estratto: gli offset del match restano quelli del testo RAW', () => {
   assert.equal(text.slice(hit.matchStart, hit.matchEnd), 'CHIAVE');
 });
 
-// ── occorrenze multiple, indici, cap ────────────────────────────────────────
-
 test('match multipli nello stesso messaggio = righe distinte', () => {
   const s = [sess('a', [['ai', 'chiave uno, chiave due, chiave tre']])];
   const hits = searchSessions(s, '', 'chiave', opts()).groups[0].hits;
@@ -327,8 +313,6 @@ test('ordine dei gruppi = ordine delle sessioni in ingresso (ts desc dall\'adapt
   const r = searchSessions(all, '', 'chiave', opts());
   assert.deepEqual(r.groups.map((g) => g.session.sessionId), ['primo', 'secondo']);
 });
-
-// ── righe e selezione ───────────────────────────────────────────────────────
 
 test('raggruppata: una riga-sessione seguita dalle sue occorrenze', () => {
   const all = [
@@ -383,16 +367,12 @@ test('senza occorrenze si ripiega sulla prima riga qualunque essa sia', () => {
 test('navigazione: attraversa righe sessione e righe occorrenza', () => {
   const all = [sess('aaa', [['ai', 'chiave']]), sess('bbb', [['ai', 'chiave']])];
   const rows = buildRows(searchSessions(all, '', 'chiave', opts()), false);
-  // Le righe-sessione restano RAGGIUNGIBILI con le frecce: si parte dalla prima
-  // riga in assoluto e si verifica di toccarle tutte.
   let k: string | null = rows[0].key;
   for (let i = 1; i < rows.length; i++) {
     k = moveRowSelection(rows, k, 1);
     assert.equal(k, rows[i].key, `passo ${i}`);
   }
-  // Clampa in fondo, non wrappa.
   assert.equal(moveRowSelection(rows, k, 1), rows[rows.length - 1].key);
-  // E in cima.
   assert.equal(moveRowSelection(rows, rows[0].key, -1), rows[0].key);
 });
 

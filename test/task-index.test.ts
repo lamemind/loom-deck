@@ -90,8 +90,6 @@ test('righe corrotte o senza sessionId: skippate senza affondare la lettura', ()
   assert.equal(bindings.size, 1);
 });
 
-// ── T50 · pin store ─────────────────────────────────────────────────────────
-
 test('pin: append pinned:true → la sessione è nella mappa pinned', () => {
   const r = root();
   appendPin(r, 'sid-1', true);
@@ -110,7 +108,7 @@ test('re-pin dopo unpin: la sessione torna pinnata, in cima (rango più alto)', 
   const r = root();
   appendPin(r, 'A', true); // rango 0
   appendPin(r, 'B', true); // rango 1
-  appendPin(r, 'A', false); // A spinnata
+  appendPin(r, 'A', false);
   appendPin(r, 'A', true); // A ripinnata → rango 2 > B
   const { pinned } = loadSessionIndex(r);
   assert.equal(pinned.has('A'), true);
@@ -138,8 +136,6 @@ test('campi indipendenti: un pin non cancella il binding, e viceversa', () => {
 test('pin: file assente → mappa pinned vuota, nessun throw', () => {
   assert.equal(loadSessionIndex(root()).pinned.size, 0);
 });
-
-// ── T158 · marca di priorità ────────────────────────────────────────────────
 
 test('priorità: append priority:true → la sessione è nell’insieme', () => {
   const r = root();
@@ -198,12 +194,10 @@ test('priorità: valore non booleano nel file → il campo si ignora', () => {
   writeFileSync(
     p,
     '{"sessionId":"sid","priority":true}\n' +
-      '{"sessionId":"sid","priority":"si"}\n' /* stringa: non è un booleano */,
+      '{"sessionId":"sid","priority":"si"}\n' ,
   );
   assert.equal(loadSessionIndex(r).priority.has('sid'), true, 'la marca buona resta');
 });
-
-// ── T53 · note store ────────────────────────────────────────────────────────
 
 test('nota: append e rilettura', () => {
   const r = root();
@@ -246,7 +240,6 @@ test('campi indipendenti: la nota non tocca binding e pin, e viceversa', () => {
   assert.equal(idx.bindings.get('sid'), 'T53');
   assert.equal(idx.pinned.has('sid'), true);
   assert.equal(idx.notes.get('sid'), 'annotata');
-  // E l'inverso: un unpin successivo non deve portarsi via la nota.
   appendPin(r, 'sid', false);
   const dopo = loadSessionIndex(r);
   assert.equal(dopo.pinned.has('sid'), false);
@@ -268,13 +261,11 @@ test('nota: file assente → mappa notes vuota, nessun throw', () => {
 
 test('nota: sanificata in lettura, non solo alla digitazione', () => {
   const r = root();
-  // Scritta a mano nel sidecar (o incollata prima del fix): il glifo largo del
+  // Scritta a mano nel sidecar: il glifo largo del
   // BMP senza VS16 fa slittare la riga che ospita la nota.
   appendNote(r, 'sid', 'done ✅');
   assert.match(loadSessionIndex(r).notes.get('sid')!, /✅️/);
 });
-
-// ── T57 · riassegnazione e detach ───────────────────────────────────────────
 
 test('riassegnazione: un secondo taskId vince sul primo (spot → T10 → T42)', () => {
   const r = root();
@@ -321,8 +312,6 @@ test('retrocompat: un record senza taskId non stacca un binding scritto prima', 
   appendNote(r, 'sid', 'x');
   assert.equal(loadSessionIndex(r).bindings.get('sid'), 'T57');
 });
-
-// ── T162 · campi derivati (title, model) ────────────────────────────────────
 
 test('meta: title e model vanno in UN record e si rileggono', () => {
   const r = root();
@@ -493,7 +482,7 @@ test('origin: file assente → insieme vuoto', () => {
   assert.equal(loadSessionIndex(root()).orchestratorHanded.size, 0);
 });
 
-// T221 — l'orchestrator che passa le consegne: un insieme suo, e `origin` resta un
+// L'orchestrator che passa le consegne: un insieme suo, e `origin` resta un
 // valore solo, last-wins. Un successore nato dall'endpoint che a sua volta
 // passa le consegne cambia insieme, e resta chiudibile.
 test('origin: orchestrator → fra gli orchestrator che hanno passato le consegne, last-wins con endpoint', () => {
@@ -513,7 +502,7 @@ test('origin: orchestrator → fra gli orchestrator che hanno passato le consegn
   assert.equal(loadSessionIndex(r).orchestratorHanded.has('vecchia'), false);
 });
 
-// T220 — l'orchestrator che ha aperto la conversazione: un record solo, perimetro orchestrabile e
+// L'orchestrator che ha aperto la conversazione: un record solo, perimetro orchestrabile e
 // sessione insieme; la sessione manca se il client non la conosceva.
 test('appendOrchestrator: un record con perimetro orchestrabile e sessione, la sessione solo se c\'è', () => {
   const r = root();

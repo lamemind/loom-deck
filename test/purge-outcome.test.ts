@@ -1,4 +1,4 @@
-// T250/T266 — l'esito di `CANC` a potatura finita. Il deck non legge il
+// L'esito di `CANC` a potatura finita. Il deck non legge il
 // materiale 💎 di `## Materiale` né misura i file non tracciati: le task che
 // restano le scopre dall'esito, cioè dalla riga di `tasks.md` che resta e dalle
 // righe finali di `clean-tasks.sh`, che le nominano col motivo. La riga di stato

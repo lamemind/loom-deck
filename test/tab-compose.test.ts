@@ -1,10 +1,7 @@
-// T176 — il composer della tab, PURO: argomenti, quattro assi, titolo, argv di
-// `claude` e riga in-tab, sulle due piattaforme.
-//
-// La parità con lo script bash che il composer ha sostituito la misura
-// `deck-run.test.ts` su Linux, sullo shim vero. Qui si misurano le regole una
-// per una, e le due forme dell'uscita — l'argv che su Windows viaggia nell'env
-// della tab e la riga che su Linux gira in `bash -lc` — sugli stessi ingressi.
+// Qui si misurano le regole del composer una per una, e le due forme
+// dell'uscita — l'argv che su Windows viaggia nell'env della tab e la riga che
+// su Linux gira in `bash -lc` — sugli stessi ingressi. Lo shim vero lo misura
+// `deck-run.test.ts`, su Linux.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,8 +36,6 @@ function usage(argv: string[]): string[] {
   return r.lines;
 }
 
-// ── gli argomenti ──────────────────────────────────────────────────────────
-
 test('le due forme di un flag con valore si equivalgono', () => {
   assert.deepEqual(
     req(['T1', '--model', 'opus', '--prompt', 'ciao', '--title-note', 'n', '--session-id', SID]),
@@ -67,12 +62,12 @@ test('gli errori d’uso, nell’ordine e con le parole dello script', () => {
   );
   assert.match(usage(['--no-task', '--prompt-kind', 'run'])[0]!, /^--prompt-kind richiede una task/);
   assert.match(usage(['T1', '--prompt', 'x', '--prompt-kind', 'run'])[0]!, /mutuamente esclusivi/);
-  // Un secondo posizionale è un errore senza l'uso in coda, come nello script.
   assert.deepEqual(usage(['T1', 'T2']), ["argomento inatteso: 'T2'"]);
   assert.match(usage(['T1', '--model'])[0]!, /--model richiede un valore/);
 });
 
-// T217 — `deck-run --help` apriva una conversazione vera sulla «task» `--help`.
+// Senza questa regola `deck-run --help` apre una conversazione vera sulla
+// «task» `--help`.
 test('-h e --help chiedono l’uso in qualunque posizione', () => {
   for (const argv of [['--help'], ['-h'], ['T1', '--help'], ['--no-task', '-h'], ['-h', 'T1', '--model', 'opus']]) {
     const r = parseTabArgs(argv);
@@ -98,8 +93,6 @@ test('un fork pinna un id nuovo, una ripresa nuda no', () => {
   assert.equal(req(['T1', '--resume', SID, '--fork', '--session-id', 'NEW']).sessionId, 'NEW');
 });
 
-// ── il titolo ──────────────────────────────────────────────────────────────
-
 const LABELED = { id: 'demo', emoji: '🧵', name: 'demo', owner: 'LOCAL' };
 
 test('la label è `{emoji} {name}`, owner escluso; senza file ricade su cc', () => {
@@ -119,16 +112,11 @@ test('nota ridotta in coda alla task, fork in coda a tutto, label in testa', () 
   assert.equal(composeTab(req(['T64', '--title-note', '🔥 !!']), ctx({ config: LABELED })).title, '🧵 demo · T64');
 });
 
-// ── i quattro assi ─────────────────────────────────────────────────────────
-
 test('binding: LOOM_TASK sul ramo bound, mai su --no-task', () => {
   assert.deepEqual(composeTab(req(['T1']), ctx()).sessionEnv, { LOOM_TASK: 'T1' });
   assert.deepEqual(composeTab(req(['--no-task']), ctx()).sessionEnv, {});
 });
 
-// T220 — l'orchestrator che apre la conversazione: un id di task, solo su una task,
-// esportata come LOOM_ORCHESTRATOR accanto a LOOM_TASK, scartata quando la
-// conversazione è a sua volta un orchestrator.
 test('orchestrator: --orchestrator diventa LOOM_ORCHESTRATOR, anche su una ripresa', () => {
   assert.equal(req(['T1', '--orchestrator', 'T197']).orchestrator, 'T197');
   assert.equal(req(['T1', '--orchestrator=T197']).orchestrator, 'T197');
@@ -141,7 +129,6 @@ test('orchestrator: --orchestrator diventa LOOM_ORCHESTRATOR, anche su una ripre
     composeTab(req(['T1', '--orchestrator', 'T197']), ctx({ config: LABELED })).inTab,
     /^PTYXIS_PROFILE=demo LOOM_TASK=T1 LOOM_ORCHESTRATOR=T197 claude /,
   );
-  // Nessun --orchestrator, nessuna variabile: la composizione non la inventa.
   assert.equal(composeTab(req(['T1']), ctx()).sessionEnv.LOOM_ORCHESTRATOR, undefined);
 });
 
@@ -212,8 +199,6 @@ test('permission mode: env > file > manual, ignoto → manual con avviso', () =>
   assert.deepEqual(p.warnings, ["permissionMode ignoto: 'nope' → fallback 'manual'"]);
 });
 
-// ── le due forme dell'uscita ───────────────────────────────────────────────
-
 test('Linux: la riga in-tab nella grafia storica, spazio finale senza prompt', () => {
   const p = composeTab(req(['T56', '--session-id', SID, '--prompt-kind', 'run']), ctx());
   assert.equal(
@@ -247,7 +232,7 @@ test('Linux: argv di Ptyxis, tab o finestra nuova', () => {
   assert.equal(ptyxisArgv(true, '/wd', 't', 'c')[0], '--new-window');
 });
 
-// T228 — l'env del processo `ptyxis` diventa quello dell'istanza quando
+// L'env del processo `ptyxis` diventa quello dell'istanza quando
 // nessuna è aperta: via le variabili della conversazione che ha lanciato il
 // deck e la sua task, resta quello che serve a Ptyxis per aprire una finestra.
 test('Linux: env di ptyxis senza variabili di sessione né LOOM_TASK, il resto passa', () => {
@@ -278,7 +263,7 @@ test('Linux: env di ptyxis senza variabili di sessione né LOOM_TASK, il resto p
   assert.equal(parent.LOOM_TASK, 'T9', 'l’env di partenza resta intatto');
 });
 
-// AC3 — il prompt arriva a `claude` identico. Su Windows l'argv viaggia come
+// Il prompt arriva a `claude` identico. Su Windows l'argv viaggia come
 // JSON nell'env della tab, e il prompt non passa da nessun parser: è l'ultimo
 // elemento dell'array, così com'era nel campo del deck.
 const NASTY = `tutti ; ' " & % ^ | $ \` \\ ! * ? < > 🧵 🚀 à\nseconda riga`;
@@ -301,7 +286,7 @@ test('posixQuote chiude e riapre sugli apici', () => {
   assert.equal(posixQuote("a'b"), `'a'\\''b'`);
 });
 
-// T228 — Ptyxis riscrive la riga prima di bash, apici ignorati: `${NOME}`
+// Ptyxis riscrive la riga prima di bash, apici ignorati: `${NOME}`
 // espansa con l'env della tab, `$$` ridotto a `$` (misurato su Ptyxis 50.1).
 // La riga non deve portare nessuna delle due sequenze, e bash deve ricucire il
 // testo identico.

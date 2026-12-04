@@ -1,10 +1,10 @@
-// T180 — il comando della notifica per piattaforma, il toast di Windows e il
+// Il comando della notifica per piattaforma, il toast di Windows e il
 // suo tramite.
 //
 // Gira su ogni piattaforma: i costruttori sono puri, `notifyCommand` prende la
 // piattaforma come argomento, e il tramite è uno script di Node che si prova
 // con Node. Nessun PowerShell lanciato qui: il toast vero si collauda a mano
-// sulla macchina Windows (DLV2 di T180).
+// sulla macchina Windows.
 //
 // File separato da `notify.test.ts`: lì `LOOM_DECK_NOTIFY_CMD` è scritta prima
 // dell'import, qui deve restare assente — l'override si legge a import-time.
@@ -31,7 +31,6 @@ import {
 const TITLE = 'loom-deck · pull repos';
 const BODY = "loom-works: fallito (exit 2) — l'apice, $env:PATH e \"virgolette\"";
 
-/** L'argv che il tramite riceve nell'env. */
 function relayedArgv(env: Record<string, string | undefined> | undefined): string[] {
   return JSON.parse(env?.[RELAY_ARGV_ENV] ?? 'null');
 }

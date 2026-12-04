@@ -1,4 +1,4 @@
-// T266 — il kit dei test che eseguono gli script di potatura veri del plugin:
+// Il kit dei test che eseguono gli script di potatura veri del plugin:
 // un progetto finto con task chiuse, e la cache finta del plugin che punta al
 // sorgente del submodule fratello.
 //
@@ -81,7 +81,6 @@ export function fakeProject(tasks: readonly FakeTask[], extra: Record<string, un
   return root;
 }
 
-/** Un file non tracciato in una folder del progetto. */
 export function untracked(root: string, rel: string): void {
   mkdirSync(dirname(join(root, rel)), { recursive: true });
   writeFileSync(join(root, rel), 'non tracciato\n');

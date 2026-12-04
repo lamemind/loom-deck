@@ -1,5 +1,3 @@
-// T21 — unit del MOUSE: parse delle sequenze SGR e hit-test sulle superfici.
-//
 // Le forme sotto misura non sono inventate: vengono da uno spike sotto pty in
 // cui un'app Ink stampava ciò che `useInput` le consegnava. I gate pty
 // (`modes-smoke-mouse.test.ts`, `modes-smoke-click.test.ts`) verificano che un
@@ -144,8 +142,6 @@ test('hitRegion: dentro, sui bordi, e fuori', () => {
   assert.equal(hitRegion(regions, 2), null);
   assert.equal(hitRegion(regions, 99), null);
 });
-
-// ── terza passata: hit-test delle liste ─────────────────────────────────────
 
 test('paneSpans: i due pane si dividono l\'interno, la colonna di margine non è di nessuno', () => {
   // 120 colonne, misurate sotto pty: pane task 3..60, margine 61, sessioni 62..118.

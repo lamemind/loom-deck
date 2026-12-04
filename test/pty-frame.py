@@ -53,7 +53,7 @@ import signal
 # I tasti CTRL non hanno voce qui: `\x03`, `\x06` … si scrivono nudi dentro
 # `--keys`, perché ogni carattere fuori mappa viene digitato tale e quale.
 # '`' = LETTERALE: il carattere che segue si digita tale e quale, anche quando
-# la mappa lo lega a un tasto. T169 — il finder si apre con `T` maiuscola, che
+# la mappa lo lega a un tasto. Il finder si apre con `T` maiuscola, che
 # qui è il tab, e un titolo cercato può contenere `D` o `R`, che qui sono
 # frecce: senza un escape quei caratteri non sarebbero digitabili da nessuno
 # scenario. Il backtick è scelto come `<` e `>`, fuori dalle lettere.
@@ -216,9 +216,6 @@ def pump_until_quiet(idle, cap):
 # Il segnale vero e' il flag ECHO della termios, che si legge dal master. Il
 # tetto e' generoso perche' l'attesa non costa: chi e' gia' in raw mode esce
 # subito, e chi non ci entra mai fallisce comunque a valle, sul frame mancante.
-# T232 — prima di questa attesa ce n'era una fissa di quattro secondi, il
-# residuo dell'attesa che il segnale ha sostituito: la pagava ogni cattura, e
-# con centinaia di catture per suite era il grosso della durata dei gate pty.
 pump_until_raw(20)
 # E dopo la raw mode, la QUIETE: i dati che il deck carica in asincrono (le date
 # di ultimo commit dei task file, i sensori) arrivano dopo il primo frame e
@@ -237,7 +234,7 @@ pump_until_raw(20)
 # subito dopo.
 pump_until_quiet(STARTUP_QUIET_S, 10)
 # Fra un tasto e l'altro, e dopo l'ultimo, la stessa QUIETE invece di un'attesa
-# fissa (T232): un tasto a cui il deck risponde con un redraw lascia passare il
+# fissa: un tasto a cui il deck risponde con un redraw lascia passare il
 # successivo appena lo schermo e' fermo, uno inerte dopo `QUIET_S` secondi
 # senza byte. Il tetto chiude l'attesa su un deck che non smette di scrivere —
 # un contatore che ticchetta ogni secondo si ferma comunque fra un tick e

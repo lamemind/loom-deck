@@ -6,7 +6,7 @@
 # Code: Ptyxis su Linux, Windows Terminal su Windows. Argomenti, regole e
 # messaggi: `deck-run --help` stampa l'uso.
 #
-# T176 — la composizione è TypeScript (`src/tab-args.ts`, `src/tab-compose.ts`,
+# La composizione è TypeScript (`src/tab-args.ts`, `src/tab-compose.ts`,
 # `src/tab-launch.ts`), una sola per le due piattaforme. Questo file resta allo
 # stesso path, eseguibile, come shim: compass lo risolve come
 # `<cli>/../scripts/deck-run` e ne controlla l'eseguibilità prima di lanciarlo, e

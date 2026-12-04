@@ -4,7 +4,7 @@
 # interpolato col TaskID. Righe vuote e righe che iniziano con `#` sono
 # commenti. Il modello è OPZIONALE: una riga a due colonne resta leggibile e
 # chi la consulta cade sul proprio default (`MODEL_DEFAULT`/`fable`) — il campo
-# esiste per i kind bound a una skill (T152), non per ogni riga del file.
+# esiste per i kind bound a una skill, non per ogni riga del file.
 #
 # Perché un file dati e non un `case` dentro deck-run: due lati hanno bisogno
 # dello stesso testo — deck-run per comporre il comando in-tab, il deck TUI per
@@ -12,7 +12,7 @@
 # codice, il secondo lato dovrebbe riscriverlo, e le due copie divergono alla
 # prima voce aggiunta da una parte sola.
 #
-# T161 — questo file resta la FONTE UNICA dei kind: lo leggono il deck e
+# Questo file resta la FONTE UNICA dei kind: lo leggono il deck e
 # deck-run con lo stesso parser (`loadPromptCatalog`, `src/prompt-catalog.ts`).
 # Le sue righe sono il primo gradino del default di un'azione su task; il
 # secondo è la riga di catalogo in `src/spawn-catalog.ts`, e sopra entrambi sta
@@ -43,9 +43,8 @@ recap-epic	/loom-works:recap-status-epic {TASK}	opus
 preflight	/loom-works:preflight-task {TASK}	fable
 run	/loom-works:run-task {TASK}	opus
 checkpoint	/loom-works:checkpoint-task {TASK}	opus
-# T203 — `orchestrator` apre l'orchestrator di un perimetro orchestrabile, epica o lista
+# `orchestrator` apre l'orchestrator di un perimetro orchestrabile, epica o lista
 # custom. Il deck la offre solo sul detail di un perimetro orchestrabile; il turno
-# headless la rifiuta, e
-# l'endpoint l'accetta solo per il successore di un passaggio di consegne
-# (planSpawnRequest, src/endpoint-spawn.ts).
+# headless la rifiuta, e l'endpoint l'accetta solo per il successore di un
+# passaggio di consegne (planSpawnRequest, src/endpoint-spawn.ts).
 orchestrator	/loom-works:orchestrate-perimeter {TASK}	opus

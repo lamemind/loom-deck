@@ -1,6 +1,3 @@
-// T176 — `deck-run` su Windows: argv di `wt.exe`, env della tab, annuncio, e il
-// wrapper che dentro la tab lancia `claude`.
-//
 // `runDeckRun` gira con un I/O finto (`DeckRunIo`): nessuna tab si apre, e
 // l'argv e l'env passati a `wt.exe` si leggono così come sarebbero partiti. Il
 // wrapper invece gira davvero, in un sottoprocesso, con un `claude` finto che
@@ -29,8 +26,6 @@ import { deckRunLauncher, DECK_RUN, DECK_RUN_JS } from '../src/spawn.js';
 
 const SID = '11111111-2222-3333-4444-555555555555';
 const NASTY = `tutti ; ' " & % ^ | $ \` \\ ! 🧵 à\nseconda riga`;
-
-// ── argv di wt ─────────────────────────────────────────────────────────────
 
 test('wt: tab nella finestra attiva, profilo, cartella, titolo bloccato, comando dopo --', () => {
   assert.deepEqual(
@@ -63,8 +58,6 @@ test('wt: il profilo è loom-deck, LOOM_DECK_WT_PROFILE lo cambia, vuota lo togl
   assert.equal(wtProfile({ LOOM_DECK_WT_PROFILE: '' }), null);
 });
 
-// ── env della tab ──────────────────────────────────────────────────────────
-
 const PARENT: Record<string, string> = {
   PATH: 'C:\\x',
   CLAUDE_CONFIG_DIR: 'C:\\cfg',
@@ -77,7 +70,6 @@ const PARENT: Record<string, string> = {
 test('env: via le variabili di sessione (anche in minuscolo), resta la configurazione dell’utente', () => {
   const env = windowsTabEnv(PARENT, { task: 'T1' }, null);
   for (const m of INHERITED_SESSION_ENV) assert.equal(env[m], undefined, m);
-  // T217 — le due che la lista delle tab non toglieva, e l'inspector di Bun.
   for (const m of ['CLAUDE_AFK_TIMEOUT_MS', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'BUN_INSPECT']) {
     assert.equal(env[m], undefined, m);
   }
@@ -92,8 +84,6 @@ test('env: LOOM_TASK è la task della conversazione, e sparisce senza task', () 
   assert.equal(windowsTabEnv(PARENT, { task: null }, null).LOOM_TASK, undefined);
 });
 
-// T220 — `LOOM_ORCHESTRATOR` sta nella lista tolta: la tab la riceve solo dal binding,
-// cioè da una richiesta che dichiara l'orchestrator, mai dal deck che la apre.
 test('env: LOOM_ORCHESTRATOR solo dal binding, mai ereditata dal deck', () => {
   const parent = { ...PARENT, LOOM_ORCHESTRATOR: 'T1' };
   assert.equal(windowsTabEnv(parent, { task: 'T9' }, null).LOOM_ORCHESTRATOR, undefined);
@@ -116,8 +106,6 @@ test('parseTabArgv: solo un array di stringhe', () => {
   assert.equal(parseTabArgv('[1]'), null);
   assert.equal(parseTabArgv('non json'), null);
 });
-
-// ── runDeckRun con un I/O finto ────────────────────────────────────────────
 
 interface Launch {
   cmd: string;
@@ -163,15 +151,13 @@ test('Windows: la conversazione è una tab di wt col wrapper, e l’argv di clau
     '--name', 'cc T1', '--permission-mode', 'manual', '--model', 'haiku', '--session-id', SID, NASTY,
   ]);
   assert.equal(l.env?.LOOM_TASK, 'T1');
-  // L'annuncio esce prima del lancio, come prima dell'exec: il titolo, poi il
-  // comando in-tab (T196 — l'endpoint del deck li restituisce a chi ha chiesto).
+  // L'annuncio esce prima del lancio: il titolo, poi il
+  // comando in-tab (l'endpoint del deck li restituisce a chi ha chiesto).
   assert.equal(r.out[0], 'LOOM_DECK_TITLE cc T1\n');
   assert.match(r.out[1]!, /^LOOM_DECK_INTAB LOOM_TASK=T1 claude --name 'cc T1' /);
   assert.equal(r.out[2], '<launch>');
 });
 
-// T220 — l'orchestrator arriva nell'env della tab di wt per lo stesso canale di
-// LOOM_TASK, e una LOOM_ORCHESTRATOR del deck non passa mai.
 test('Windows: --orchestrator mette LOOM_ORCHESTRATOR nell’env della tab, una ereditata sparisce', async () => {
   const env = { LOOM_ORCHESTRATOR: 'T1', LOOM_DECK_PROMPT_CATALOG: '/non/esiste' };
   const withOrchestrator = await fakeRun(['T5', '--prompt-kind', 'none', '--orchestrator', 'T197'], { env });
@@ -226,7 +212,7 @@ test('Linux: la stessa richiesta apre una tab Ptyxis con bash -lc', async () => 
   assert.deepEqual(l.args.slice(-3, -1), ['bash', '-lc']);
 });
 
-// T228 — `ptyxis` senza istanza aperta diventa l'istanza e dà il proprio env a
+// `ptyxis` senza istanza aperta diventa l'istanza e dà il proprio env a
 // ogni tab: parte senza le variabili della conversazione che ha lanciato il
 // deck, e la task arriva solo dalla riga in-tab.
 test('Linux: ptyxis parte senza variabili di sessione, la task sta nella riga in-tab', async () => {
@@ -289,14 +275,10 @@ test('l’uscita è quella del terminale', async () => {
   assert.equal((await fakeRun(['T1'], {}, 3)).exit, 3);
 });
 
-// ── dal deck ───────────────────────────────────────────────────────────────
-
 test('il deck lancia lo shim su Linux, il proprio node sul punto d’ingresso su Windows', () => {
   assert.deepEqual(deckRunLauncher('linux', '/n'), { cmd: DECK_RUN, prefix: [] });
   assert.deepEqual(deckRunLauncher('win32', 'C:\\n.exe'), { cmd: 'C:\\n.exe', prefix: [DECK_RUN_JS] });
 });
-
-// ── il wrapper della tab, davvero ──────────────────────────────────────────
 
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 

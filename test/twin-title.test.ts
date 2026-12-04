@@ -5,7 +5,7 @@ import { saneNote } from '../src/sane-note.js';
 import { TWIN_MARKS, twinTitle } from '../src/twin-title.js';
 import { termWidth } from '../src/width.js';
 
-// T182 — il carattere della conversazione gemella. La lettura del registro vivo
+// Il carattere della conversazione gemella. La lettura del registro vivo
 // e il lancio vero stanno in `deck-run.test.ts`; qui la scelta pura e i vincoli
 // che ogni carattere dell'insieme deve rispettare.
 

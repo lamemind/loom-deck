@@ -1,4 +1,4 @@
-// T161 — il blocco `spawn` di `.claude/loom-works.json`: formato, validazione
+// Il blocco `spawn` di `.claude/loom-works.json`: formato, validazione
 // al confine, scrittura.
 //
 // Il file è committato, editabile a mano e NON è del deck: regge identità,
@@ -41,8 +41,6 @@ function readConfig(root: string): Record<string, unknown> {
 function entries(pairs: Array<[SpawnActionId, SpawnOverride]>) {
   return new Map(pairs);
 }
-
-// ── parse ──────────────────────────────────────────────────────────────────
 
 test('blocco assente → nessun override e nessun avviso', () => {
   const r = parseSpawnOverrides({ id: 'x', name: 'x' });
@@ -117,8 +115,6 @@ test('un blocco che non è un oggetto viene ignorato, non fa cadere il file', ()
   assert.equal(r.warnings.length, 1);
 });
 
-// ── load ───────────────────────────────────────────────────────────────────
-
 test('file assente → nessun override e NESSUN avviso', () => {
   // È lo stato normale di un progetto che non ha mai aperto la pagina: dirlo a
   // ogni avvio sarebbe lo stesso messaggio per sempre.
@@ -140,8 +136,6 @@ test('load legge il blocco del file vero', () => {
   assert.deepEqual(loadSpawnOverrides(root).entries.get('bare'), { model: 'haiku' });
 });
 
-// ── serialize ──────────────────────────────────────────────────────────────
-
 test('nessun override → nessun blocco, non un blocco vuoto', () => {
   assert.equal(serializeSpawnBlock(new Map()), undefined);
   assert.equal(serializeSpawnBlock(entries([['run', {}]])), undefined);
@@ -159,8 +153,6 @@ test('le voci si scrivono nell’ordine del catalogo, non in quello di modifica'
   );
   assert.deepEqual(Object.keys(block!), ['none', 'run', 'bare']);
 });
-
-// ── save ───────────────────────────────────────────────────────────────────
 
 test('il saver conserva ogni altra chiave, e il loro ordine', () => {
   const root = project({
@@ -216,8 +208,6 @@ test('scritto e riletto: il giro completo non perde niente', () => {
   assert.deepEqual(back.entries.get('bare'), { model: 'opus' });
 });
 
-// ── resolve: default del deck ← override di progetto ───────────────────────
-
 /** Un catalogo dati finto: il merge si asserisce sui gradini, non sul contenuto
  *  reale di `scripts/prompt-catalog` (che ha un test suo). */
 const CATALOG = new Map<string, CatalogEntry>([
@@ -234,7 +224,7 @@ test('senza override: un’azione con un kind prende modello e prompt dal catalo
   assert.equal(r.title, '🚀 la mia task');
 });
 
-// T203 — l'orchestrator è una riga del catalogo come le altre: il default viene dal
+// L'orchestrator è una riga del catalogo come le altre: il default viene dal
 // catalogo dati VERO (opus, la skill di orchestrator), e un override nel blocco
 // `spawn` di `.claude/loom-works.json` ne cambia le tre celle.
 test('orchestrator: default opus dal catalogo dati, titolo 🎬', () => {
@@ -306,9 +296,6 @@ test('la nuda non ha un titolo da risolvere', () => {
 });
 
 test('col catalogo dati VERO le sette azioni su task restano quelle di prima', () => {
-  // Il gate contro la regressione silenziosa del refactoring: prima di T161 il
-  // modello di questi kind veniva da `modelFor` alla sede di chiamata, ora dal
-  // merge — e deve dare lo stesso valore.
   const real = loadPromptCatalog();
   const model = (id: SpawnActionId) =>
     resolveSpawn(spawnAction(id)!, NONE, real, { TASK: 'T42', slug: 'x' }).model;

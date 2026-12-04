@@ -1,4 +1,4 @@
-// T196 — l'indirizzo dell'endpoint e il protocollo: le due regole che server e
+// L'indirizzo dell'endpoint e il protocollo: le due regole che server e
 // client devono calcolare uguali.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +32,7 @@ test('nome: id del file più 8 caratteri di hash, stabile sulla stessa root', ()
 });
 
 test('stesso id, root diverse (un secondo worktree git): nomi diversi', () => {
-  // P1 preflight — il file di progetto è committato, quindi il worktree porta
+  // Il file di progetto è committato, quindi il worktree porta
   // lo stesso `id`: a distinguere i due deck è l'hash del path.
   const a = endpointName(project('loom-works'));
   const b = endpointName(project('loom-works'));
@@ -108,7 +108,6 @@ test('richiesta valida: verbo, task, kind e i campi opzionali', () => {
 
 const ORCHESTRATOR_SID = '0a1b2c3d-1111-2222-3333-444455556666';
 
-// T220 — l'orchestrator che chiede lo spawn, e la sua sessione in minuscolo.
 test('richiesta con l’orchestrator: perimetro orchestrabile e sessione dell’orchestrator', () => {
   assert.deepEqual(
     parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', orchestrator: 'T197', orchestratorSession: ORCHESTRATOR_SID.toUpperCase() })),
@@ -122,7 +121,6 @@ test('richiesta con l’orchestrator: perimetro orchestrabile e sessione dell’
   });
 });
 
-// T221 — chi passa le consegne: solo col kind orchestrator, un sessionId intero.
 test('richiesta di orchestrator: chi passa le consegne, in minuscolo', () => {
   assert.deepEqual(
     parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T197', kind: 'orchestrator', from: ORCHESTRATOR_SID.toUpperCase() })),
@@ -142,12 +140,12 @@ test('richieste rifiutate nella forma, col motivo', () => {
     [{ verb: 'spawn', task: 'T1', kind: 'run', scope: [0] }, /perimetro eseguibile non valido/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', model: 'gpt' }, /modello ignoto/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', note: 'a\nb' }, /nota non valida/],
-    // T220 — l'orchestrator è un id di task, la sua sessione un sessionId intero.
+    // L'orchestrator è un id di task, la sua sessione un sessionId intero.
     [{ verb: 'spawn', task: 'T1', kind: 'run', orchestrator: 'epica' }, /orchestrator non valida/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', orchestrator: 197 }, /orchestrator non valida/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', orchestratorSession: ORCHESTRATOR_SID }, /orchestratorSession senza orchestrator/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', orchestrator: 'T197', orchestratorSession: '0a1b2c3d' }, /sessione dell'orchestrator non valida/],
-    // T221 — `from` solo con l'orchestrator, e intero.
+    // `from` solo con l'orchestrator, e intero.
     [{ verb: 'spawn', task: 'T1', kind: 'run', from: ORCHESTRATOR_SID }, /from ammesso solo con kind orchestrator/],
     [{ verb: 'spawn', task: 'T1', kind: 'orchestrator', from: '0a1b2c3d' }, /mittente non valido/],
   ];
