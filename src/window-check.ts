@@ -1,4 +1,4 @@
-// T198 — prima di una tab chiesta da una conversazione: la finestra in focus è
+// Prima di una tab chiesta da una conversazione: la finestra in focus è
 // del progetto?
 //
 // Ptyxis apre `--tab` nella SUA finestra attiva, da riga di comando e da D-Bus:
@@ -6,31 +6,30 @@
 // tab di questo progetto nasce là. Il deck non sposta il focus per farla
 // nascere al posto giusto — uno spostamento deciso da un agente, in un momento
 // che l'utente non sceglie, porta la tastiera di chi sta scrivendo o dettando
-// in un'altra conversazione dentro la tab nuova —, quindi chiede e, se la
-// finestra non è del progetto, rifiuta col motivo.
+// in un'altra conversazione dentro la tab nuova —, quindi chiede, e se la
+// finestra non è del progetto la tab non nasce.
 //
-// T229 — il `no` non è più un rifiuto: la richiesta va in coda
-// (`spawn-queue.ts`), e la tab nasce quando una finestra del progetto torna in
-// focus. Il controllo qui resta quello di T198, e ne è il primo passo; il
-// secondo è l'attesa, `awaitProjectFocus` in fondo al file.
+// Sul `no` la richiesta va in coda (`spawn-queue.ts`), e la tab nasce quando
+// una finestra del progetto torna in focus. Il controllo qui ne è il primo
+// passo; il secondo è l'attesa, `awaitProjectFocus` in fondo al file.
 //
 // Lo sa compass, che gira dentro Mutter: il metodo D-Bus di sola lettura
 // `ProjectFocused` risponde `si`, `no` o `ignoto` (`loom-compass`,
-// `projectFocusOutcome`). Il deck si ferma SOLO sul `no` (P1 preflight): ogni
+// `projectFocusOutcome`). Il deck si ferma SOLO sul `no`: ogni
 // «non lo so» — compass assente, compass senza il metodo, progetto che compass
-// non conosce, progetto senza `id` — apre come prima di T198 e lo dice nella
+// non conosce, progetto senza `id` — apre la tab senza verifica e lo dice nella
 // risposta, perché rifiutare nel dubbio bloccherebbe ogni spawn su una macchina
 // senza compass.
 //
 // Il tasto ⏎ del deck non passa di qui: chi preme il tasto ha davanti la
 // finestra del deck per costruzione.
 //
-// T234 — un «non lo so» non è più sempre «compass assente». Con lo schermo
+// Un «non lo so» non è sempre «compass assente». Con lo schermo
 // bloccato lo shell spegne compass, e `ProjectFocused` risponde
 // `ServiceUnknown` come su una macchina senza compass. Su quel ramo, e solo
 // lì, il controllo chiede allo shell se lo schermo è bloccato con compass
 // abilitato (`screen-lock.ts`): se sì l'esito è `locked`, nessuna tab, e la
-// richiesta aspetta lo sblocco; se no resta l'avviso di T198.
+// richiesta aspetta lo sblocco; se no resta l'avviso.
 //
 // Due metà, come `focus-session.ts`: la DECISIONE (`windowCheckOf`, pura) e il
 // CANALE (`checkProjectWindow`, un `gdbus call` via `compassCall`, più le
@@ -46,13 +45,13 @@ import { NO_SPAWN } from './spawn.js';
 export const WINDOW_CHECK_TIMEOUT_S = 2;
 
 /** Il seguito del controllo: apri, rifiuta col motivo, aspetta lo sblocco
- *  dello schermo (T234), o apri e avvisa. */
+ *  dello schermo, o apri e avvisa. */
 export type WindowCheck = { ok: true } | { refuse: string } | { locked: string } | { warning: string };
 
 /** La coda di ogni avviso: la conseguenza per chi ha chiesto. */
 const UNVERIFIED = 'la tab nasce nella finestra di terminale attiva';
 
-/** Il motivo del rifiuto. Porta l'istruzione (P4 preflight): la conversazione
+/** Il motivo del rifiuto. Porta l'istruzione: la conversazione
  *  lo riporta così com'è all'utente, che è l'unico a poter portare davanti la
  *  finestra. Comincia col fatto, `finestra del progetto non in focus`, perché
  *  è la parte che si cerca. */
@@ -63,12 +62,11 @@ export function refuseReason(projectId: string): string {
   );
 }
 
-/** L'avviso di una tab aperta senza verifica, col perché. */
 export function unverifiedWarning(why: string): string {
   return `finestra non verificata (${why}): ${UNVERIFIED}`;
 }
 
-/** T234 — il motivo di una tab non aperta a schermo bloccato. Comincia col
+/** Il motivo di una tab non aperta a schermo bloccato. Comincia col
  *  fatto, `schermo bloccato`, come `refuseReason`. */
 export function lockedReason(projectId: string): string {
   return (
@@ -77,7 +75,7 @@ export function lockedReason(projectId: string): string {
   );
 }
 
-/** T234 — compass non è sul bus: il nome non c'è, `ServiceUnknown`. È il solo
+/** Compass non è sul bus: il nome non c'è, `ServiceUnknown`. È il solo
  *  «non lo so» su cui il blocco dello schermo si chiede allo shell: un
  *  `gdbus` che manca o un compass che non ha il metodo non dipendono dal
  *  blocco. */
@@ -91,10 +89,10 @@ export function compassOffBus(r: CompassReply): boolean {
  * deve bloccare gli spawn di un deck più vecchio.
  *
  * `ServiceUnknown` è compass assente dal bus; `UnknownMethod` è un compass
- * acceso ma più vecchio di T198. Il secondo si nomina, perché il rimedio è
- * diverso: aggiornare compass, non avviarlo.
+ * acceso ma più vecchio del metodo `ProjectFocused`. Il secondo si nomina,
+ * perché il rimedio è diverso: aggiornare compass, non avviarlo.
  *
- * T234 — `locked` è la risposta dello shell sul ramo `ServiceUnknown`: lo
+ * `locked` è la risposta dello shell sul ramo `ServiceUnknown`: lo
  * schermo è bloccato con compass abilitato. Vale solo lì, dove compass non è
  * sul bus.
  */
@@ -134,7 +132,7 @@ export function checkProjectWindow(projectId: string | null): Promise<WindowChec
   if (projectId === null) return Promise.resolve({ warning: unverifiedWarning('progetto senza id in .claude/loom-works.json') });
   return new Promise((resolve) =>
     compassCall('ProjectFocused', projectId, WINDOW_CHECK_TIMEOUT_S, (r) => {
-      // T234 — compass non è sul bus: spento dal blocco o assente dalla
+      // Compass non è sul bus: spento dal blocco o assente dalla
       // macchina. Lo dice lo shell, con una o due domande in più su questo
       // ramo soltanto.
       if (!compassOffBus(r)) return resolve(windowCheckOf(r, projectId));
@@ -143,14 +141,14 @@ export function checkProjectWindow(projectId: string | null): Promise<WindowChec
   );
 }
 
-/** T229 — quanto oltre la scadenza della richiesta `gdbus` aspetta la risposta
+/** Quanto oltre la scadenza della richiesta `gdbus` aspetta la risposta
  *  di `AwaitProjectFocus`, in secondi. La scadenza la tiene compass, che
  *  risponde `scaduta`; questo margine copre un compass che non risponde più
  *  senza essere uscito dal bus, e non deve scattare prima di lui. */
 export const AWAIT_MARGIN_S = 60;
 
 /**
- * T229 — aspetta che la finestra in focus diventi del progetto: il metodo
+ * Aspetta che la finestra in focus diventi del progetto: il metodo
  * D-Bus `AwaitProjectFocus` di compass, con `notice` per la notifica dello
  * spawn in attesa e `deadlineS` per la vita della richiesta. La risposta arriva
  * a `onResult` una volta sola: `si` al ritorno del focus, `scaduta`,

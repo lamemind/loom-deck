@@ -1,4 +1,4 @@
-// T180 — NOTIFICHE SU WINDOWS: un toast di sistema al posto di `notify-send`.
+// NOTIFICHE SU WINDOWS: un toast di sistema al posto di `notify-send`.
 //
 // Il toast si chiede alle API WinRT di Windows (`ToastNotificationManager`)
 // da Windows PowerShell, che le carica senza moduli da installare. Quattro
@@ -23,7 +23,7 @@
 //     script — nessun output, nessun errore, nessun toast;
 //   · non `detached`: Node mette il figlio nel job object del deck, che Windows
 //     chiude col deck — un deck chiuso nei secondi in cui PowerShell parte
-//     (2-5 s misurati) porta via il toast prima del `Show`.
+//     porta via il toast prima del `Show`.
 //   Il tramite è un `node` `detached`: Node gira senza console, e il tramite
 //   sopravvive al deck. Da lì PowerShell parte non `detached` e con
 //   `windowsHide`, cioè con una console sua senza finestra: nessuna finestra
@@ -41,7 +41,6 @@ export interface NotifyCommand {
   env?: Record<string, string | undefined>;
 }
 
-/** Le variabili con cui titolo e corpo arrivano allo script. */
 export const TITLE_ENV = 'LOOM_DECK_NOTIFY_TITLE';
 export const BODY_ENV = 'LOOM_DECK_NOTIFY_BODY';
 
@@ -85,12 +84,10 @@ export function encodeCommand(script: string): string {
   return Buffer.from(script, 'utf16le').toString('base64');
 }
 
-/** L'argv di PowerShell per il toast. */
 export function toastArgs(): string[] {
   return ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodeCommand(TOAST_SCRIPT)];
 }
 
-/** L'env del processo del toast: quella del deck, più titolo e corpo. */
 export function toastEnv(
   title: string,
   body: string,
@@ -137,7 +134,6 @@ export const RELAY_SCRIPT = [
   "  .on('error', () => process.exit(0));",
 ].join('\n');
 
-/** Il comando avvolto nel tramite: `node -e`, col comando vero nell'env. */
 export function relayCommand(inner: NotifyCommand, nodePath: string = process.execPath): NotifyCommand {
   return {
     cmd: nodePath,

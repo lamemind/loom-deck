@@ -1,4 +1,4 @@
-// T176 — le tab di WINDOWS TERMINAL: argv di `wt.exe`, env della tab, il canale
+// Le tab di WINDOWS TERMINAL: argv di `wt.exe`, env della tab, il canale
 // che porta l'argv di `claude` al wrapper.
 //
 // Su Windows una conversazione si apre con
@@ -8,8 +8,8 @@
 //
 // e l'argv di `claude` (nome, flag, prompt) NON sta su quella riga: viaggia come
 // JSON nella variabile `LOOM_DECK_TAB_ARGV`, perché la tab eredita l'env del
-// processo che lancia `wt.exe` (T174 verdetto 5, rimisurato con `-p`). Il
-// wrapper la legge, la toglie e lancia `claude` senza shell (P3 preflight).
+// processo che lancia `wt.exe` (misurato, anche con `-p`). Il
+// wrapper la legge, la toglie e lancia `claude` senza shell.
 // Così il prompt non passa né dal parser di `wt` né da una shell: `wt` legge `;`
 // come separatore di sottocomandi in QUALUNQUE argomento, anche dopo `--` e
 // anche escapato `\;` (misurato su Windows Terminal 1.24: la coda dopo il `;`
@@ -25,13 +25,12 @@ import { bindSession, dropEnv, INHERITED_SESSION_ENV, type SessionBinding } from
  *  che `spawn` trova nel `PATH` e lancia senza shell (misurato). */
 export const WT_CMD = 'wt.exe';
 
-/** Il profilo delle tab del deck (P9 preflight): uno solo per tutti i
+/** Il profilo delle tab del deck: uno solo per tutti i
  *  progetti, nascosto dal menu, creato a mano dall'utente nel `settings.json` di
  *  Windows Terminal. Porta ciò che i flag non dicono — font, `closeOnExit`, la
  *  shell del tasto `t`; titolo, cartella e comando li passa il deck. */
 export const WT_PROFILE_DEFAULT = 'loom-deck';
 
-/** La variabile con cui l'argv di `claude` arriva al wrapper della tab. */
 export const TAB_ARGV_ENV = 'LOOM_DECK_TAB_ARGV';
 
 const GIT_BASH_ENV = 'CLAUDE_CODE_GIT_BASH_PATH';
@@ -107,13 +106,13 @@ function hasKey(env: Readonly<Record<string, string | undefined>>, key: string):
  *
  * `binding.task` = `null` per le tab senza task (`--no-task`, il tasto `t`): una
  * `LOOM_TASK` ereditata legherebbe a una task una sessione che non ne ha, e
- * l'hook `SessionStart` ne inietterebbe il task file. T220 — `binding.orchestrator`
+ * l'hook `SessionStart` ne inietterebbe il task file. `binding.orchestrator`
  * c'è solo quando la richiesta dichiara l'orchestrator: `LOOM_ORCHESTRATOR` sta nella lista
  * delle variabili tolte, quindi una tab non la eredita mai dal deck che la apre.
  * `CLAUDE_CODE_GIT_BASH_PATH`
  * entra quando manca e il bash si trova: la tab eredita anche il `PATH`, e col
- * `PATH` di Git Bash `claude` eseguirebbe gli hook del plugin in PowerShell
- * (T174 verdetto 9), cioè senza la task in contesto.
+ * `PATH` di Git Bash `claude` eseguirebbe gli hook del plugin in PowerShell,
+ * cioè senza la task in contesto.
  */
 export function windowsTabEnv(
   env: Readonly<Record<string, string | undefined>>,
@@ -125,8 +124,6 @@ export function windowsTabEnv(
   return out;
 }
 
-/** L'argv di `claude` letto dalla variabile della tab, o `null` se manca o non
- *  è un array di stringhe. */
 export function parseTabArgv(raw: string | undefined): string[] | null {
   if (!raw) return null;
   try {

@@ -1,4 +1,4 @@
-// T266 — la POTATURA PERIODICA delle task chiuse: il deck esegue, al più una
+// La POTATURA PERIODICA delle task chiuse: il deck esegue, al più una
 // volta al giorno per progetto, `cleanup-done-tasks.sh --days <purgeDays>
 // --apply --ignored-files skip` dalla cache del plugin.
 //
@@ -6,7 +6,6 @@
 // (`loadPurgeDays`). La selezione per età resta nello script: il deck passa
 // `--days`, mai una lista di id, così la regola d'età vive in un posto solo.
 //
-// ── Una voce launch costruita dal deck ─────────────────────────────────────
 // Il giro è una voce `launch` che il deck aggiunge alle voci del file
 // (`purgeRoundEntry`), con `capture` e una scadenza di un giorno. Ne eredita il
 // record su disco in `.claude/loom/launch/` (il limite di un giro al giorno vale
@@ -16,7 +15,6 @@
 // Una voce scritta a mano nel file non basterebbe: non avrebbe un path stabile
 // verso la cache del plugin, version-pinned, né la guardia sotto.
 //
-// ── La guardia ─────────────────────────────────────────────────────────────
 // Il giro salta, e la pagina `^L` lo dice, quando:
 // - una sessione del progetto non è ferma: i commit di purge su `tasks.md`
 //   andrebbero in gara con un checkpoint. Una sessione ferma (`idle`) non lo
@@ -46,12 +44,11 @@ export const PURGE_SLUG = '_potatura';
 
 export const PURGE_LABEL = 'potatura';
 
-/** Un giorno: il giro parte al più una volta al giorno per progetto. */
 export const PURGE_EVERY = '1d';
 export const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** Gli argomenti dello script: la soglia, l'apply e il modo `skip`. Mai `keep`
- *  né `purge`: il giro non decide la sorte di un file che git non restituisce. */
+/** Mai `keep` né `purge`: il giro non decide la sorte di un file che git non
+ *  restituisce. */
 export function purgeArgs(days: number): string[] {
   return ['--days', String(days), '--apply', '--ignored-files', 'skip'];
 }
@@ -73,8 +70,7 @@ export function purgeCommandLine(
   return [`PROJECT_ROOT=${shellQuote(slash(projectRoot))}`, shellQuote(slash(script)), ...purgeArgs(days)].join(' ');
 }
 
-/** La voce del giro: con esito, a scadenza di un giorno, fuori dalla riga launch
- *  (`header: false`), senza `index` (la pagina non la scrive nel file). */
+/** Senza `index`: la pagina non la scrive nel file. */
 export function purgeRoundEntry(
   script: string,
   projectRoot: string,
@@ -118,8 +114,6 @@ export function purgeRoundFor(projectRoot: string, platform: NodeJS.Platform = p
   return { entry: purgeRoundEntry(script, projectRoot, days, platform), warning: null };
 }
 
-// ── La guardia ─────────────────────────────────────────────────────────────
-
 /** Una sessione viva del progetto, tab o turno headless, con lo `status` del
  *  registro com'è scritto. */
 export interface SessionState {
@@ -129,7 +123,7 @@ export interface SessionState {
 
 /**
  * Una sessione non ferma blocca il giro. Ferma è il solo `idle`: lo `status` si
- * confronta con una lista di valori ammessi, mai di valori esclusi (T204), così
+ * confronta con una lista di valori ammessi, mai di valori esclusi, così
  * `busy`, `waiting` (un turno fermo su una domanda, che riparte appena riceve la
  * risposta) e un valore nuovo del registro bloccano finché qualcuno non li
  * ammette.
@@ -257,8 +251,6 @@ export function purgeBlocker(projectRoot: string, sessions: readonly SessionStat
   if (dirty) return `${tasksRel} ha modifiche non committate`;
   return null;
 }
-
-// ── L'esito ────────────────────────────────────────────────────────────────
 
 /** Le task che il giro ha lasciato, dal log: `💎 T1 · non tracciati T3`, o
  *  `null` se non ne ha lasciata nessuna. */

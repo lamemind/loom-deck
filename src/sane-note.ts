@@ -3,14 +3,12 @@
 //
 // La nota del titolo è l'UNICO ingresso di testo libero nel titolo di una tab,
 // quindi non si quota: si RIDUCE a una whitelist chiusa di code point, e tutto
-// ciò che non ci rientra sparisce senza errore. Da quando un TEMPLATE del titolo
-// si scrive in una pagina e si salva su disco (T161), la riduzione si applica
+// ciò che non ci rientra sparisce senza errore. Un TEMPLATE del titolo
+// si scrive in una pagina e si salva su disco, quindi la riduzione si applica
 // anche QUI, al confine — al salvataggio e alla lettura del blocco `spawn` —
 // così quello che sta nel file è quello che la tab mostrerà.
 //
-// T176 — fino a T176 questo modulo era il gemello di `_sane_note`, la stessa
-// riduzione scritta in bash dentro `deck-run`, e un test teneva uguali i due
-// lati. Il composer della tab ora è TypeScript (`src/tab-compose.ts`) e chiama
+// Il composer della tab (`src/tab-compose.ts`) chiama
 // questa funzione: la whitelist ha due sedi da toccare insieme, questo file e le
 // emoji dei titoli in `spawn-catalog.ts`, e `test/deck-run.test.ts` fallisce se
 // un'emoji di un titolo del catalogo non passa.
@@ -46,8 +44,6 @@ export const SANE_CAP = 60;
  *  gruppo è ciò che fa comparire i buchi nei dispari di `split`. */
 const HOLE = /(\{[A-Za-z]+\})/;
 
-/** Spazi collassati, estremi potati, cap: i tre passi che in bash sono `tr -s`,
- *  i due `${s#/%}` e `${s:0:60}`. */
 function tidy(s: string): string {
   const squeezed = s.replace(/ +/g, ' ');
   const trimmed = squeezed.replace(/^ /, '').replace(/ $/, '');
@@ -55,8 +51,6 @@ function tidy(s: string): string {
 }
 
 /**
- * La nota ridotta, esattamente come la ridurrebbe `deck-run`.
- *
  * Si applica al titolo GIÀ interpolato, cioè al testo che finisce nel sidecar e
  * in `--title-note`: le due superfici che mostrano quel nome — la riga di lista
  * del deck, che legge la nota grezza dal sidecar, e la tab Ptyxis — devono
@@ -95,8 +89,7 @@ export function saneTemplate(raw: string): string {
  * Il `null` non è difensivo, è il comportamento: un titolo `📐 {slug}` su una
  * task il cui file non si trova diventerebbe `📐` — un prefisso solo, uguale per
  * ogni task, che è peggio di nessun titolo. Chi chiama riceve `null` e apre la
- * conversazione senza nota, che è ciò che faceva il vecchio `fallbackTitle`
- * quando il task file mancava.
+ * conversazione senza nota.
  *
  * I buchi non dichiarati dall'azione restano LETTERALI e non fanno fallire
  * l'interpolazione: non sono un valore mancante, sono testo che l'utente ha

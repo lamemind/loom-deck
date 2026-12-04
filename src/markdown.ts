@@ -1,4 +1,4 @@
-// Rendering del markdown per il detail della task (T75): dal sorgente al
+// Rendering del markdown per il detail della task: dal sorgente al
 // testo VISIBILE più gli intervalli da colorare.
 //
 // PERCHÉ IL PARSER PRODUCE TESTO E NON COLORE. La tentazione naturale è
@@ -19,7 +19,7 @@
 //
 //   sanitize(raw)  →  parseMarkdown  →  wrapWithOffsets  →  interseca
 //
-// `sanitize` sta PRIMA (T75 · D1) perché non conserva la lunghezza: timbra col
+// `sanitize` sta PRIMA perché non conserva la lunghezza: timbra col
 // VS16 ogni glifo BMP largo 2 e sostituisce i discordi (`⚠`→`❗️`, `✔`→`✅️`),
 // quindi applicarla dopo sposterebbe gli offset appena calcolati. Applicarla
 // prima è sicuro perché i marker markdown sono ASCII e cadono fuori dal suo
@@ -57,13 +57,12 @@ export interface Rendered {
   spans: Span[];
 }
 
-/** Apertura o chiusura di un blocco di codice: almeno tre backtick a inizio
- *  riga, eventualmente indentati. La info-string dopo i backtick (` ```bash `)
- *  fa parte del delimitatore e sparisce con lui. */
+/** La info-string dopo i backtick (` ```bash `) fa parte del delimitatore e
+ *  sparisce con lui. */
 const FENCE = /^\s*```/;
 
 /** `# ` … `###### ` — lo spazio è obbligatorio, o `#tag` diventerebbe un
- *  titolo. Il livello non si conserva: la resa è la stessa per tutti (D4). */
+ *  titolo. Il livello non si conserva: la resa è la stessa per tutti. */
 const HEADING = /^(#{1,6})\s+(.*)$/;
 
 /** Voce di elenco: indentazione + marker + almeno uno spazio. Lo spazio
@@ -80,14 +79,12 @@ const BULLET = /^(\s*)[-*+](\s+)/;
 const BULLET_GLYPH = '•';
 
 /**
- * Testo reso e span di stile a partire dal markdown grezzo.
- *
  * Due livelli, e l'ordine fra loro non è negoziabile: il blocco decide se
  * l'inline gira o è sospeso. Dentro un fence `**` e i backtick sono contenuto,
  * non marcatura — una regex per riga non potrebbe saperlo, perché il fence ha
  * stato multi-riga.
  *
- * Fuori scope per scelta (T75): tabelle — l'inline ci gira sopra come ovunque,
+ * Fuori scope per scelta: tabelle — l'inline ci gira sopra come ovunque,
  * ma le colonne non vengono allineate — corsivo e link.
  */
 export function parseMarkdown(src: string): Rendered {
@@ -107,7 +104,7 @@ export function parseMarkdown(src: string): Rendered {
 
   for (const line of src.split('\n')) {
     if (FENCE.test(line)) {
-      // D2 — il delimitatore è un marker quanto `**` e `#`, quindi sparisce
+      // Il delimitatore è un marker quanto `**` e `#`, quindi sparisce
       // come gli altri: il confine del blocco lo porta il colore uniforme.
       // Conseguenza contabile: due righe in meno per fence nel totale che
       // alimenta il contatore `righe N-M di T`.
@@ -193,7 +190,6 @@ function scanInline(src: string, base: SpanKind | null): { text: string; spans: 
         i = close + n;
         continue;
       }
-      // Non si chiude entro la riga: i backtick sono testo.
       text += src.slice(i, i + n);
       i += n;
       continue;

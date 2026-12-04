@@ -1,4 +1,4 @@
-// T162 — i campi DERIVATI del sidecar: cosa scrivere in `title`/`model` e
+// I campi DERIVATI del sidecar: cosa scrivere in `title`/`model` e
 // quando scriverlo.
 //
 // Esiste perché compass ha bisogno del titolo di una conversazione e non può
@@ -26,10 +26,9 @@ import { appendSessionMeta } from './task-index.js';
  * Cap del titolo scritto nel sidecar, in CODE POINT.
  *
  * È il `LABEL_MAX` del lettore (compass): oltre, Pango ellissizza comunque, e
- * il file non deve portare una stringa che nessuno mostrerà per intero. Misura
- * del preflight: col primo prompt come titolo il massimo osservato era 1.367
- * caratteri, 36 conversazioni su 604 sopra 120, p90 a 61 — il cap morde su una
- * minoranza e non tocca il caso normale.
+ * il file non deve portare una stringa che nessuno mostrerà per intero. Col
+ * primo prompt come titolo il cap morde su una minoranza delle conversazioni e
+ * non tocca il caso normale.
  *
  * In code point e non in code unit perché il taglio va fatto senza spezzare una
  * coppia surrogata: un'emoji tagliata a metà lascia nel file un surrogato
@@ -93,7 +92,7 @@ export interface SidecarGap {
  * Tre cose che non producono un append, e nessuna delle tre è un errore:
  *  - una pinnata STALE (il transcript non c'è più) — nessuna `Session`, quindi
  *    nessun valore da cui derivare;
- *  - un titolo derivato VUOTO — è l'assenza di P1, e appenderlo scriverebbe la
+ *  - un titolo derivato VUOTO — è un'assenza, e appenderlo scriverebbe la
  *    cancellazione di un campo che nessuno ha chiesto di cancellare;
  *  - un modello non riconducibile a un alias (`''` o fuori famiglia) — chi
  *    riprende cadrà sulla propria cascata, che è meglio di un alias inventato.
@@ -121,7 +120,7 @@ export function sidecarGaps(input: SidecarGapInput): SidecarGap[] {
   const out: SidecarGap[] = [];
   for (const sessionId of pinned.keys()) {
     const session = byId.get(sessionId);
-    if (!session) continue; // pinnata stale: niente da cui derivare
+    if (!session) continue;
     const gap: SidecarGap = { sessionId };
 
     const title = sidecarTitle(session, core, bindings.get(sessionId) ?? null);

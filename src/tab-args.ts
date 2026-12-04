@@ -1,11 +1,11 @@
-// T176 — gli ARGOMENTI di `deck-run`: lettura dell'argv e validazione.
+// Gli ARGOMENTI di `deck-run`: lettura dell'argv e validazione.
 //
 // `deck-run` è il primitive di spawn del deck, UI-agnostico: lo lanciano il deck
-// TUI, compass (la ripresa di una pinnata) e chi lo invoca a mano. Fino a T176
-// era uno script bash; da T176 la composizione è TypeScript per Linux e Windows,
-// e `scripts/deck-run` resta allo stesso path come shim di una riga (D1
-// preflight): compass lo risolve come `<cli>/../scripts/deck-run` e ne
-// controlla l'eseguibilità, e `test/deck-run.test.ts` lo lancia a scatola chiusa.
+// TUI, compass (la ripresa di una pinnata) e chi lo invoca a mano. La
+// composizione è TypeScript per Linux e Windows, e `scripts/deck-run` resta allo
+// stesso path come shim di una riga: compass lo risolve come
+// `<cli>/../scripts/deck-run` e ne controlla l'eseguibilità, e
+// `test/deck-run.test.ts` lo lancia a scatola chiusa.
 //
 // Quattro assi ORTOGONALI, da non confondere fra loro:
 //   binding task   <TaskID> ..... --no-task
@@ -13,11 +13,11 @@
 //   prompt         --prompt-kind none|recap|… | --prompt <testo>
 //   modello        --model fable|opus|sonnet|haiku
 // Fuori dai quattro, e volutamente non un asse: --new-window, che cambia SOLO
-// dove nasce la tab (finestra nuova invece della finestra attiva), e --orchestrator
-// (T220), che dice alla conversazione quale orchestrator l'ha aperta.
+// dove nasce la tab (finestra nuova invece della finestra attiva), e --orchestrator,
+// che dice alla conversazione quale orchestrator l'ha aperta.
 //
 // Modulo PURO: argv in ingresso, richiesta o errore d'uso in uscita. Le regole e
-// i messaggi sono quelli dello script bash, parola per parola: il gate di parità
+// i messaggi sono fissati parola per parola: il gate di parità
 // su Linux (`test/deck-run.test.ts`) li asserisce sullo stderr.
 import type { PromptKind } from './spawn-catalog.js';
 
@@ -35,7 +35,7 @@ export const PROMPT_KINDS: readonly PromptKind[] = [
 ];
 
 /** La richiesta di spawn, già validata. Le stringhe vuote valgono «flag non
- *  passato», come nello script: `--resume ''` non è una ripresa. */
+ *  passato»: `--resume ''` non è una ripresa. */
 export interface TabRequest {
   /** TaskID, vuoto con `--no-task`. */
   task: string;
@@ -48,7 +48,7 @@ export interface TabRequest {
   /** Vuoto = flag non passato: con `--no-task` il kind implicito è legittimo
    *  (nessun prompt), quello chiesto è un errore d'uso. */
   promptKind: string;
-  /** T117 — il prompt letterale. Vuoto NON basta a dire «non passato»:
+  /** Il prompt letterale. Vuoto NON basta a dire «non passato»:
    *  `--prompt ''` è una richiesta legittima (nessun prompt, deciso da chi ha
    *  svuotato il campo), quindi la presenza del flag sta in `promptGiven`. */
   promptText: string;
@@ -56,17 +56,17 @@ export interface TabRequest {
   /** Vuoto = flag non passato: la cascata (env, catalogo, default) si risolve
    *  nella composizione. */
   model: string;
-  /** T220 — l'id del perimetro orchestrabile dell'orchestrator che apre la conversazione (`T197`), vuoto
+  /** L'id del perimetro orchestrabile dell'orchestrator che apre la conversazione (`T<numero>`), vuoto
    *  se nessun orchestrator l'ha chiesta. Diventa `LOOM_ORCHESTRATOR` nella sessione
    *  (`memberOrchestrator`). */
   orchestrator: string;
 }
 
 /**
- * T220/P3 — l'orchestrator che la conversazione riceve come `LOOM_ORCHESTRATOR`: quello
+ * L'orchestrator che la conversazione riceve come `LOOM_ORCHESTRATOR`: quello
  * dichiarato, tranne quando la conversazione aperta È un orchestrator (kind `orchestrator`).
  *
- * Il successore di un orchestrator (T221, passaggio di consegne) è un orchestrator, non un
+ * Il successore di un orchestrator (passaggio di consegne) è un orchestrator, non un
  * membro: con `LOOM_ORCHESTRATOR` si vedrebbe negare `AskUserQuestion` e leggerebbe una
  * riga dell'organigramma falsa. La dichiarazione si scarta e non si rifiuta,
  * perché l'orchestrator si dichiara a ogni spawn per regola generale e un rifiuto
@@ -86,7 +86,7 @@ export interface UsageError {
   lines: string[];
 }
 
-/** T217 — la richiesta dell'uso (`-h`, `--help`): l'uso su stdout e uscita 0,
+/** La richiesta dell'uso (`-h`, `--help`): l'uso su stdout e uscita 0,
  *  come negli altri comandi del deck. Non è un errore, quindi non è una
  *  `UsageError`: la differenza è lo stream e il codice d'uscita. */
 export interface HelpRequest {
@@ -131,7 +131,6 @@ export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <k
                  esportato come LOOM_ORCHESTRATOR. Ignorato con --prompt-kind orchestrator,
                  perché la conversazione è a sua volta un orchestrator`;
 
-/** I flag che portano un valore, nel campo della richiesta che lo riceve. */
 const VALUED: Readonly<Record<string, keyof TabRequest>> = {
   '--model': 'model',
   '--title-note': 'titleNote',
@@ -154,14 +153,14 @@ function usageError(...lines: string[]): UsageError {
  * un argomento che non è un flag noto è il TaskID se il TaskID non c'è ancora,
  * altrimenti un errore.
  *
- * T217 — `-h` e `--help` chiedono l'uso in qualunque posizione, e un argomento
+ * `-h` e `--help` chiedono l'uso in qualunque posizione, e un argomento
  * che comincia con `-` e non è un flag noto è un'opzione ignota, mai il TaskID:
- * fino a T217 `deck-run --help` apriva una conversazione vera sulla «task»
+ * altrimenti `deck-run --help` aprirebbe una conversazione vera sulla «task»
  * `--help`. Il valore di un flag resta un valore anche quando comincia con `-`
  * (`--prompt --help` è il prompt «--help»), perché lo consuma il flag prima che
  * il ciclo lo guardi come argomento.
  *
- * L'ordine delle validazioni è quello dello script, perché è l'ordine in cui un
+ * L'ordine delle validazioni conta: è l'ordine in cui un
  * chiamante riceve i messaggi quando più regole sono violate insieme.
  */
 export function parseTabArgs(argv: readonly string[]): TabRequest | UsageError | HelpRequest {
@@ -228,13 +227,13 @@ export function parseTabArgs(argv: readonly string[]): TabRequest | UsageError |
   }
   // Ogni prompt del catalogo nomina il TaskID: senza task produrrebbe un
   // comando monco (`/loom-works:run-task ` con l'id vuoto). Il testo letterale
-  // invece è ammesso con `--no-task` (T134/D9): non ha una task da nominare.
+  // invece è ammesso con `--no-task`: non ha una task da nominare.
   if (req.noTask && req.promptKind) {
     return usageError(
       '--prompt-kind richiede una task: una sessione --no-task non ha prompt iniziale',
     );
   }
-  // T220 — l'orchestrator è un id di task: il valore entra nella riga in-tab e
+  // L'orchestrator è un id di task: il valore entra nella riga in-tab e
   // nell'env di ogni processo della sessione, e un testo libero lì sarebbe una
   // riga dell'organigramma che nomina qualunque cosa.
   if (req.orchestrator && !/^T\d+$/.test(req.orchestrator)) {

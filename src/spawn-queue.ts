@@ -1,9 +1,9 @@
-// T229 — la CODA degli spawn chiesti da una conversazione quando la finestra in
+// La CODA degli spawn chiesti da una conversazione quando la finestra in
 // focus non è del progetto.
 //
-// Prima di T229 il `no` di `ProjectFocused` era un rifiuto (T198): chi aveva
-// chiesto lo spawn — spesso un orchestrator — restava fermo finché l'utente non
-// portava davanti la finestra e non chiedeva di nuovo. Ora la richiesta resta
+// Un rifiuto sul `no` di `ProjectFocused` lascerebbe fermo chi ha chiesto lo
+// spawn — spesso un orchestrator — finché l'utente non porta davanti la finestra
+// e non chiede di nuovo. La richiesta resta quindi
 // qui, compass mostra una notifica col bottone «Vai», e la tab nasce quando una
 // finestra del progetto torna in focus. Il focus lo porta l'utente, mai il
 // deck: uno spostamento deciso da un agente, in un momento che l'utente non
@@ -13,31 +13,31 @@
 //   1. messa in coda — il `sessionId` si sceglie qui, e la risposta al client
 //      lo porta subito, con l'ora di scadenza (`QueuedSpawn`);
 //   2. attesa — un `gdbus call` ad `AwaitProjectFocus` di compass per
-//      richiesta, che risponde al ritorno del focus (P2 preflight);
+//      richiesta, che risponde al ritorno del focus;
 //   3. apertura — al primo `si` tutte le richieste in coda diventano pronte e
 //      si aprono una dopo l'altra in ordine d'arrivo, ciascuna dopo l'annuncio
 //      della precedente; prima di ognuna `ProjectFocused` di nuovo, e se
-//      l'utente è già andato via le restanti tornano in attesa (P4);
-//   4. fine — scadenza a 30 minuti (D1) o attesa caduta: la richiesta muore
+//      l'utente è già andato via le restanti tornano in attesa;
+//   4. fine — scadenza a 30 minuti o attesa caduta: la richiesta muore
 //      con una nota e una notifica del deck, e nessuna tab nasce. Una tab non
 //      si apre MAI alla cieca dopo un `no`.
 //
-// Nessuna traccia su disco (P5, P6): la coda vive nella memoria del deck e
+// Nessuna traccia su disco: la coda vive nella memoria del deck e
 // muore con lui, e il binding nel sidecar lo scrive lo spawn vero, insieme alla
 // tab. Una richiesta che muore in coda non lascia una conversazione della task
 // senza transcript.
 //
-// T234 — lo schermo bloccato. Con lo schermo bloccato lo shell spegne compass,
+// Con lo schermo bloccato lo shell spegne compass,
 // e nessuno risponde ad `AwaitProjectFocus`. Una richiesta nata a schermo
 // bloccato (`enqueue` con `locked`), o in coda quando lo schermo si blocca
 // (`interrotta` di compass, oppure il blocco fra il ritorno del focus e
 // l'apertura), aspetta lo sblocco in un terzo stato, `locked`: un `gdbus
-// wait` sul nome di compass (`awaitCompassBack`, P3 preflight). Al ritorno di
-// compass la richiesta torna ad aspettare il focus come ogni altra (D1):
+// wait` sul nome di compass (`awaitCompassBack`). Al ritorno di
+// compass la richiesta torna ad aspettare il focus come ogni altra:
 // finestra del progetto in focus, la tab nasce subito; altra finestra, compass
-// mostra «Vai». La scadenza resta quella della richiesta (D2): il blocco non
+// mostra «Vai». La scadenza resta quella della richiesta: il blocco non
 // ferma l'orologio. Un `interrotta` a schermo sbloccato — `compass reload` —
-// resta la morte della richiesta di T229 (D3).
+// resta la morte della richiesta.
 //
 // Le dipendenze arrivano come funzioni (`SpawnQueueDeps`): il test esegue la
 // coda intera con compass, shell, orologio e spawn finti.
@@ -48,7 +48,7 @@ import type { CompassBack } from './screen-lock.js';
 import type { SpawnReply, SpawnRequest } from './spawn-endpoint.js';
 import { refuseReason, WINDOW_CHECK_TIMEOUT_S, type WindowCheck } from './window-check.js';
 
-/** D1 preflight — quanto vive una richiesta in coda. Una tab che nasce ore
+/** Quanto vive una richiesta in coda. Una tab che nasce ore
  *  dopo prende la tastiera in un momento che l'utente non ha scelto: trenta
  *  minuti coprono un cambio di finestra o una pausa breve. */
 export const QUEUE_TTL_MS = 30 * 60 * 1000;
@@ -57,8 +57,8 @@ export const QUEUE_TTL_MS = 30 * 60 * 1000;
  * Quanto la messa in coda aspetta una risposta immediata di
  * `AwaitProjectFocus` prima di rispondere «in coda» al client.
  *
- * Un compass più vecchio di T229 risponde subito `UnknownMethod`, e la
- * richiesta va rifiutata come in T198 (P2 preflight): senza il metodo nessuno
+ * Un compass senza `AwaitProjectFocus` risponde subito `UnknownMethod`, e la
+ * richiesta va rifiutata: senza il metodo nessuno
  * la sveglierebbe. La soglia è quella di `ProjectFocused`, appena chiamato
  * sullo stesso compass: un compass che non risponde a un metodo ignoto entro
  * lì non avrebbe risposto nemmeno al controllo. Il client aspetta la risposta
@@ -66,14 +66,13 @@ export const QUEUE_TTL_MS = 30 * 60 * 1000;
  */
 export const AWAIT_PROBE_MS = WINDOW_CHECK_TIMEOUT_S * 1000;
 
-/** Il titolo delle notifiche del deck sulla coda. */
 export const QUEUE_NOTIFY_TITLE = 'loom-deck · spawn in coda';
 
-/** T234 — perché una richiesta entra in coda: la finestra in focus non è del
- *  progetto (T229), oppure lo schermo è bloccato con compass spento. */
+/** Perché una richiesta entra in coda: la finestra in focus non è del
+ *  progetto, oppure lo schermo è bloccato con compass spento. */
 export type QueueCause = 'focus' | 'locked';
 
-/** T234 — l'anticipo con cui la fine di `gdbus wait` vale come scadenza.
+/** L'anticipo con cui la fine di `gdbus wait` vale come scadenza.
  *  `gdbus` conta in secondi interi e può uscire poco prima dell'istante
  *  esatto: un'attesa dello sblocco finita a ridosso della scadenza è la
  *  scadenza, non un canale caduto. */
@@ -92,13 +91,13 @@ export interface SpawnQueueDeps {
     deadlineS: number,
     onResult: (r: CompassReply) => void,
   ) => () => void;
-  /** `ProjectFocused` di nuovo, prima di ogni apertura (P4 preflight). */
+  /** `ProjectFocused` di nuovo, prima di ogni apertura. */
   recheck: () => Promise<WindowCheck>;
-  /** T234 — lo schermo è bloccato con compass abilitato? Chiesto allo shell
+  /** Lo schermo è bloccato con compass abilitato? Chiesto allo shell
    *  quando compass è appena sparito, ripetuto oltre la finestra in cui lo
    *  shell non dichiara ancora il blocco (`screenLockedSettled`). */
   screenLocked: () => Promise<boolean>;
-  /** T234 — aspetta il ritorno di compass sul bus, cioè lo sblocco, per
+  /** Aspetta il ritorno di compass sul bus, cioè lo sblocco, per
    *  `deadlineS` secondi al massimo: consegna l'esito una volta sola, e
    *  ritorna la funzione che interrompe l'attesa (`awaitCompassBack`). */
   awaitCompass: (deadlineS: number, onResult: (r: CompassBack) => void) => () => void;
@@ -125,8 +124,8 @@ interface Item {
   expiresAtMs: number;
   label: string;
   /** `waiting`: un'attesa ad `AwaitProjectFocus` è aperta; `ready`: il focus
-   *  è arrivato, la richiesta aspetta il suo turno di apertura; `locked`
-   *  (T234): lo schermo è bloccato, un'attesa del ritorno di compass è
+   *  è arrivato, la richiesta aspetta il suo turno di apertura; `locked`:
+   *  lo schermo è bloccato, un'attesa del ritorno di compass è
    *  aperta. */
   state: 'waiting' | 'ready' | 'locked';
   /** La generazione dell'attesa in corso. Ogni attesa lanciata o interrotta
@@ -154,7 +153,7 @@ export function clockOf(ms: number): string {
 
 /**
  * Il motivo del rifiuto quando l'attesa non parte: la risposta immediata di
- * `AwaitProjectFocus` non è `si`. Comincia col motivo di T198, che porta
+ * `AwaitProjectFocus` non è `si`. Comincia col motivo di `refuseReason`, che porta
  * l'istruzione per l'utente, e dice perché la coda non c'è.
  */
 export function queueRefusal(r: CompassReply, projectId: string): string {
@@ -185,7 +184,7 @@ export class SpawnQueue {
   private seq = 0;
   private draining = false;
   private stopped = false;
-  /** T234 — la domanda allo shell in corso: N richieste interrotte dallo
+  /** La domanda allo shell in corso: N richieste interrotte dallo
    *  stesso blocco ne fanno una sola. */
   private lockProbe: Promise<boolean> | null = null;
   private readonly now: () => number;
@@ -208,7 +207,7 @@ export class SpawnQueue {
   /**
    * Mette in coda una richiesta già pianificata, a cui `ProjectFocused` ha
    * appena risposto `no` (`cause` = `focus`), o arrivata a schermo bloccato
-   * (`locked`, T234). → la risposta al client: «in coda» col `sessionId` e la
+   * (`locked`). → la risposta al client: «in coda» col `sessionId` e la
    * scadenza, oppure il rifiuto se l'attesa non può partire.
    */
   async enqueue(req: SpawnRequest, plan: OkPlan, cause: QueueCause = 'focus'): Promise<SpawnReply> {
@@ -246,10 +245,10 @@ export class SpawnQueue {
     );
   }
 
-  /** T234 — la richiesta nata a schermo bloccato: nessuna sonda di
+  /** La richiesta nata a schermo bloccato: nessuna sonda di
    *  `AwaitProjectFocus`, che con compass spento risponderebbe
    *  `ServiceUnknown`, ma l'attesa del ritorno di compass. Nessuna notifica:
-   *  compass, che la mostrerebbe, è spento (D1). */
+   *  compass, che la mostrerebbe, è spento. */
   private enqueueLocked(item: Item, projectId: string): SpawnReply {
     item.state = 'locked';
     this.items.push(item);
@@ -266,7 +265,7 @@ export class SpawnQueue {
   }
 
   /** Il deck si chiude: ogni attesa si interrompe, e compass ritira le sue
-   *  notifiche. Nessuna notifica del deck: la coda muore col deck (P6). */
+   *  notifiche. Nessuna notifica del deck: la coda muore col deck. */
   stop(): void {
     this.stopped = true;
     for (const item of this.items) this.interrupt(item);
@@ -304,7 +303,7 @@ export class SpawnQueue {
     });
   }
 
-  /** T234 — apre l'attesa del ritorno di compass, con la scadenza che resta
+  /** Apre l'attesa del ritorno di compass, con la scadenza che resta
    *  alla richiesta. */
   private launchLocked(item: Item): void {
     const gen = ++item.gen;
@@ -315,7 +314,7 @@ export class SpawnQueue {
     });
   }
 
-  /** T234 — la fine dell'attesa dello sblocco. compass è tornato: la richiesta
+  /** La fine dell'attesa dello sblocco. compass è tornato: la richiesta
    *  aspetta il focus come ogni altra, e `AwaitProjectFocus` risponde subito
    *  `si` se la finestra in focus è già del progetto. */
   private onCompass(item: Item, r: CompassBack): void {
@@ -337,7 +336,7 @@ export class SpawnQueue {
     this.drop(item, `attesa dello sblocco caduta: ${r.unreachable}`);
   }
 
-  /** T234 — lo schermo è bloccato con compass abilitato? Una domanda sola per
+  /** Lo schermo è bloccato con compass abilitato? Una domanda sola per
    *  quante richieste la chiedono insieme. */
   private lockedNow(): Promise<boolean> {
     if (this.lockProbe === null) {
@@ -351,9 +350,9 @@ export class SpawnQueue {
     return this.lockProbe;
   }
 
-  /** T234 — `interrotta` su una richiesta che aspettava il focus: compass si è
-   *  spento. Se lo schermo è bloccato la richiesta aspetta lo sblocco (D3),
-   *  altrimenti muore come in T229 — un `compass reload`. */
+  /** `interrotta` su una richiesta che aspettava il focus: compass si è
+   *  spento. Se lo schermo è bloccato la richiesta aspetta lo sblocco,
+   *  altrimenti muore — un `compass reload`. */
   private async compassGone(item: Item, r: CompassReply): Promise<void> {
     const gen = item.gen;
     const locked = await this.lockedNow();
@@ -367,7 +366,6 @@ export class SpawnQueue {
     this.lock(item);
   }
 
-  /** T234 — la richiesta passa ad aspettare lo sblocco, con una nota. */
   private lock(item: Item): void {
     this.interrupt(item);
     item.state = 'locked';
@@ -390,7 +388,7 @@ export class SpawnQueue {
       this.focusArrived();
       return;
     }
-    // T234 — compass si è spento durante l'attesa: il blocco dello schermo, o
+    // Compass si è spento durante l'attesa: il blocco dello schermo, o
     // un ricaricamento. Lo dice lo shell.
     if ('word' in r && r.word === 'interrotta' && this.now() < item.expiresAtMs) {
       void this.compassGone(item, r);
@@ -406,7 +404,7 @@ export class SpawnQueue {
   }
 
   /** Il focus è del progetto: TUTTE le richieste in coda diventano pronte, non
-   *  solo quella la cui attesa ha risposto (P4) — aspettano la stessa cosa,
+   *  solo quella la cui attesa ha risposto — aspettano la stessa cosa,
    *  e così l'ordine d'apertura resta quello d'arrivo. Le attese ancora
    *  aperte si interrompono: compass le avrebbe chiuse allo stesso focus. */
   private focusArrived(): void {
@@ -439,8 +437,8 @@ export class SpawnQueue {
           break;
         }
         if ('warning' in check || 'locked' in check) {
-          // T234 — lo schermo si è bloccato fra il ritorno del focus e
-          // l'apertura (D3): le pronte aspettano lo sblocco. Un avviso si
+          // Lo schermo si è bloccato fra il ritorno del focus e
+          // l'apertura: le pronte aspettano lo sblocco. Un avviso si
           // riguarda con lo shell oltre la finestra in cui il blocco non è
           // ancora dichiarato: compass c'era un attimo fa.
           const locked = 'locked' in check || (await this.lockedNow());
@@ -475,8 +473,6 @@ export class SpawnQueue {
     }
   }
 
-  /** Le richieste pronte tornano ad aspettare il focus, con la scadenza che
-   *  resta a ciascuna. */
   private rewait(): void {
     const projectId = this.deps.projectId();
     for (const item of this.items.filter((i) => i.state === 'ready')) {
@@ -494,15 +490,12 @@ export class SpawnQueue {
     this.items = this.items.filter((i) => i !== item);
   }
 
-  /** La scadenza: nessuna tab, una nota e una notifica (D1). */
   private expire(item: Item): void {
     this.remove(item);
     this.deps.note(`⌛ ${item.label} scaduta in coda: nessuna tab aperta`);
     this.deps.notify(QUEUE_NOTIFY_TITLE, `${this.deps.name()}: ${item.label} scaduto dopo ${this.ttlMinutes()} min in coda — nessuna tab aperta`);
   }
 
-  /** Una fine diversa dalla scadenza: nessuna tab, il motivo in nota e in
-   *  notifica (P2 preflight). */
   private drop(item: Item, why: string): void {
     this.remove(item);
     this.deps.note(`⚠ ${item.label} tolto dalla coda: ${why}`);
@@ -514,8 +507,8 @@ export class SpawnQueue {
   }
 }
 
-/** La risposta «in coda» al client: il ramo `ok: false` col campo `queued`
- *  (T229), il motivo secondo la causa. */
+/** La risposta «in coda» al client: il ramo `ok: false` col campo `queued`,
+ *  il motivo secondo la causa. */
 function queuedReply(item: Item, reason: string): SpawnReply {
   const { req, plan } = item;
   return {

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-// T177 — LIVENESS SU WINDOWS: il gemello di `/proc/<pid>/stat` dove `/proc` non
+// LIVENESS SU WINDOWS: il gemello di `/proc/<pid>/stat` dove `/proc` non
 // esiste.
 //
 // Il registro di Claude Code (`~/.claude/sessions/<pid>.json`) è lo stesso su
@@ -17,11 +17,11 @@ import { promisify } from 'node:util';
 // - L'ESISTENZA si chiede a Node (`process.kill(pid, 0)`), senza sottoprocessi,
 //   a ogni giro del poll e per ogni pid.
 // - L'ORA DI AVVIO Node non la sa: la chiede `Get-Process` a PowerShell, e un
-//   lancio di PowerShell costa quasi un secondo. A ogni giro del poll (1,5 s)
+//   lancio di PowerShell dura quasi quanto un giro del poll: a ogni giro
 //   sarebbe un processo sempre in piedi. La si chiede quindi UNA volta per
 //   coppia pid + `procStart`, in una query sola per tutte le coppie nuove del
 //   giro, asincrona: un sottoprocesso sincrono in un hook ferma Ink, e su
-//   Windows ogni spawn si paga in centinaia di millisecondi.
+//   Windows ogni spawn costa molto più che su Linux.
 //
 // Il verdetto di una coppia verificata resta finché il pid esiste. Una coppia
 // morta resta morta per sempre: il processo che l'ha scritta è finito, e un pid
@@ -140,11 +140,11 @@ const pairKey = (p: LivePair): string => `${p.pid}:${p.procStart}`;
  * da un giro del poll all'altro.
  *
  * Una coppia mai verificata vale VIVA finché il pid esiste, fino all'esito
- * della query. Su Windows la query costa quasi un secondo, quindi la coppia
+ * della query. Su Windows la query non è istantanea, quindi la coppia
  * provvisoria c'è a ogni avvio del deck e a ogni conversazione nuova. Le due
- * direzioni d'errore non costano uguale: una morta creduta viva per un secondo
- * è un `CANC` rifiutato o una marca `live` che la convergenza ritira, una viva
- * creduta morta è un `CANC` che toglie il transcript a una conversazione
+ * direzioni d'errore non costano uguale: una morta creduta viva per la durata
+ * della query è un `CANC` rifiutato o una marca `live` che la convergenza ritira,
+ * una viva creduta morta è un `CANC` che toglie il transcript a una conversazione
  * aperta, o un restore che la riapre in una seconda tab. Lo stesso vale quando
  * la query fallisce: la liveness scende alla sola esistenza del pid, e si
  * riprova dopo `RETRY_MS`.

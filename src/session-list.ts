@@ -1,31 +1,28 @@
-// T133 — Assemblaggio della lista sessioni: UNA lista sola, le figlie del parent
+// Assemblaggio della lista sessioni: UNA lista sola, le figlie del parent
 // selezionato nell'ordine di `compareSessions`. Il pin è un ATTRIBUTO della riga (glifo, vista
 // dedicata), non una posizione privilegiata.
-// Modulo PURO: nessun import da ink/react, nessun I/O → testabile senza terminale
-// (il pacchetto non ha infrastruttura TUI di test, solo unit sui core puri).
+// Modulo PURO: nessun import da ink/react, nessun I/O → testabile senza terminale.
 //
-// Invarianti (decisioni congelate al preflight T133):
-//  - D1/D3: una forma sola di lista qualunque sia il parent, vista «tutte»
+// Invarianti:
+//  - una forma sola di lista qualunque sia il parent, vista «tutte»
 //    compresa. Nessun criterio speciale per le righe pinnate: nessun blocco in
-//    cima, nessun ordine proprio, nessuna esenzione dal cap (D6).
-//  - D4: una pinnata compare in lista se e solo se è figlia del parent
+//    cima, nessun ordine proprio, nessuna esenzione dal cap.
+//  - una pinnata compare in lista se e solo se è figlia del parent
 //    selezionato. Le pinnate fuori contesto vivono nella sola vista `📌`.
-//  - D7: le righe pinnate escono in un CAMPO A PARTE (`pinnedRows`), non dentro
+//  - le righe pinnate escono in un CAMPO A PARTE (`pinnedRows`), non dentro
 //    `rows`: il loro insieme è più largo della lista (tutte le sessioni del
 //    progetto più le stale), quindi non è esprimibile come filtro di `rows`.
-//  - D8: `pinnedRows` conserva l'ordine per RANGO di pin desc (ultima pinnata in
-//    cima), dato dal sidecar `session-tasks.jsonl`. È l'unico lettore rimasto del
+//  - `pinnedRows` conserva l'ordine per RANGO di pin desc (ultima pinnata in
+//    cima), dato dal sidecar `session-tasks.jsonl`. È l'unico lettore del
 //    rango.
-//  - D5: una pinnata il cui transcript non esiste più è una riga STALE, presente
+//  - una pinnata il cui transcript non esiste più è una riga STALE, presente
 //    nelle sole `pinnedRows` — navigabile e spinnabile dalla vista `📌`.
-//  - Trap T39: la selezione è KEYED SU sessionId, non su indice posizionale. Le
+//  - la selezione è KEYED SU sessionId, non su indice posizionale. Le
 //    righe a schermo sono quelle della vista attiva, e un indice grezzo
 //    identificherebbe la riga sbagliata al primo cambio di vista o di parent.
 
 import type { Session } from './sessions.js';
 import { cut, termWidth } from './width.js';
-
-// ── T53 · etichetta di riga ────────────────────────────────────────────────
 
 /**
  * Toglie dal titolo il core del progetto (il suo `name`) e tutto ciò che lo
@@ -95,9 +92,9 @@ export function sessionTitle(
   return rest || s.firstPrompt || '';
 }
 
-/** T53 — le due parti dell'etichetta di riga, già troncate a budget. */
+/** Le due parti dell'etichetta di riga, già troncate a budget. */
 export interface RowLabel {
-  /** Nota umana, senza caporali (li mette il render). '' = nessuna nota. */
+  /** Nota umana. '' = nessuna nota. */
   note: string;
   /** Ciò che segue la nota: titolo intatto senza nota, residuo dello strip con
    *  nota. '' = niente da mostrare dopo la nota (caso legittimo). */
@@ -115,12 +112,8 @@ const MIN_NOTE = 14;
  * Come dividere `budget` colonne fra la nota umana e il testo della
  * conversazione, quando ci sono entrambi.
  *
- * `text` arriva GIÀ ripulito da `sessionTitle`: qui non si decide più *cosa*
- * mostrare, solo *quanto*. Prima lo strip del prefisso di progetto avveniva
- * dentro questa funzione e solo sul ramo con nota — asimmetria nata quando il
- * task id non aveva una colonna sua e togliere il core avrebbe lasciato il
- * nulla. Con la riga incolonnata quella premessa è caduta, e tenere due regimi
- * diversi avrebbe reso la colonna titolo larga in un caso e stretta nell'altro.
+ * `text` arriva GIÀ ripulito da `sessionTitle`: qui non si decide *cosa*
+ * mostrare, solo *quanto*.
  *
  * Il budget dà la precedenza alla nota, ma senza affamare il resto: con
  * entrambi presenti la nota cede fino a `MIN_NOTE`, e il resto sparisce del
@@ -129,9 +122,7 @@ const MIN_NOTE = 14;
 export function rowLabel(text: string, note: string | undefined, budget: number): RowLabel {
   if (!note) return { note: '', rest: cut(text, Math.max(0, budget)) };
 
-  // 1 colonna per lo spazio prima del residuo (T150 — la nota non porta più i
-  // caporali « » che decoravano il render, quindi non riserva più le loro 2
-  // colonne).
+  // 1 colonna per lo spazio prima del residuo.
   const rest = text;
   const noteBudget = Math.max(0, budget);
   if (!rest) return { note: cut(note, noteBudget), rest: '' };
@@ -161,15 +152,15 @@ export interface AssembledList {
   /** La lista: figlie del parent selezionato, ordine di `compareSessions`, cap applicato. Le
    *  pinnate che appartengono al parent ci stanno dentro come le altre. */
   rows: SessionRow[];
-  /** D7 — tutte le pinnate del progetto, ordine rango desc, stale comprese. Fuori
+  /** Tutte le pinnate del progetto, ordine rango desc, stale comprese. Fuori
    *  da `rows` perché il loro insieme è più largo della lista: la vista `📌` legge
    *  questo campo invece di filtrare le righe. */
   pinnedRows: SessionRow[];
   /** Figlie del parent, PRIMA del cap. */
   contextTotal: number;
-  /** T100 — le troncate dal cap, come righe e non come solo numero: il contatore
-   *  `+N più vecchie` è diventato una vista, e una vista ha bisogno delle righe.
-   *  D6 — nessuna esenzione: anche una pinnata vecchia cade qui dentro. */
+  /** Le troncate dal cap, come righe e non come solo numero: il contatore
+   *  `+N più vecchie` è una vista, e una vista ha bisogno delle righe.
+   *  Nessuna esenzione: anche una pinnata vecchia cade qui dentro. */
   overflowRows: SessionRow[];
 }
 
@@ -195,7 +186,7 @@ export function assembleSessionList(
   // stale.
   const byId = new Map(allSessions.map((s) => [s.sessionId, s]));
   const pinnedRows: SessionRow[] = [...pinned.entries()]
-    .sort((a, b) => b[1] - a[1]) // rango desc → ultima pinnata in cima (D8)
+    .sort((a, b) => b[1] - a[1]) // rango desc → ultima pinnata in cima
     .map(([id]) => {
       const session = byId.get(id);
       return session
@@ -206,7 +197,6 @@ export function assembleSessionList(
   return { rows, pinnedRows, contextTotal: childSessions.length, overflowRows };
 }
 
-/** Primo id della lista; null = lista senza righe. */
 export function firstSelectableId(rows: SessionRow[]): string | null {
   return rows[0]?.sessionId ?? null;
 }
@@ -232,7 +222,7 @@ export function moveSelection(
 }
 
 /**
- * T57 — id su cui atterrare quando la riga `sessionId` sta per USCIRE dalla
+ * Id su cui atterrare quando la riga `sessionId` sta per USCIRE dalla
  * lista (riassegnata a un'altra task): la SUCCESSIVA, o la precedente se era
  * l'ultima, null se era l'unica.
  *
@@ -242,7 +232,7 @@ export function moveSelection(
  * riscrivere il sidecar — dopo, la riga non c'è più e il vicino non è
  * calcolabile.
  *
- * T133 D12 — stesso servizio per l'unpin dentro la vista `📌`, dove spinnare fa
+ * Stesso servizio per l'unpin dentro la vista `📌`, dove spinnare fa
  * uscire la riga. Nella lista principale non serve: lì una pinnata è in lista
  * perché è figlia del parent, e spinnarla non la fa uscire.
  */

@@ -1,13 +1,10 @@
-// T117 — il testo dei prompt iniziali, letto dal file dati che il deck CONDIVIDE
+// Il testo dei prompt iniziali, letto dal file dati che il deck CONDIVIDE
 // con `deck-run`.
 //
-// Fino a T116 il catalogo era un `case` dentro `deck-run` e il deck non ne aveva
-// mai visto una stringa: passava un simbolo (`--prompt-kind`) e il testo restava
-// dall'altra parte. Un campo che MOSTRA il prompt prima dello spawn rompe quella
-// divisione — per mostrarlo bisogna averlo — e le due strade erano ricopiare il
-// catalogo qui (seconda scrittura delle stesse regole, divergente alla prima
-// voce aggiunta da una parte sola) oppure spostarlo in un dato che entrambi
-// leggono. È la seconda.
+// Un campo che MOSTRA il prompt prima dello spawn ha bisogno del testo — per
+// mostrarlo bisogna averlo — e ricopiare il catalogo qui sarebbe una seconda
+// scrittura delle stesse regole, divergente alla prima voce aggiunta da una
+// parte sola: per questo il catalogo è un dato che entrambi leggono.
 //
 // Il file sta in `scripts/`, sibling di `deck-run`, e non in `src/`: la cartella
 // è già dentro `files` di package.json, quindi viene pubblicata as-is su npm,
@@ -28,7 +25,7 @@ export const PROMPT_CATALOG = join(
 );
 
 /** Una riga del catalogo: template sempre presente, modello opzionale — una
- *  riga a due colonne (pre-T152, o un kind fuori catalogo) resta leggibile. */
+ *  riga a due colonne resta leggibile. */
 export interface CatalogEntry {
   template: string;
   model?: ModelKind;
@@ -46,9 +43,8 @@ export interface CatalogEntry {
  * Il taglio è su DUE tab, non uno: il primo separa il kind, l'ultimo separa un
  * modello opzionale in coda — così una riga a due colonne (nessun secondo tab)
  * lascia il template intatto. Un valore in terza colonna che non è un
- * `ModelKind` viene scartato come se la colonna non ci fosse (P2 preflight
- * T152): il chiamante cade sul proprio default, stesso esito bash del `case`
- * di `deck-run` che degrada un modello ignoto.
+ * `ModelKind` viene scartato come se la colonna non ci fosse: il chiamante
+ * cade sul proprio default.
  */
 export function loadPromptCatalog(path: string = PROMPT_CATALOG): Map<string, CatalogEntry> {
   const out = new Map<string, CatalogEntry>();

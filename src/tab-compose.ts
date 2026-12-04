@@ -1,8 +1,8 @@
-// T176 — la COMPOSIZIONE di una tab di conversazione: dai quattro assi di
+// La COMPOSIZIONE di una tab di conversazione: dai quattro assi di
 // `deck-run` (`tab-args.ts`) a titolo, flag di `claude`, env di sessione e
 // comando in-tab.
 //
-// Un composer solo per Linux e Windows (D1 preflight). Cambia per piattaforma
+// Un composer solo per Linux e Windows. Cambia per piattaforma
 // solo CHI riceve il risultato: su Linux una riga per `bash -lc` dentro una tab
 // Ptyxis, su Windows l'argv di `claude` in una variabile d'ambiente letta dal
 // wrapper della tab (`windows-terminal.ts`). Titolo, modello, permission mode e
@@ -20,7 +20,6 @@ import { shellQuote } from './spawn.js';
 import { memberOrchestrator, type TabRequest } from './tab-args.js';
 import { twinTitle } from './twin-title.js';
 
-/** Gli ingressi della composizione oltre alla richiesta. */
 export interface ComposeContext {
   env: Readonly<Record<string, string | undefined>>;
   /** `.claude/loom-works.json` della project root, già parsato; `null` se il
@@ -30,7 +29,7 @@ export interface ComposeContext {
   /** Il path del catalogo, per l'avviso quando manca. */
   catalogPath: string;
   platform: NodeJS.Platform;
-  /** T182 — i nomi chiesti con `--name` dalle conversazioni vive
+  /** I nomi chiesti con `--name` dalle conversazioni vive
    *  (`liveRequestedNames`): decidono il carattere del gemello in coda al
    *  titolo. Assente = nessuna conversazione viva, titolo base. */
   liveRequestedNames?: readonly string[];
@@ -43,7 +42,7 @@ export interface TabPlan {
   /** Gli argomenti di `claude`, nome del comando escluso. */
   claudeArgs: string[];
   /** Le env che legano la sessione: `LOOM_TASK` sul ramo bound, `LOOM_ORCHESTRATOR`
-   *  quando un orchestrator l'ha chiesta (T220), la chiave di stato per compass su
+   *  quando un orchestrator l'ha chiesta, la chiave di stato per compass su
    *  Linux. */
   sessionEnv: Record<string, string>;
   /** La riga in-tab. Su Linux è il comando passato a `bash -lc`; su Windows è
@@ -88,8 +87,8 @@ export function projectLabel(config: unknown): string {
  *
  * La label sta in TESTA perché il match di compass è un `.includes` sulla
  * chiave, e tutto il resto va in coda per non spezzarla. Il suffisso task
- * distingue le tab di più task, la nota (T64) quelle di più conversazioni sulla
- * stessa task, `· fork` (T28) un ramo dalla sua origine. La nota è l'unico testo
+ * distingue le tab di più task, la nota quelle di più conversazioni sulla
+ * stessa task, `· fork` un ramo dalla sua origine. La nota è l'unico testo
  * libero del titolo: non si quota, si RIDUCE (`saneNote`) — e ridotta a vuoto
  * non lascia nessun suffisso.
  */
@@ -113,8 +112,8 @@ export function tabTitle(req: TabRequest, label: string): string {
  * non arriva al CLI — produrrebbe una tab con un comando rotto — e degrada a
  * `manual` con un avviso.
  *
- * T205 — esportata per `loom-deck-headless`, che rifiuta `run` e `checkpoint`
- * su un progetto `manual` (D2 preflight): il valore su cui decide è lo stesso
+ * Esportata per `loom-deck-headless`, che rifiuta `run` e `checkpoint`
+ * su un progetto `manual`: il valore su cui decide è lo stesso
  * che la composizione passa al CLI.
  */
 export function permissionMode(ctx: Pick<ComposeContext, 'env' | 'config'>, warnings: string[]): string {
@@ -138,7 +137,7 @@ function catalogKind(req: TabRequest): string {
  * Il modello: `--model` > env `LOOM_DECK_MODEL` > modello del kind nel catalogo
  * > `MODEL_DEFAULT`.
  *
- * Il deck TUI passa SEMPRE `--model` già risolto (T161), quindi dal deck la
+ * Il deck TUI passa SEMPRE `--model` già risolto, quindi dal deck la
  * cascata si ferma al primo gradino: i tre sotto servono a chi invoca a mano.
  * Le voci restano ALIAS fino dentro `claude --model`: un id versionato cablato
  * qui diventerebbe un modello inesistente al primo cambio di generazione. Un
@@ -210,7 +209,7 @@ function stateKey(ctx: ComposeContext, warnings: string[]): string {
  * l'apice stesso chiuso, escapato e riaperto (`'\''`). Dentro gli apici nessun
  * altro carattere resta speciale per bash, newline compresi.
  *
- * T228 — e nessun `$` resta davanti a un `$` o a una `{`: lì gli apici si
+ * Nessun `$` resta davanti a un `$` o a una `{`: lì gli apici si
  * chiudono e si riaprono subito dopo il `$` (`$''{`, `$''$`), e bash ricuce il
  * testo identico. La riga passa da Ptyxis prima che da bash, e Ptyxis la
  * riscrive ignorando gli apici: espande `${NOME}` con l'env della tab e riduce
@@ -228,7 +227,7 @@ export function posixQuote(text: string): string {
  * La composizione intera.
  *
  * Il titolo è `tabTitle` più, solo se una conversazione viva ha già chiesto lo
- * stesso nome, il carattere del gemello (`twinTitle`, T182). Il carattere entra
+ * stesso nome, il carattere del gemello (`twinTitle`). Il carattere entra
  * nel titolo intero — label, task, nota e fork compresi — perché due
  * conversazioni della stessa task con note diverse hanno già titoli distinti e
  * non sono gemelle. Lo stesso `title` alimenta `-T` di Ptyxis e `--name`.
@@ -261,9 +260,9 @@ export function composeTab(req: TabRequest, ctx: ComposeContext): TabPlan {
   const sessionEnv: Record<string, string> = {};
   if (key) sessionEnv.PTYXIS_PROFILE = key;
   if (!req.noTask) sessionEnv.LOOM_TASK = req.task;
-  // T220 — l'orchestrator entra solo quando la richiesta la dichiara (P2): il deck
+  // L'orchestrator entra solo quando la richiesta la dichiara: il deck
   // non la rilegge dal sidecar, quindi una ripresa con ⏎, un restore o un fork
-  // nascono senza. Su kind `orchestrator` si scarta (P3, `memberOrchestrator`).
+  // nascono senza. Su kind `orchestrator` si scarta (`memberOrchestrator`).
   const orchestrator = memberOrchestrator(catalogKind(req), req.orchestrator);
   if (orchestrator) sessionEnv.LOOM_ORCHESTRATOR = orchestrator;
 
@@ -289,11 +288,11 @@ export function composeTab(req: TabRequest, ctx: ComposeContext): TabPlan {
 
 /**
  * L'argv di Ptyxis: una tab nella finestra attiva (quella col focus, cioè il
- * deck), o una finestra nuova con `--new-window` (T162) per chi chiama da fuori
+ * deck), o una finestra nuova con `--new-window` per chi chiama da fuori
  * dalla finestra del progetto. Il comando gira dentro `bash -lc`, e le env di
  * sessione viaggiano DENTRO il comando: `ptyxis --tab` consegna la tab
  * all'istanza già aperta, che le dà il proprio env e non quello di chi la chiede
- * (misurato in T228). L'env di chi chiede conta solo quando non c'è nessuna
+ * (misurato). L'env di chi chiede conta solo quando non c'è nessuna
  * istanza: lì lo filtra `ptyxisEnv`.
  */
 export function ptyxisArgv(newWindow: boolean, workdir: string, title: string, inTab: string): string[] {
@@ -301,7 +300,7 @@ export function ptyxisArgv(newWindow: boolean, workdir: string, title: string, i
 }
 
 /**
- * T228 — le variabili tolte all'env del processo `ptyxis`: le variabili di
+ * Le variabili tolte all'env del processo `ptyxis`: le variabili di
  * sessione (`INHERITED_SESSION_ENV`) e `LOOM_TASK`.
  *
  * Con un'istanza di Ptyxis già sul bus di sessione il processo `ptyxis` le
@@ -321,7 +320,6 @@ export function ptyxisArgv(newWindow: boolean, workdir: string, title: string, i
  */
 export const PTYXIS_DROP_ENV: readonly string[] = [...INHERITED_SESSION_ENV, 'LOOM_TASK'];
 
-/** L'env del processo `ptyxis`: una copia di `env` senza `PTYXIS_DROP_ENV`. */
 export function ptyxisEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> {
   return dropEnv(env, PTYXIS_DROP_ENV);
 }

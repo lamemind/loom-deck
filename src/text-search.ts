@@ -121,7 +121,8 @@ export function sliceLine(
 /**
  * Scroll che porta l'offset al CENTRO della finestra visibile.
  *
- * Stessa ricetta di `submitSearchRow` (T52). Centrare conta più che sembri:
+ * Stessa ricetta del reader aperto sull'occorrenza (`overlays/search.ts`).
+ * Centrare conta più che sembri:
  * un'occorrenza portata in cima alla finestra arriva senza il contesto che la
  * precede, ed è il contesto che dice se è quella giusta.
  */

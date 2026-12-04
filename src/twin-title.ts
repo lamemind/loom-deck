@@ -1,4 +1,4 @@
-// T182 — il titolo della conversazione GEMELLA: un carattere in coda al
+// Il titolo della conversazione GEMELLA: un carattere in coda al
 // `--name` quando una conversazione viva ha già chiesto lo stesso nome.
 //
 // Chi porta davanti la tab di una conversazione la cerca per titolo (coda via
@@ -45,7 +45,7 @@ export const TWIN_MARKS = ['#', '+', '=', '~', '^', '%', '@', '*', '?', '!'] as 
  * altrimenti `base` + spazio + il primo carattere di `TWIN_MARKS` che nessuna
  * conversazione viva porta già su quel nome.
  *
- * Lo spazio separa il carattere come ogni altro suffisso del titolo (` · T182`,
+ * Lo spazio separa il carattere come ogni altro suffisso del titolo (` · <task>`,
  * ` <nota>`, ` · fork`): incollato all'ultima parola si leggerebbe come un
  * refuso della nota. Il confronto è per uguaglianza intera, la stessa che fanno
  * coda e `sessionsByName`.

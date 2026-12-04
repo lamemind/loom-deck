@@ -4,24 +4,25 @@ import { basename, join } from 'node:path';
 import { sanitize } from './width.js';
 import { isWithin, matchingDirNames } from './project-path.js';
 
-// ADAPTER ISOLATO sullo store interno di Claude Code (T27).
+// ADAPTER ISOLATO sullo store interno di Claude Code.
 //
 // CC persiste ogni sessione come transcript JSONL in
 // `~/.claude/projects/<project-hash>/<sessionId>.jsonl`. Lo schema è STORE
 // INTERNO, NON contratto pubblico: può cambiare a un update. Tutto l'accesso
 // allo store vive QUI — se lo schema rompe, si fixa questo solo file.
 //
-// Campi live confermati (verifica preflight T27): sessionId su OGNI riga;
+// Campi live confermati: sessionId su OGNI riga;
 // cwd/gitBranch solo su type ∈ {attachment,user,assistant} (assenti su
 // queue-operation/last-prompt) → scan della prima riga che li porta, non riga 0.
 // customTitle vive su record dedicati `type:custom-title`, ripetuti, e può
 // comparire a fine file quando il titolo è settato mid-sessione → last-wins.
+// Schema e gotcha dello store: runtime/reference/cc/cc-transcript-store.md
 
-/** T52 — natura del corpo di un messaggio, dominio dei filtri di ricerca.
- *  Tre valori e non quattro: il `thinking` NON è persistito (vedi §Blocchi). */
+/** Natura del corpo di un messaggio, dominio dei filtri di ricerca.
+ *  Tre valori e non quattro: il `thinking` NON è persistito (vedi `collectBodies`). */
 export type BodyKind = 'ai' | 'tool' | 'human';
 
-/** T52 — corpo cercabile di un messaggio, unità dell'indice full-text. */
+/** Corpo cercabile di un messaggio, unità dell'indice full-text. */
 export interface MessageBody {
   /** Posizione del record nel transcript (0-based, sui soli record JSON validi).
    *  Prefissa la riga-occorrenza: orienta dentro conversazioni da centinaia di
@@ -54,7 +55,7 @@ export interface Session {
   /** Titolo custom esplicito ('' se mai settato) — il campo `title` è la
    *  derivata display (custom || primo prompt || placeholder). */
   customTitle: string;
-  /** Primo prompt utente, già ripulito (preview nel detail pane T49). */
+  /** Primo prompt utente, già ripulito (preview nel detail pane). */
   firstPrompt: string;
   /** Ultima risposta del modello, già ripulita, last-wins (preview nel detail
    *  pane accanto al primo prompt: "da dove parte, dove è arrivata"). */
@@ -70,7 +71,7 @@ export interface Session {
    *  last-wins e stesso asse: un record assistant di solo tool_use non la
    *  sposta, come non sposta `lastReply`. */
   lastReplyTs: number;
-  /** T110 — id VERSIONATO del modello (`claude-opus-5`), come sta sul
+  /** Id VERSIONATO del modello (`claude-opus-5`), come sta sul
    *  transcript; '' se la conversazione non ha ancora un record assistant.
    *
    *  Non normalizzato qui: la lista ne mostra la famiglia in 3 caratteri, il
@@ -84,16 +85,15 @@ export interface Session {
    *  storia e non un campo — e la domanda che si fa guardando la lista è «con
    *  cosa sta girando adesso». */
   model: string;
-  /** T52 — corpi cercabili, TRATTENUTI dal parse invece di essere buttati.
+  /** Corpi cercabili, TRATTENUTI dal parse invece di essere buttati.
    *
    *  Vivono dentro la Session, quindi dentro la cache mtime-keyed già esistente:
    *  una sola struttura, una sola invalidazione. Una seconda cache parallela
    *  divergerebbe dalla prima al primo file riscritto.
    *
    *  Il costo è memoria, non I/O: il parse di ogni riga avviene comunque per
-   *  turni/primo-prompt/ultima-risposta — finora i corpi venivano estratti e
-   *  scartati. Misurato su questo progetto: 57 MB di JSONL su disco → 10,4 MB
-   *  di testo effettivo (il resto è overhead JSON: uuid, timestamp, wrapper). */
+   *  turni/primo-prompt/ultima-risposta. Il testo effettivo è meno di un quinto
+   *  del JSONL su disco (il resto è overhead JSON: uuid, timestamp, wrapper). */
   bodies: MessageBody[];
 }
 
@@ -126,7 +126,7 @@ function cleanPreview(s: string): string {
 // Estrae il primo blocco di testo dal `message` di un record. Funziona sia sui
 // record `type:user` sia sugli `type:assistant`: entrambi portano `content` come
 // stringa o array di blocchi, e un blocco di testo è `{type:'text', text}`. Il
-// nome è generico apposta — l'ultima risposta del modello (T49 first+last) esce
+// nome è generico apposta — l'ultima risposta del modello esce
 // dallo stesso estrattore del primo prompt utente.
 function extractText(message: unknown): string {
   if (!message || typeof message !== 'object') return '';
@@ -161,12 +161,12 @@ function isInterrupt(text: string): boolean {
 
 /** Titolo di una conversazione che non ne ha nessuno — né custom né un primo
  *  prompt da cui derivarlo. È un SEGNAPOSTO di resa, non un titolo: chi copia
- *  il titolo altrove (T162, il sidecar per compass) deve poterlo riconoscere e
+ *  il titolo altrove (il sidecar per compass) deve poterlo riconoscere e
  *  trattarlo come assenza, invece di propagare la stringa. Esportato per quello
  *  — una seconda copia del letterale divergerebbe al primo ritocco del testo. */
 export const NO_TITLE = '(senza titolo)';
 
-// T110 — valore che il CLI scrive nel campo modello dei record che fabbrica da
+// Valore che il CLI scrive nel campo modello dei record che fabbrica da
 // sé (osservato su `{"type":"text","text":"No response requested."}`). Restano
 // `type:assistant` a tutti gli effetti: chi si fida del campo etichetta la
 // conversazione con un modello che non esiste. Terza istanza dello stesso
@@ -174,7 +174,6 @@ export const NO_TITLE = '(senza titolo)';
 // record col tipo giusto che non è la cosa che quel tipo promette.
 const SYNTHETIC_MODEL = '<synthetic>';
 
-// Id del modello di UN record assistant, '' se assente o sintetico.
 function extractModel(message: unknown): string {
   if (!message || typeof message !== 'object') return '';
   const model = (message as { model?: unknown }).model;
@@ -182,7 +181,7 @@ function extractModel(message: unknown): string {
   return model;
 }
 
-// T52 — estrae i corpi cercabili di UN record, uno per `kind` presente.
+// Estrae i corpi cercabili di UN record, uno per `kind` presente.
 //
 // Blocchi dello stesso kind nello stesso record vengono CONCATENATI, non emessi
 // separatamente: il reader promette «il messaggio intero», e la coppia
@@ -330,9 +329,9 @@ export function parseTranscript(
     // portano affatto). Si legge solo dove serve, cioè accanto ai due testi.
     const recordTs = typeof d.timestamp === 'string' ? Date.parse(d.timestamp) : NaN;
     if (d.type === 'user') {
-      // T49: turno = prompt umano. I tool_result viaggiano anch'essi come
+      // Turno = prompt umano. I tool_result viaggiano anch'essi come
       // type:user ma senza blocchi text → extractText '' li esclude.
-      // T52: e nemmeno l'interruzione da esc è un prompt — stesso `type`, ma è
+      // E nemmeno l'interruzione da esc è un prompt — stesso `type`, ma è
       // un evento di UI. Senza il filtro gonfia i turni e può diventare il
       // «primo prompt» mostrato nel detail pane.
       const t = extractText(d.message);
@@ -352,7 +351,7 @@ export function parseTranscript(
         lastAssistantText = t;
         if (!Number.isNaN(recordTs)) lastAssistantTs = recordTs;
       }
-      // T110 — stesso regime last-wins, ma su un asse suo: un record di solo
+      // Stesso regime last-wins, ma su un asse suo: un record di solo
       // tool_use porta comunque il modello, e va contato. Nessun costo di I/O:
       // la riga è già parsata per turni, primo prompt e ultima risposta.
       const m = extractModel(d.message);
@@ -374,8 +373,8 @@ export function parseTranscript(
     turns,
     customTitle,
     // Sanificati come il titolo, e per lo stesso motivo: le due preview del
-    // detail pane sono testo di transcript messo NEL FRAME. Erano l'ultimo
-    // varco rimasto — un `✅` (BMP largo 2) nell'estratto prende una cella
+    // detail pane sono testo di transcript messo NEL FRAME. Un `✅` (BMP largo 2)
+    // nell'estratto prende una cella
     // sola nella griglia di Ink e due colonne sul terminale, quindi la riga
     // scivola a destra e si mangia il bordo del pane. Qui il confine è lo
     // stesso di `title`, non il render: `wrapLines` conta le colonne su questo
@@ -388,8 +387,8 @@ export function parseTranscript(
     // stringa di sorgente esterna che finisce NEL FRAME (riga meta del blocco
     // preview). Il confine di sanificazione è per SORGENTE, non per campo — un
     // valore che lo attraversa nudo perché «oggi è ASCII» riapre l'invariante ①
-    // il giorno che lo store scrive qualcos'altro. Non tocca `modelShort`: il
-    // match è sui token di famiglia, tutti ASCII.
+    // di `width.ts` il giorno che lo store scrive qualcos'altro. Non tocca
+    // `modelShort`: il match è sui token di famiglia, tutti ASCII.
     model: sanitize(model),
     bodies,
   };
@@ -400,7 +399,7 @@ export function parseTranscript(
  *  prima risposta è in corso, o non è mai arrivata) sta sopra tutte — è la
  *  conversazione che aspetta, non quella che ha finito. Il mtime (`ts`) resta
  *  solo come spareggio: si sposta anche aprendo la conversazione senza farci
- *  nulla, e come chiave prima metteva in cima una sessione soltanto guardata. */
+ *  nulla, e come chiave metterebbe in cima una sessione soltanto guardata. */
 export function compareSessions(a: Session, b: Session): number {
   const aOpen = a.lastReplyTs === 0;
   const bOpen = b.lastReplyTs === 0;
@@ -410,7 +409,7 @@ export function compareSessions(a: Session, b: Session): number {
 }
 
 /**
- * T175 — le cartelle di transcript del progetto.
+ * Le cartelle di transcript del progetto.
  *
  * Su Linux una sola, il nome esatto, e senza leggere la cartella madre: il poll
  * gira ogni 1,5 s, e un `readdir` di `~/.claude/projects/` costerebbe a ogni
@@ -432,7 +431,7 @@ function transcriptDirs(projectRoot: string): string[] {
 }
 
 /**
- * T205 — gli id delle conversazioni del progetto che cominciano con `prefix`,
+ * Gli id delle conversazioni del progetto che cominciano con `prefix`,
  * dai nomi dei transcript: la presenza del file è la prova che la conversazione
  * esiste. Nessuna lettura dei contenuti.
  */
@@ -453,9 +452,9 @@ export function transcriptIds(projectRoot: string, prefix = ''): string[] {
 }
 
 /**
- * T205 — l'id VERSIONATO del modello con cui la conversazione ha risposto per
+ * L'id VERSIONATO del modello con cui la conversazione ha risposto per
  * ultimo, dal suo transcript; `''` se il transcript non c'è o non ne nomina
- * uno. È il valore da cui il deck ricava il modello di una ripresa (T148, via
+ * uno. È il valore da cui il deck ricava il modello di una ripresa (via
  * `modelAlias`), letto dalla stessa `parseTranscript`.
  */
 export function transcriptModel(projectRoot: string, sessionId: string): string {
@@ -471,11 +470,11 @@ export function transcriptModel(projectRoot: string, sessionId: string): string 
   return '';
 }
 
-// Discovery read-only delle sessioni del SOLO progetto corrente (D2 preflight
-// T27): legge le project dir calcolate dal forward-transform, filtra per cwd
+// Discovery read-only delle sessioni del SOLO progetto corrente: legge le
+// project dir calcolate dal forward-transform, filtra per cwd
 // (difesa contro le collisioni lossy del naming), ordina con `compareSessions`.
 //
-// D1 preflight T175 — restano fuori le conversazioni AVVIATE in una
+// Restano fuori le conversazioni AVVIATE in una
 // sottocartella, su ogni piattaforma: Claude Code ne scrive il transcript nella
 // cartella che codifica la cwd di avvio, cioè un'altra. Il filtro accetta una
 // cwd sotto la root perché non scarta niente di legittimo, non per raccoglierle.
@@ -522,9 +521,8 @@ export function discoverProjectSessions(projectRoot: string): Session[] {
   return [...out.values()].sort(compareSessions);
 }
 
-// Raggruppa per gitBranch (D2: group-by-branch nel progetto corrente). Ordine
-// dei gruppi = la prima sessione di ciascuno, con `compareSessions`; dentro il
-// gruppo resta l'ordine ereditato dall'input.
+// Ordine dei gruppi = la prima sessione di ciascuno, con `compareSessions`;
+// dentro il gruppo resta l'ordine ereditato dall'input.
 export function groupByBranch(sessions: Session[]): SessionGroup[] {
   const map = new Map<string, Session[]>();
   for (const s of sessions) {

@@ -1,13 +1,13 @@
-// T176 — `deck-run` come programma: legge l'argv, compone la tab, la annuncia e
+// `deck-run` come programma: legge l'argv, compone la tab, la annuncia e
 // la apre nel terminale della piattaforma.
 //
-// Il contratto verso chi lo lancia è quello dello script bash che ha sostituito:
+// Il contratto verso chi lo lancia:
 //  - uscita 2 e messaggio su stderr per un errore d'uso, nessun annuncio;
-//  - uscita 0 e l'uso su stdout per `-h`/`--help`, nessun annuncio (T217);
+//  - uscita 0 e l'uso su stdout per `-h`/`--help`, nessun annuncio;
 //  - prima di aprire la tab, su stdout, la riga `LOOM_DECK_TITLE <titolo>` col
 //    titolo della tab e la riga `LOOM_DECK_INTAB <comando>` col comando che gira
 //    nella tab — il deck le legge (`onInTabCommand` per la riga di stato,
-//    `awaitAnnounce` per la risposta dell'endpoint, T196), invece di ricomporle;
+//    `awaitAnnounce` per la risposta dell'endpoint), invece di ricomporle;
 //  - poi il terminale, e l'uscita è la sua: `ptyxis --tab` e `wt.exe new-tab`
 //    escono appena hanno consegnato la tab all'istanza già aperta.
 //
@@ -97,7 +97,7 @@ function loadConfig(root: string | null): unknown {
   }
 }
 
-/** T196 — la riga del titolo. Un a-capo nel titolo (un `name` di progetto
+/** La riga del titolo. Un a-capo nel titolo (un `name` di progetto
  *  patologico) spezzerebbe il protocollo a righe: diventa uno spazio solo qui,
  *  nell'annuncio, mentre `-T` e `--name` ricevono il titolo com'è. */
 function announceTitle(title: string): string {
@@ -128,10 +128,10 @@ export async function runDeckRun(argv: readonly string[], io: DeckRunIo): Promis
     catalogPath,
     platform: io.platform,
     // Su Windows il nome chiesto non si legge: viene dall'argv di
-    // `/proc/<pid>/cmdline`, che lì non esiste. La liveness c'è (T177), ma
+    // `/proc/<pid>/cmdline`, che lì non esiste. La liveness c'è, ma
     // interrogarla qui lancerebbe la query di PowerShell e terrebbe `deck-run`
     // in vita fino alla sua risposta, per una lista che esce comunque vuota: il
-    // titolo resta quello base, il comportamento di prima del gemello.
+    // titolo resta quello base, senza il segno del gemello.
     liveRequestedNames: io.platform === 'win32' ? [] : liveRequestedNames(liveSessionsRoot(io.env)),
   });
   for (const w of plan.warnings) io.stderr(`${w}\n`);
@@ -169,7 +169,7 @@ export async function runDeckRun(argv: readonly string[], io: DeckRunIo): Promis
     const inTab = io.env.LOOM_DECK_INTAB_CMD || plan.inTab;
     cmd = 'ptyxis';
     args = ptyxisArgv(req.newWindow, workdir, plan.title, inTab);
-    // T228 — conta solo quando nessuna istanza di Ptyxis è sul bus e questo
+    // Conta solo quando nessuna istanza di Ptyxis è sul bus e questo
     // processo lo diventa: senza il filtro ogni sua tab erediterebbe le
     // variabili della conversazione che ha lanciato il deck.
     env = ptyxisEnv(io.env);
@@ -188,7 +188,7 @@ export async function runDeckRun(argv: readonly string[], io: DeckRunIo): Promis
 
 /**
  * Il lancio vero: stdio ereditato, così chi legge lo stdout di `deck-run` vede
- * anche quello del terminale, come quando lo script finiva con `exec`.
+ * anche quello del terminale.
  *
  * `windowsHide: false` e non il `true` degli altri spawn del deck: `wt.exe` è
  * un'applicazione GUI, e con `true` la finestra di `-w new` partirebbe nascosta.

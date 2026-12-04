@@ -6,9 +6,9 @@
 //
 //   1. `string-width` — quella con cui Ink misura per il layout (Yoga) e per il
 //      troncamento. Conta 2 ogni emoji, VS16 o no.
-//   2. `.length` / `.slice` — code unit UTF-16, usate dai vecchi `truncate` e
-//      `wrapLines`. Un emoji astrale (`🔥`) sono 2 unità per 2 colonne (caso
-//      fortunato), uno BMP (`⚡`) 1 unità per 2 colonne (sbagliato).
+//   2. `.length` / `.slice` — code unit UTF-16. Un emoji astrale (`🔥`) sono
+//      2 unità per 2 colonne (caso fortunato), uno BMP (`⚡`) 1 unità per 2
+//      colonne (sbagliato).
 //   3. `slice-ansi`, dentro `cli-truncate`, dentro `wrap="truncate-end"` di Ink
 //      (`ink/build/wrap-text.js`): indicizza per CODE POINT ma riceve un budget
 //      di COLONNE. Ogni glifo largo 2 che sta a sinistra del taglio fa uscire
@@ -118,7 +118,7 @@ const FILLER = '·';
  * control char — li normalizzano i chiamanti (`wrapLines` collassa il
  * whitespace, `wrapWithOffsets` li mappa preservando gli offset) e tenerli
  * dentro costerebbe il fast-path su OGNI corpo di transcript, visto che
- * `sanitize` gira anche sui ~10 MB di testo cercabile del progetto.
+ * `sanitize` gira anche su tutto il testo cercabile del progetto.
  */
 const SUSPECT = /[^\n\t\u0020-\u10FF]/;
 
@@ -131,9 +131,9 @@ const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 
 /**
  * Sostituzione di UN carattere secondo le invarianti ① e ②. Memoizzata: i
- * corpi cercabili sono ~10 MB e i caratteri distinti che li attraversano sono
- * poche decine — misurare la stessa emoji un milione di volte è il costo che
- * questa cache toglie.
+ * corpi cercabili sono megabyte di testo e i caratteri distinti che li
+ * attraversano sono poche decine — misurare la stessa emoji un milione di
+ * volte è il costo che questa cache toglie.
  */
 const FIXED = new Map<string, string>();
 
@@ -171,8 +171,8 @@ const RISKY = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]|[\u1100-\uFFFF]|[\u{100
  * Rende una stringa sicura da mettere nel frame: applica le invarianti ① e ②.
  *
  * Idempotente, e a costo quasi zero sul testo ASCII (fast-path) — cioè sulla
- * stragrande maggioranza dei corpi di transcript, che è il volume vero: la
- * versione carattere-per-carattere costava secondi all'avvio del deck.
+ * stragrande maggioranza dei corpi di transcript, che è il volume vero: una
+ * versione carattere-per-carattere rallenterebbe l'avvio del deck.
  */
 export function sanitize(s: string): string {
   if (!s || !SUSPECT.test(s)) return s;
@@ -182,12 +182,11 @@ export function sanitize(s: string): string {
 /**
  * Taglio a un budget di COLONNE, ellissi inclusa nel budget.
  *
- * Rimpiazza il vecchio `truncate`, che tagliava per code unit: su una riga con
- * due emoji il risultato usciva 2 colonne oltre il budget, cioè esattamente
- * dentro il bordo del pane.
+ * Un taglio per code unit, su una riga con due emoji, esce 2 colonne oltre
+ * il budget, cioè esattamente dentro il bordo del pane.
  *
- * Collassa il whitespace come faceva il predecessore: i chiamanti passano
- * descrizioni multi-riga e si aspettano un blocco unico.
+ * Collassa il whitespace: i chiamanti passano descrizioni multi-riga e si
+ * aspettano un blocco unico.
  */
 export function cut(s: string, cols: number): string {
   const flat = s.replace(/\s+/g, ' ').trim();
@@ -225,17 +224,15 @@ export function cut(s: string, cols: number): string {
  * stesso colore. Un header che perde il giallo su `📌N` perde il segnale, non
  * solo la vernice.
  *
- * Invariante ③ (§ in testa a questo file): serve a togliere l'ultima riga
- * composita ancora tagliata da Ink. Gli header dei due pane sono l'ultimo posto
- * dove `wrap="truncate-end"` era rimasto il meccanismo e non la rete: entrambi
+ * Invariante ③ (§ in testa a questo file): gli header dei due pane
  * portano glifi larghi 2 (`📌` nelle sessioni, i glifi di priorità nei filtri
  * delle task), cioè la condizione esatta in cui `cli-truncate` restituisce una
  * riga più larga del budget e il bordo del pane sparisce.
  *
- * T100/D6 — `priority` è l'indice del pezzo che il budget serve PER PRIMO,
+ * `priority` è l'indice del pezzo che il budget serve PER PRIMO,
  * quando la riga porta un segmento su cui si sta agendo (la vista attiva di un
  * header-selettore). Gli altri si mostrano solo se avanza spazio, e cadono dalla
- * coda come prima. L'ORDINE DI RESA non cambia — cambia chi paga il taglio: su
+ * coda. L'ORDINE DI RESA non cambia — cambia chi paga il taglio: su
  * un terminale stretto sparisce un contatore, mai la voce che dice dove sei.
  * Riservare non allarga la riga: resta un tetto, e con `priority` da solo più
  * largo del budget è lui a essere tagliato.
@@ -437,7 +434,7 @@ export function caretWindow(text: string, caret: number, cols: number): CaretWin
   const c = Math.max(0, Math.min(caret, chars.length));
   // Il caret a fine campo non ha un carattere sotto di sé: gliene si dà uno
   // virtuale, così il cursore ha sempre una cella da invertire e la finestra ha
-  // sempre un centro. È lo spazio inverso che il modale disegnava in coda.
+  // sempre un centro.
   const cells = c === chars.length ? [...chars, ' '] : chars;
   const len = cells.length;
   const w = cells.map(cellWidth);
@@ -569,7 +566,7 @@ export function wrapWithOffsets(text: string, width: number): WrappedLine[] {
  *
  * Serve un conteggio righe DETERMINISTICO: `<Text wrap="wrap">` di Ink wrappa a
  * runtime su una larghezza che il budget non conosce, quindi il pannello
- * dettaglio potrebbe sforare il tetto e riaprire il bug dell'altezza. Qui il
+ * dettaglio potrebbe sforare il tetto. Qui il
  * testo viene spezzato prima, e ogni riga è renderizzata con `truncate-end`.
  *
  * Sottostimare `width` è sicuro (tronca prima), sovrastimarlo no (la riga

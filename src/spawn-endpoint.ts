@@ -1,5 +1,5 @@
-// T196 — l'ENDPOINT del deck: l'indirizzo locale su cui un deck acceso ascolta
-// le richieste delle conversazioni (spawn, e da T204 close), e il protocollo che
+// L'ENDPOINT del deck: l'indirizzo locale su cui un deck acceso ascolta
+// le richieste delle conversazioni (spawn e close), e il protocollo che
 // ci viaggia sopra.
 //
 // Lo usano i due lati della connessione, il server dentro il deck
@@ -30,7 +30,7 @@ export const ENDPOINT_SINCE = '0.87.0';
 const ID_MAX = 40;
 
 /**
- * T204 — il path più lungo che un socket Unix accetta su Linux: `sun_path` è di
+ * Il path più lungo che un socket Unix accetta su Linux: `sun_path` è di
  * 108 byte, NUL compreso.
  *
  * Oltre, libuv non fallisce: TRONCA il path in silenzio, sia in `listen` sia in
@@ -47,7 +47,7 @@ export const SOCKET_PATH_MAX = 107;
 /** Il nome dell'endpoint senza la parte di piattaforma:
  *  `loom-deck-<id>-<8 caratteri di hash del path reale della root>`.
  *
- *  L'`id` da solo non basta (P1 preflight): `.claude/loom-works.json` è
+ *  L'`id` da solo non basta: `.claude/loom-works.json` è
  *  committato, quindi un secondo worktree git dello stesso repo porta lo stesso
  *  `id` del progetto principale. Con l'indirizzo dal solo `id` il deck del worktree troverebbe il
  *  nome occupato, e una conversazione del worktree farebbe aprire la tab al deck
@@ -122,8 +122,7 @@ export function addressProblem(ep: Endpoint): string | null {
   return `path del socket di ${bytes} byte, oltre i ${SOCKET_PATH_MAX} byte di un socket Unix: cartella runtime troppo lunga (${ep.dir})`;
 }
 
-/** L'endpoint del progetto con root `root`: named pipe su Windows, socket Unix
- *  altrove. Un deck per progetto, un indirizzo per progetto. */
+/** Un deck per progetto, un indirizzo per progetto. */
 export function endpointFor(
   root: string,
   platform: NodeJS.Platform = process.platform,
@@ -135,12 +134,10 @@ export function endpointFor(
   return { name, address: posix.join(dir, `${name}.sock`), dir };
 }
 
-// ── Protocollo ─────────────────────────────────────────────────────────────
-//
-// Una connessione per richiesta (P2 preflight): una riga JSON di richiesta, una
+// Una connessione per richiesta: una riga JSON di richiesta, una
 // riga JSON di risposta sulla stessa connessione, poi il server chiude. `verb`
 // sceglie il verbo, e un verbo nuovo entra senza cambiare la forma della riga:
-// `spawn` (T196) apre una conversazione, `close` (T204) ne chiude una.
+// `spawn` apre una conversazione, `close` ne chiude una.
 
 export interface SpawnRequest {
   verb: 'spawn';
@@ -153,15 +150,15 @@ export interface SpawnRequest {
   model?: ModelKind;
   /** La nota del titolo. Assente = il template di titolo dell'azione. */
   note?: string;
-  /** T220 — l'id del perimetro orchestrabile dell'orchestrator che chiede lo spawn (`T197`): diventa
+  /** L'id del perimetro orchestrabile dell'orchestrator che chiede lo spawn (`T<numero>`): diventa
    *  `LOOM_ORCHESTRATOR` nella conversazione e il campo `orchestrator` del sidecar. Il deck
    *  lo rifiuta se non è un'epica né una lista custom. */
   orchestrator?: string;
-  /** T220 — il `sessionId` dell'orchestrator che chiede, letto dal client nel
+  /** Il `sessionId` dell'orchestrator che chiede, letto dal client nel
    *  proprio ambiente (`CLAUDE_CODE_SESSION_ID`): solo provenienza, nel campo
    *  `orchestratorSession` del sidecar. Assente se il client non lo trova. */
   orchestratorSession?: string;
-  /** T221 — il `sessionId` intero della conversazione che chiede, solo col
+  /** Il `sessionId` intero della conversazione che chiede, solo col
    *  kind `orchestrator`: è l'orchestrator che passa le consegne all'orchestrator che si apre, e
    *  il deck le scrive la marca `origin: orchestrator` allo spawn vero. Il client lo
    *  legge dal proprio ambiente, come `orchestratorSession`: una conversazione marca
@@ -170,7 +167,7 @@ export interface SpawnRequest {
 }
 
 /**
- * T203 — i due canali che aprono una conversazione da una RICHIESTA invece che
+ * I due canali che aprono una conversazione da una RICHIESTA invece che
  * da un tasto del deck: l'endpoint (`loom-deck-spawn`, una tab) e il turno
  * headless (`loom-deck-headless open`, un `claude -p`). Condividono
  * `planSpawnRequest`, ma un kind può valere su uno e non sull'altro.
@@ -183,9 +180,9 @@ export type RequestChannel = 'endpoint' | 'headless';
  * (`requestKinds`). Con due copie l'help prometterebbe un kind che il deck
  * rifiuta, o ne tacerebbe uno che accetta.
  *
- * L'orchestrator (P3 preflight T203) vale dal detail e da `deck-run` a mano. Sul
- * turno headless il rifiuto è permanente: un orchestrator vivi ore su un monitor, e
- * un turno `claude -p` finisce al primo turno. Sull'endpoint vale da T221, per
+ * L'orchestrator vale dal detail e da `deck-run` a mano. Sul
+ * turno headless il rifiuto è permanente: un orchestrator vive ore su un monitor, e
+ * un turno `claude -p` finisce al primo turno. Sull'endpoint vale per
  * il passaggio di consegne: un orchestrator apre il successore, e la richiesta porta
  * il suo `sessionId` (`from`), che il deck marca chiudibile.
  */
@@ -196,7 +193,6 @@ export const CHANNEL_REFUSALS: ChannelRefusals = {
   headless: { orchestrator: 'orchestrator: si apre dal detail del deck o con deck-run, non in un turno headless' },
 };
 
-/** Il motivo per cui il canale rifiuta il kind, o `null` se lo accetta. */
 export function kindRefusal(
   kind: PromptKind,
   channel: RequestChannel,
@@ -205,8 +201,6 @@ export function kindRefusal(
   return refusals[channel][kind] ?? null;
 }
 
-/** I kind che il canale accetta, nell'ordine di `PROMPT_KINDS`: l'elenco
- *  dell'uso dei client. */
 export function requestKinds(channel: RequestChannel): readonly PromptKind[] {
   return PROMPT_KINDS.filter((k) => kindRefusal(k, channel) === null);
 }
@@ -226,29 +220,29 @@ export type SpawnReply =
       inTab: string | null;
       /** Lo spawn non è avvenuto davvero: freno dei test acceso sul deck. */
       inert?: true;
-      /** T198 — la tab è aperta senza aver verificato che la finestra in focus
+      /** La tab è aperta senza aver verificato che la finestra in focus
        *  fosse del progetto, e il perché: compass assente, più vecchio, o che
        *  non conosce il progetto. */
       warning?: string;
-      /** T220 — l'orchestrator impostato come `LOOM_ORCHESTRATOR`, `null` se nessuno. Un
+      /** L'orchestrator impostato come `LOOM_ORCHESTRATOR`, `null` se nessuno. Un
        *  deck che conosce l'orchestrator porta SEMPRE il campo: la sua assenza dice
        *  al client che il deck acceso è più vecchio, e l'orchestrator dichiarato si
-       *  è persa senza errore (P4 preflight). */
+       *  è perso senza errore. */
       orchestrator?: string | null;
-      /** T221 — l'orchestrator marcato `origin: orchestrator` allo spawn del successore
+      /** L'orchestrator marcato `origin: orchestrator` allo spawn del successore
        *  (il `from` della richiesta); presente solo col kind `orchestrator`. */
       handoff?: string;
     }
-  /** Rifiuto, o T229 richiesta in coda (`queued`). La coda viaggia sul ramo
-   *  `ok: false` di proposito: un client più vecchio di T229 la legge come un
+  /** Rifiuto, o richiesta in coda (`queued`). La coda viaggia sul ramo
+   *  `ok: false` di proposito: un client che non conosce la coda la legge come un
    *  rifiuto col suo motivo ed esce `1`, invece di stampare «tab aperta» per
    *  una tab che non c'è ancora. */
   | { ok: false; reason: string; queued?: QueuedSpawn };
 
 /**
- * T229 — una richiesta di spawn messa in coda dal deck: la finestra in focus
- * non era del progetto, e la tab nasce quando una finestra del progetto torna
- * in focus. Porta già il `sessionId` della conversazione, che il deck sceglie
+ * Una richiesta di spawn messa in coda dal deck: la finestra in focus
+ * non era del progetto, o lo schermo era bloccato, e la tab nasce quando una
+ * finestra del progetto torna in focus. Porta già il `sessionId` della conversazione, che il deck sceglie
  * alla messa in coda e passa a `claude` con `--session-id` allo spawn vero.
  * Niente titolo: lo compone `deck-run` allo spawn, col segno della gemella se
  * un'altra conversazione viva ha lo stesso titolo in quel momento.
@@ -266,9 +260,9 @@ export interface QueuedSpawn {
 }
 
 /**
- * T204 — la chiusura di una conversazione viva del progetto.
+ * La chiusura di una conversazione viva del progetto.
  *
- * Il bersaglio è un `sessionId` e non una task (P1 preflight): una task può
+ * Il bersaglio è un `sessionId` e non una task: una task può
  * avere insieme la conversazione abbandonata e quella in ciclo, e chiudere per
  * task le chiuderebbe entrambe.
  */
@@ -279,8 +273,7 @@ export interface CloseRequest {
    *  ne indica più d'una è un rifiuto. Minuscolo, come lo scrive Claude Code. */
   session: string;
   /** Il `sessionId` della conversazione che chiede (`$CLAUDE_CODE_SESSION_ID`
-   *  nel client), quando c'è: il deck rifiuta di chiudere chi chiede (P2
-   *  preflight). */
+   *  nel client), quando c'è: il deck rifiuta di chiudere chi chiede. */
   from?: string;
 }
 
@@ -324,7 +317,6 @@ export const REQUEST_MAX_BYTES = 16 * 1024;
 const TASK_RE = /^T\d+$/;
 const NOTE_MAX = 200;
 
-/** I verbi che il deck conosce, nell'ordine in cui li nomina un rifiuto. */
 export const VERBS = ['spawn', 'close'] as const;
 
 /** Una richiesta letta dalla riga, validata nella FORMA e smistata per verbo.
@@ -344,7 +336,6 @@ export function parseEndpointRequest(line: string): EndpointRequest | { error: s
   return { error: `verbo ignoto: ${JSON.stringify(r.verb)} (usa ${VERBS.join('|')})` };
 }
 
-/** La sola richiesta di spawn: un altro verbo è un errore. */
 export function parseSpawnRequest(line: string): SpawnRequest | { error: string } {
   const req = parseEndpointRequest(line);
   if ('error' in req || req.verb === 'spawn') return req;
@@ -405,7 +396,7 @@ function spawnFields(r: Record<string, unknown>): SpawnRequest | { error: string
     }
     req.note = r.note;
   }
-  // T220 — l'orchestrator nella forma di un id di task; che sia un perimetro orchestrabile
+  // L'orchestrator nella forma di un id di task; che sia un perimetro orchestrabile
   // del progetto lo verifica il deck (`orchestratorRefusal`). La sessione dell'orchestrator
   // senza l'orchestrator non vuol dire niente, e si rifiuta.
   if (r.orchestrator !== undefined) {
@@ -422,7 +413,6 @@ function spawnFields(r: Record<string, unknown>): SpawnRequest | { error: string
     }
     req.orchestratorSession = sid;
   }
-  // T221 — chi passa le consegne: un sessionId intero, e solo con l'orchestrator.
   if (r.from !== undefined) {
     if (req.kind !== 'orchestrator') return { error: 'from ammesso solo con kind orchestrator' };
     const from = normalizeSession(r.from);

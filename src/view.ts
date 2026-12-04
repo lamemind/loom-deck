@@ -1,4 +1,4 @@
-// T39 — Core della vista: ordinali, sort chain multi-chiave, filtri.
+// Core della vista: ordinali, sort chain multi-chiave, filtri.
 // Modulo PURO: nessun import da ink/react, nessun I/O → testabile senza terminale.
 
 import { epicTail, customTail, taskTail } from './glyphs.js';
@@ -15,13 +15,13 @@ export interface SortEntry {
 }
 
 /**
- * T136 — contesto esterno per la chiave `commit`: la data viene da `git log`,
+ * Contesto esterno per la chiave `commit`: la data viene da `git log`,
  * non da una cella di `tasks.md`, e un comparator PURO non può andare a
  * prenderla da sé. Obbligatorio in `rankOf`/`compareTasks`/`applyView`: un
  * parametro opzionale farebbe compilare i chiamanti esistenti senza toccarli,
- * e la chiave nuova ordinerebbe male in silenzio.
+ * e la chiave `commit` ordinerebbe male in silenzio.
  *
- * T67 — `epicOf`/`epics` viaggiano nello STESSO contesto e non in un parametro
+ * `epicOf`/`epics` viaggiano nello STESSO contesto e non in un parametro
  * a parte, per lo stesso motivo di `commitAt`: un dato esterno al comparator
  * (qui il filesystem dei task file, non `tasks.md`) che il grouping deve poter
  * leggere da entrambi i siti di sort (`applyView`, `selectTasks`).
@@ -46,7 +46,7 @@ export interface ViewState {
   hiddenProg: ProgName[];
 }
 
-// D2 (preflight T39): sort opinato, filtri off. La lista parte ordinata ma
+// Sort opinato, filtri off. La lista parte ordinata ma
 // completa — nessuna task sparisce senza che l'utente abbia toccato una leva.
 export const DEFAULT_VIEW: ViewState = {
   sort: [
@@ -57,7 +57,7 @@ export const DEFAULT_VIEW: ViewState = {
   hiddenProg: [],
 };
 
-// Le celle Pri/Prog di tasks.md sono glifi grezzi (tasks.ts:47-50), non ranghi.
+// Le celle Pri/Prog di tasks.md sono glifi grezzi (`tasks.ts`), non ranghi.
 // Il rango è un'IMPORTANZA: valore alto = più urgente/attivo, così `desc` legge
 // naturalmente come "prima i più importanti" (ed è il default della chain).
 const PRI_TABLE: ReadonlyArray<{ name: PriName; glyph: string; rank: number }> = [
@@ -121,13 +121,13 @@ export function idNum(id: string): number {
 }
 
 /**
- * T118 — larghezza della colonna id, DERIVATA dalla popolazione.
+ * Larghezza della colonna id, DERIVATA dalla popolazione.
  *
  * La popolazione è la vista attiva COMPLETA, non la finestra visibile: una
  * larghezza misurata sulle sole righe renderizzate sposta le colonne mentre si
  * scorre, cioè una tabella corretta a ogni frame e illeggibile nel movimento.
  * Il chiamante deve quindi passare `paneTasks`, non l'array che finisce nel
- * pane (`tasks` in `TaskPane` è già la finestra).
+ * pane (`tasks` in `TasksPane` è già la finestra).
  *
  * Gli id sono `T` + cifre (`TASK_ID_RE`), cioè ASCII: `.length` conta colonne.
  */
@@ -138,7 +138,7 @@ export function idColumnWidth(tasks: ReadonlyArray<Task>): number {
 }
 
 /**
- * T118 — id allineato a destra DENTRO il prefisso: `T102` in lista rende `T90`
+ * Id allineato a destra DENTRO il prefisso: `T102` in lista rende `T90`
  * come `T 90`, non come ` T90`.
  *
  * Il prefisso di tipo è l'ancora con cui l'occhio riconosce la colonna:
@@ -152,25 +152,25 @@ export function padId(id: string, cols: number): string {
 }
 
 /**
- * T124 — i tre lookup per-task che una riga di lista consuma insieme. Viaggiano
+ * I lookup per-task che una riga di lista consuma insieme. Viaggiano
  * come un blocco perché hanno due consumatori (il pane task e la schermata di
  * assegnazione) e perché la larghezza della colonna coda si misura sugli stessi
- * tre: passarli sciolti significa poterne dimenticare uno su un lato solo, che
+ * dati: passarli sciolti significa poterne dimenticare uno su un lato solo, che
  * è esattamente come la schermata di assegnazione era divergita.
  */
 export interface TaskRowData {
   childCount: ReadonlyMap<string, number>;
   live: ReadonlyMap<string, TaskLive>;
-  /** T67 — id il cui task file porta `Size: Epic`: cella di stato vuota (D4) e
-   *  coda sostituita dal rollup (P9), invece del contatore conversazioni. */
+  /** Id il cui task file porta `Size: Epic`: cella di stato vuota e
+   *  coda sostituita dal rollup, invece del contatore conversazioni. */
   epics: ReadonlySet<string>;
-  /** T67/P9 — rollup {chiuse/totali} delle figlie dichiarate di un cappello,
+  /** Rollup {chiuse/totali} delle figlie dichiarate di un cappello,
    *  cieco a filtri e viste: chiave = id del cappello. */
   epicRollup: ReadonlyMap<string, { closed: number; total: number }>;
-  /** T212 — id il cui task file porta `Size: Custom`: Prog accesa (è il suo
+  /** Id il cui task file porta `Size: Custom`: Prog accesa (è il suo
    *  dato di chiusura) e coda sostituita dal rollup dei membri. */
   customLists: ReadonlySet<string>;
-  /** T212/P1 — rollup [chiusi/totali dei membri di `## Membri` con una riga in
+  /** Rollup [chiusi/totali dei membri di `## Membri` con una riga in
    *  `tasks.md`, cieco a filtri e viste: chiave = id della lista custom. */
   customRollup: ReadonlyMap<string, { closed: number; total: number }>;
 }
@@ -191,14 +191,14 @@ export function rowTail(task: Task, data: TaskRowData): string {
 }
 
 /**
- * T118/T124 — le due colonne fisse della lista task, misurate sulla popolazione
+ * Le due colonne fisse della lista task, misurate sulla popolazione
  * COMPLETA della vista e non sulla finestra visibile.
  *
  * `tail` porta dentro il proprio gutter (`+1`), così l'allineamento a destra lo
  * produce `pad` da sé; nessuna riga con qualcosa da scrivere → `0`, colonna
  * spenta, e le descrizioni si riprendono lo spazio.
  *
- * La stringa misurata qui è la STESSA che il render disegna (`taskTail`): due
+ * La stringa misurata qui è la STESSA che il render disegna (`rowTail`): due
  * formattazioni gemelle divergerebbero alla prima modifica, e la colonna
  * risulterebbe larga quanto una stringa che nessuno scrive.
  */
@@ -208,7 +208,7 @@ export function taskColumns(
 ): { id: number; tail: number } {
   let tail = 0;
   for (const t of tasks) {
-    // T67/T212 — un cappello o una lista custom scrive il proprio rollup al posto del
+    // Un cappello o una lista custom scrive il proprio rollup al posto del
     // contatore conversazioni: la colonna misura quello che la riga disegna
     // DAVVERO per quel task, dalla stessa funzione che lo disegna.
     tail = Math.max(tail, termWidth(rowTail(t, data)));
@@ -275,29 +275,29 @@ export function isVisible(task: Task, view: ViewState): boolean {
   return true;
 }
 
-// ── T67 · grouping gerarchico (cappello + figlie) ───────────────────────────
-//
-// NON è una chiave di sort in più: `compareTasks` resta un comparator piatto,
+// Il grouping gerarchico (cappello + figlie) NON è una chiave di sort in più:
+// `compareTasks` resta un comparator piatto,
 // e sopra ci sta un LIVELLO — si ordinano i capi-blocco con la chain, poi le
 // figlie di ognuno con la STESSA chain, poi si appiattisce in preordine. Una
 // chiave gerarchica dentro `compareTasks` produrrebbe un ordine corretto solo
-// per la chain di default e sbagliato per tutte le altre (Description).
+// per la chain di default e sbagliato per tutte le altre.
+// Meccanica: runtime/reference/loom-deck/taskpane/loom-deck-taskpane-hierarchy.md
 
-/** Glifo della spina di blocco (D3 preflight): assente = task normale, che
+/** Glifo della spina di blocco: assente = task normale, che
  *  NON riserva le 2 colonne davanti alla descrizione. */
 export type BlockMark = '┌' | '│' | '└';
 
 /**
  * Cappello → id normalizzati a un albero valido: entrate scartate quando il
- * cappello non è NELLA LISTA passata (P6 — capo-blocco, non sparizione), punta
+ * cappello non è NELLA LISTA passata (capo-blocco, non sparizione), punta
  * a se stesso, o chiude un ciclo.
  *
  * Rilevamento ciclo sul grafo ORIGINALE (mai su una versione già potata): per
  * ogni id si cammina la catena fino a `raw.size` passi. Se la catena rivede
  * l'id di PARTENZA, quell'id è membro di un ciclo e perde il proprio arco — chi
  * punta a lui da fuori il ciclo mantiene invece il proprio, e finisce agganciato
- * a un capo-blocco valido (l'ex membro del ciclo, ora orfano). Implementation
- * Notes: «i membri del ciclo diventano capi-blocco, nessuno sparisce».
+ * a un capo-blocco valido (l'ex membro del ciclo, ora orfano). I membri del
+ * ciclo diventano capi-blocco, nessuno sparisce.
  */
 function resolveParents(tasks: Task[], epicOf: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
   const byId = new Set(tasks.map((t) => t.id));
@@ -331,17 +331,17 @@ export interface HierarchyResult {
 
 /**
  * Riordina `tasks` in blocchi cappello+figlie e li appiattisce in un unico
- * array: i capi-blocco (cappelli + task senza cappello valido, P6) si ordinano
+ * array: i capi-blocco (cappelli + task senza cappello valido) si ordinano
  * fra loro con `sort`, poi le figlie di ognuno si ordinano fra loro con lo
  * STESSO `sort` e si appiattiscono in preordine sotto la propria mamma —
- * ricorsivo, non un livello solo (P7), così un'epica annidata porta le proprie
+ * ricorsivo, non un livello solo, così un'epica annidata porta le proprie
  * figlie subito sotto di sé.
  *
  * `blockMark` marca SOLO le righe che fanno parte di un blocco: `┌` sul
  * cappello (un capo-blocco con almeno una figlia in lista), `│`/`└` sulle
  * figlie (`└` sull'ultima dell'INTERO sottoalbero, non della sola lista
  * immediata — un'epica annidata non chiude il blocco, ci sono ancora le sue
- * figlie sotto). Una task normale non compare nella mappa: niente cella (D3).
+ * figlie sotto). Una task normale non compare nella mappa: niente cella.
  */
 export function groupHierarchy(tasks: Task[], sort: SortEntry[], ctx: SortCtx): HierarchyResult {
   const parentOf = resolveParents(tasks, ctx.epicOf);
@@ -377,7 +377,7 @@ export function groupHierarchy(tasks: Task[], sort: SortEntry[], ctx: SortCtx): 
 
 /**
  * Rollup {chiuse/totali} delle figlie DICHIARATE di ogni cappello — cieco a
- * filtri e viste (P9): conta su TUTTE le task passate, non sulla vista
+ * filtri e viste: conta su TUTTE le task passate, non sulla vista
  * corrente, o il numero cambierebbe filtrando senza che nessuna figlia sia
  * davvero comparsa o sparita.
  */
@@ -399,10 +399,10 @@ export function epicRollup(
 }
 
 /**
- * T212/P1 — rollup [chiusi/totali dei membri di ogni lista custom, cieco a filtri e
+ * Rollup [chiusi/totali dei membri di ogni lista custom, cieco a filtri e
  * viste come `epicRollup`.
  *
- * Conta solo i membri con una riga in `tasks` (P2 preflight): un membro senza
+ * Conta solo i membri con una riga in `tasks`: un membro senza
  * riga non ha una Prog da leggere — è il caso di `TASK_MEMBER_MISSING` nel
  * lettore del plugin, una task purgata da `clean-tasks`. Un'epica o una lista
  * custom fra i membri conta una riga sola, come nel lettore: nessuna espansione,

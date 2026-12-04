@@ -1,4 +1,4 @@
-// T21 — MOUSE del deck: abilitazione del tracking SGR, parse delle sequenze,
+// MOUSE del deck: abilitazione del tracking SGR, parse delle sequenze,
 // hit-test sulle superfici cliccabili.
 //
 // Tre fatti misurati sotto pty reggono tutto il modulo, e ognuno spiega una
@@ -43,7 +43,6 @@ export interface MouseEvent {
  */
 const SGR_MOUSE = /\x1b?\[<(\d+);(\d+);(\d+)([Mm])/g;
 
-/** `true` se il codice è una pressione di rotella (bit 6 del bottone). */
 export function isWheel(button: number): boolean {
   return (button & 64) !== 0;
 }
@@ -98,8 +97,6 @@ export function takeMouse(input: string): { text: string; events: MouseEvent[] }
   });
   return { text, events };
 }
-
-// ── Tracking: accensione, spegnimento, ripristino ───────────────────────────
 
 const ENABLE = '\x1b[?1000h\x1b[?1006h';
 const DISABLE = '\x1b[?1006l\x1b[?1000l';
@@ -167,8 +164,6 @@ export function enableMouse(out: NodeJS.WriteStream = process.stdout): () => voi
   return disable;
 }
 
-// ── Hit-test ────────────────────────────────────────────────────────────────
-
 /** Una superficie cliccabile di una riga: `key` è il tasto che il click
  *  equivale a premere, `start`/`end` sono colonne 1-based, estremi inclusi. */
 export interface Region {
@@ -211,7 +206,6 @@ export function rowRegions(segments: Segment[], sep: string, startCol: number): 
   return out;
 }
 
-/** Il tasto della superficie sotto la colonna, o `null` fuori da tutte. */
 export function hitRegion(regions: Region[], col: number): string | null {
   for (const r of regions) {
     if (col >= r.start && col <= r.end) return r.key;
@@ -233,7 +227,7 @@ export function hitRegion(regions: Region[], col: number): string | null {
 export const LAUNCH_ROW = 4;
 
 /**
- * T134 — riga della legenda tasti, che ospita anche gli INDICATORI ancorati a
+ * Riga della legenda tasti, che ospita anche gli INDICATORI ancorati a
  * destra (gitlink, esito delle voci launch). Sta subito sopra la riga launch,
  * e come lei è incondizionata: bordo superiore, testata, legenda.
  *
@@ -244,7 +238,7 @@ export const LAUNCH_ROW = 4;
 export const HINT_ROW = LAUNCH_ROW - 1;
 
 /**
- * T181 — riga della TESTATA (nome del progetto a sinistra, risoluzione e versione
+ * Riga della TESTATA (nome del progetto a sinistra, risoluzione e versione
  * a destra), subito sotto il bordo superiore. Entra nell'hit-test col bottone di
  * restore, che le sta a sinistra di risoluzione e versione; come le altre due
  * righe fisse è incondizionata in modalità normale, e il click rientra dalla
@@ -256,9 +250,7 @@ export const HEADER_ROW = HINT_ROW - 1;
  *  bordo + `paddingX={1}`. */
 export const FRAME_TEXT_COL = 3;
 
-// ── Hit-test delle liste (terza passata) ────────────────────────────────────
-//
-// Click su un elemento di lista = SOLO FUOCO (D2): la selezione si sposta, non
+// Click su un elemento di lista = SOLO FUOCO: la selezione si sposta, non
 // parte nessuna azione. A differenza della riga launch il click qui non può
 // rientrare dalla porta della tastiera — non esiste un tasto che dica «vai alla
 // riga 7» o «vista `nascoste`»: `↑↓` e `tab` sono relativi alla posizione
@@ -365,8 +357,6 @@ export function listHit(ev: { col: number; row: number }, g: ListGeometry): List
     const key = hitRegion(inLeft ? g.taskHeader : g.sessionHeader, ev.col);
     return key ? { pane, target: 'view', key } : null;
   }
-  // Fra header e lista il pane task porta la riga sort/filtri, che non si
-  // seleziona: la sua lista comincia una riga dopo quella delle conversazioni.
   const first = inLeft ? TASK_LIST_ROW : PANE_BODY_ROW;
   const count = inLeft ? g.taskRows : g.sessionRows;
   const index = ev.row - first;

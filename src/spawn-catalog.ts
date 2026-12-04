@@ -1,19 +1,13 @@
 // Il CATALOGO delle azioni di spawn: per ogni cosa che il deck sa aprire, un id
 // stabile e la terna titolo/modello/prompt con la sorgente di ciascun valore.
 //
-// Prima di questo modulo un'azione di spawn non era un'entità: era un tasto che
-// chiamava una funzione, e ogni funzione decideva da sé — nel proprio punto di
-// chiamata — quale modello e quale prompt passare. Il modello veniva da quattro
-// sorgenti diverse (il catalogo `prompt-catalog` per kind, il transcript per
-// resume e fork, un selettore vivo per la nuda, un letterale in `actions.ts` per
-// lo srotolamento) e non esisteva nessun posto in cui leggerne l'elenco.
-// Senza quell'elenco non c'è nessuna tabella da mostrare, e nessuna riga che un
-// override di progetto possa indirizzare.
+// Senza un elenco delle azioni non c'è nessuna tabella da mostrare, e nessuna
+// riga che un override di progetto possa indirizzare.
 //
 // DATO PURO: nessuna lettura di file, nessun React, nessun import di
 // `spawn.ts`. La dipendenza va in un verso solo (coding-standards: nessun modulo
-// estratto importa il file da cui è stato estratto) — `spawn.ts`, `actions.ts`,
-// `sheet.ts`, `glyphs.ts` e `prompt-catalog.ts` importano da qui.
+// estratto importa il file da cui è stato estratto): `spawn.ts` importa da qui,
+// mai il contrario.
 //
 // Chi COMPONE i default con gli override di progetto è `spawn-config.ts`: lì
 // vivono la lettura del file, la validazione al confine e la risoluzione della
@@ -21,9 +15,9 @@
 
 import type { TaskShape } from './tasks.js';
 
-// T56 — quale prompt iniziale riceve una sessione aperta su una task. È un
+// Quale prompt iniziale riceve una sessione aperta su una task. È un
 // SIMBOLO: il testo vive nel catalogo dati `scripts/prompt-catalog`, che il deck
-// condivide con `deck-run` (T117). Nomi identici ai valori di `--prompt-kind`.
+// condivide con `deck-run`. Nomi identici ai valori di `--prompt-kind`.
 export type PromptKind =
   | 'none'
   | 'recap'
@@ -43,19 +37,19 @@ export type PromptKind =
  * invece il task file l'ha già letto, quindi può saltare il giro e pagare un
  * turno di modello in meno.
  *
- * Non è una classificazione duplicata: il criterio (`Size: Epic`) resta uno solo
- * e sta in `taskIsEpic`, che legge lo stesso campo che leggerebbe il dispatcher.
- * Quello che si evita è il RITARDO, non il giudizio.
+ * Non è una classificazione duplicata: il criterio resta uno solo
+ * e sta in `taskIsPerimeter`, che legge lo stesso campo `Size` che leggerebbe il
+ * dispatcher. Quello che si evita è il RITARDO, non il giudizio.
  *
- * T161 — la stessa funzione è anche il ponte dal detail al catalogo: gli id
+ * La stessa funzione è anche il ponte dal detail al catalogo: gli id
  * delle azioni su task SONO i kind, quindi specializzare un kind
  * significa già scegliere la riga di catalogo (e l'override che la indirizza).
  *
  * Ogni kind diverso da `recap` passa intatto: la specializzazione è un caso, non
  * una trasformazione da applicare a tutti.
  *
- * T212 — il secondo argomento è «la task è un PERIMETRO ORCHESTRABILE» (`taskIsPerimeter`),
- * non più «è un'epica»: `recap-status-epic` fa il recap di un'epica e di una
+ * Il secondo argomento è «la task è un PERIMETRO ORCHESTRABILE» (`taskIsPerimeter`):
+ * `recap-status-epic` fa il recap di un'epica e di una
  * lista custom, e la riga di catalogo che lo apre è una sola.
  */
 export function specializeRecap(kind: PromptKind, perimeter: boolean): PromptKind {
@@ -63,7 +57,7 @@ export function specializeRecap(kind: PromptKind, perimeter: boolean): PromptKin
   return perimeter ? 'recap-epic' : 'recap-task';
 }
 
-// T108 — quale modello riceve la sessione appena aperta. Quarto asse di
+// Quale modello riceve la sessione appena aperta. Quarto asse di
 // deck-run, indipendente dagli altri tre: vale su una sessione bound come su una
 // nuda, su una nuova come su una ripresa.
 //
@@ -74,28 +68,24 @@ export function specializeRecap(kind: PromptKind, perimeter: boolean): PromptKin
 export type ModelKind = 'fable' | 'opus' | 'sonnet' | 'haiku';
 
 // L'ordine È il giro di `tab` nel detail, non una preferenza di lettura:
-// cambiarlo sposta le voci sotto le dita di chi le ha imparate. Fino a T111 era
-// anche il binding delle cifre `1`-`4`, passate poi al campo nota.
+// cambiarlo sposta le voci sotto le dita di chi le ha imparate.
 export const MODELS: readonly ModelKind[] = ['fable', 'opus', 'sonnet', 'haiku'];
 
-/** Il valore è uno dei quattro alias? Guardia del confine: la usano il parser
- *  del catalogo dati e quello del blocco `spawn` del file di progetto, che
- *  leggono entrambi testo scritto a mano. */
+/** Guardia del confine, per il testo scritto a mano o arrivato da un altro
+ *  processo. */
 export function isModelKind(v: unknown): v is ModelKind {
   return typeof v === 'string' && (MODELS as readonly string[]).includes(v);
 }
 
-// Default del selettore e FALLBACK ultimo di ogni risoluzione. Duplicato del
-// default di deck-run e non letto da lì: il deck deve poter MOSTRARE la
-// selezione iniziale prima di spawnare alcunché, e un valore che si conosce solo
-// a spawn avvenuto non è mostrabile.
+// Default del selettore e FALLBACK ultimo di ogni risoluzione, anche di
+// `deck-run` (`tab-compose.ts` lo importa da qui).
 //
-// T161 — non è più il default di nessuna azione in particolare: ogni riga del
+// Non è il default di nessuna azione in particolare: ogni riga del
 // catalogo porta il proprio (o lo prende dal catalogo dati), e qui si cade solo
 // quando nessuna delle due sorgenti ha una voce.
 export const MODEL_DEFAULT: ModelKind = 'fable';
 
-// T66 — le azioni del detail. Non sono un catalogo a parte: ognuna nomina una
+// Le azioni del detail. Non sono un catalogo a parte: ognuna nomina una
 // riga di questo catalogo, per kind, e tutte passano dallo stesso `spawnForTask`
 // dei CTRL della lista — una superficie in più, zero percorsi di spawn in più.
 //
@@ -107,8 +97,7 @@ export interface DetailAction {
   label: string;
 }
 
-//
-// T203 — `direct` è l'orchestrator, e sta in coda: nessun bottone esistente si sposta
+// `direct` è l'orchestrator, e sta in coda: nessun bottone esistente si sposta
 // sotto le dita. L'etichetta nomina l'intenzione («fare l'orchestrator») e non il
 // kind, e la sua iniziale `d` è libera: `orchestrator` darebbe `o`, che è di `open`.
 // Sta qui e non solo nella lista di un perimetro orchestrabile perché questo è il catalogo
@@ -124,16 +113,16 @@ export const DETAIL_ACTIONS: ReadonlyArray<DetailAction> = [
 ];
 
 /**
- * T212 — le azioni del detail PER TASK: il catalogo intero, meno ciò che su
+ * Le azioni del detail PER TASK: il catalogo intero, meno ciò che su
  * quella task non ha senso offrire.
  *
- * Su una lista custom `run` non c'è (P3 preflight T212): il lavoro sta nei membri, e
+ * Su una lista custom `run` non c'è: il lavoro sta nei membri, e
  * `run-task` lo rifiuterebbe. Voce assente e non voce che rifiuta con una nota,
  * perché il deck non deve offrire ciò che sa già che non parte. L'epica tiene
- * il suo `run`: con DLV propri resta lanciabile (T189 D2), e il rifiuto
+ * il suo `run`: con DLV propri resta lanciabile, e il rifiuto
  * eventuale è della skill.
  *
- * T203 — l'orchestrator (`direct`) c'è sui soli perimetri orchestrabili, epica o lista
+ * L'orchestrator (`direct`) c'è sui soli perimetri orchestrabili, epica o lista
  * custom: la skill `orchestrate-perimeter` segue i membri di un perimetro orchestrabile,
  * e una task semplice non ne ha. Voce assente per la stessa ragione del `run` sulla
  * lista custom.
@@ -148,14 +137,14 @@ export function detailActions(shape: TaskShape): ReadonlyArray<DetailAction> {
   return DETAIL_ACTIONS;
 }
 
-// T117 — selezione DIRETTA di un'azione con la sua iniziale (`o p r s c d`),
+// Selezione DIRETTA di un'azione con la sua iniziale (`o p r s c d`),
 // accanto allo scorrimento `←→`. Derivate dalle label e non cablate: una voce
 // aggiunta al catalogo porta con sé la propria lettera, invece di lasciare
 // indietro una seconda lista.
 // Il vincolo che la derivazione impone al catalogo: le iniziali devono restare
 // DISTINTE fra loro. Due label con la stessa lettera renderebbero la seconda
 // irraggiungibile, e in silenzio — chi aggiunge una voce lo controlla qui.
-// T212 — derivate dalla lista DELLA TASK: su una lista custom `r` non ha voce, quindi
+// Derivate dalla lista DELLA TASK: su una lista custom `r` non ha voce, quindi
 // non fa nulla, e gli indici seguono la lista accorciata.
 export function actionHotkeys(actions: ReadonlyArray<DetailAction>): Readonly<Record<string, number>> {
   return Object.fromEntries(actions.map((a, i) => [a.label[0]!, i]));
@@ -175,7 +164,6 @@ export const ACTION_HOTKEYS: Readonly<Record<string, number>> = actionHotkeys(DE
  */
 export type SpawnActionId = PromptKind | 'bare';
 
-/** Le tre celle configurabili di una riga. */
 export type SpawnField = 'title' | 'model' | 'prompt';
 
 export const SPAWN_FIELDS: readonly SpawnField[] = ['title', 'model', 'prompt'];
@@ -188,7 +176,7 @@ export interface SpawnAction {
   surface: string;
   /**
    * La chiave con cui si legge `scripts/prompt-catalog`, o `null` per le azioni
-   * che non hanno una riga lì (P2 preflight): il catalogo dati indicizza sui
+   * che non hanno una riga lì: il catalogo dati indicizza sui
    * valori di `--prompt-kind`, e la nuda non ne passa nessuno — una riga lì
    * sarebbe irraggiungibile da ogni chiamante.
    */
@@ -198,7 +186,7 @@ export interface SpawnAction {
    * porta un titolo.
    *
    * È solo la nota: label del progetto, `· <TaskID>` e `· fork` li monta
-   * `deck-run` e restano suoi (P9 preflight).
+   * `deck-run` e restano suoi.
    */
   title: string | null;
   /** Modello cablato dell'azione. `null` = lo porta la riga di `kind` nel
@@ -227,7 +215,7 @@ export interface SpawnAction {
 /**
  * Le NOVE azioni configurabili, nell'ordine in cui la pagina le elenca.
  *
- * Il perimetro è quello di D1: entra una riga se ha almeno una cella editabile.
+ * Il perimetro: entra una riga se ha almeno una cella editabile.
  * Ne restano fuori resume e fork — lì il modello non è una preferenza ma
  * un'EREDITÀ, letta dal transcript della conversazione d'origine, e un override
  * sarebbe una cella che mente — insieme a `create-task` e `clean-tasks`, che non
@@ -235,7 +223,7 @@ export interface SpawnAction {
  * cambio di comportamento fatto per riempire una riga), al terminale e alle voci
  * `launch`, che non sono sessioni Claude e non hanno né modello né prompt.
  *
- * T156 — le emoji dei titoli sono ASTRALI (code point ≥ U+10000) per necessità,
+ * Le emoji dei titoli sono ASTRALI (code point ≥ U+10000) per necessità,
  * non per gusto: `sanitize` (`src/width.ts`) sostituisce con `·` ogni glifo su
  * cui le due contabilità di larghezza divergono, e le emoji del BMP a
  * presentazione testo divergono sempre. Ognuna sta anche nella whitelist di
@@ -250,7 +238,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     label: 'apri la task',
     surface: 'detail o · ⏎⏎',
     kind: 'none',
-    // D2 di T150 — nessun prefisso: `open` è "nessuna azione", e inventargliene
+    // Nessun prefisso: `open` è "nessuna azione", e inventargliene
     // uno contraddirebbe l'intenzione di chi la sceglie.
     title: '{slug}',
     // Cablato qui e non nel catalogo dati: `none` non ha una riga in
@@ -266,7 +254,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     label: 'stato · dispatcher',
     surface: 'lista ^K',
     kind: 'recap',
-    // P3 di T150 — le tre varianti di recap condividono il prefisso: la
+    // Le tre varianti di recap condividono il prefisso: la
     // specializzazione sceglie quale skill parte, non cosa si sta chiedendo.
     title: '📊 {slug}',
     model: null,
@@ -330,17 +318,17 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     fixed: {},
   },
   {
-    // T203 — l'orchestrator di un perimetro orchestrabile, epica o lista custom: la
-    // conversazione lancia `orchestrate-perimeter`, che segue i membri per ore su un monitor. Il
+    // L'orchestrator di un perimetro orchestrabile, epica o lista custom: la
+    // conversazione lancia `orchestrate-perimeter`, che segue i membri per ore. Il
     // modello (opus) e il prompt vengono dalla riga `orchestrator` di
     // `scripts/prompt-catalog`, come per gli altri kind.
     //
-    // 🎬 è il glifo che lo stato dell'orchestrator su disco (T219) usa già: la tab e
+    // 🎬 è il glifo che lo stato dell'orchestrator su disco usa già: la tab e
     // il quadro dell'orchestrator si riconoscono a colpo d'occhio.
     //
     // Vale dal detail e da `deck-run` a mano, non da un turno headless:
-    // `planSpawnRequest` lo rifiuta lì (P3 preflight T203). Dall'endpoint vale
-    // da T221, per il successore di un passaggio di consegne.
+    // `planSpawnRequest` lo rifiuta lì. Dall'endpoint vale
+    // per il successore di un passaggio di consegne.
     id: 'orchestrator',
     label: 'orchestra i membri',
     surface: 'detail d · perimetro orchestrabile',
@@ -352,7 +340,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     fixed: {},
   },
   {
-    // T42/T154 — la sessione a mani nude. Configurabile sul solo modello (P12):
+    // La sessione a mani nude. Configurabile sul solo modello:
     // non pinna un `sessionId` e non scrive nel sidecar, quindi un titolo
     // comparirebbe nella tab e non in lista, e un prompt la renderebbe non nuda.
     id: 'bare',
@@ -403,13 +391,10 @@ export function spawnAction(id: string): SpawnAction | undefined {
   return BY_ID.get(id);
 }
 
-/** L'id è nel catalogo? Guardia del parser degli override. */
 export function isSpawnActionId(id: unknown): id is SpawnActionId {
   return typeof id === 'string' && BY_ID.has(id);
 }
 
-/** Le celle editabili di una riga: il complemento di `fixed`, derivato e mai
- *  scritto a mano. */
 export function editableFields(action: SpawnAction): readonly SpawnField[] {
   return SPAWN_FIELDS.filter((f) => !(f in action.fixed));
 }
@@ -417,7 +402,7 @@ export function editableFields(action: SpawnAction): readonly SpawnField[] {
 /**
  * Cosa mostra una cella della tabella.
  *
- * Il perimetro di D1 fa entrare righe che non sono commensurabili — la nuda non
+ * Il perimetro del catalogo fa entrare righe che non sono commensurabili — la nuda non
  * ha un titolo né un prompt — quindi alcune celle non hanno un valore da
  * mostrare. La regola è che una cella senza valore **dice perché**, invece di
  * restare vuota: una cella muta si legge come un dato mancante, cioè come un
@@ -429,17 +414,15 @@ export function editableFields(action: SpawnAction): readonly SpawnField[] {
  */
 export interface SpawnCell {
   text: string;
-  /** La cella si apre in compilazione. */
   editable: boolean;
   /** `fisso` = nessun valore da configurare; `override` = il progetto l'ha
    *  scritto; `default` = viene dal deck (o dal catalogo dati). */
   origin: 'override' | 'default' | 'fisso';
-  /** Il testo sta al posto del valore, non è il valore. */
   placeholder: boolean;
 }
 
 /** Il segnaposto di una cella editabile ma a vuoto. Il vuoto è un valore
- *  legittimo e distinto dall'assenza (P15): un titolo svuotato significa
+ *  legittimo e distinto dall'assenza: un titolo svuotato significa
  *  «nessuna nota», un prompt svuotato «nessun prompt». */
 const EMPTY_LABEL: Readonly<Record<SpawnField, string>> = {
   title: '(nessun titolo)',
@@ -452,7 +435,6 @@ export function spawnCell(
   field: SpawnField,
   /** Il valore risolto: `null` quando la cella non ne ha uno. */
   value: string | null,
-  /** Il valore viene da un override di progetto. */
   overridden: boolean,
 ): SpawnCell {
   const reason = action.fixed[field];

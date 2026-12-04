@@ -23,28 +23,22 @@ export const SLACK = 1;
 const MIN_TASK_ROWS = 3;
 
 /** La preview è secondaria: non si prende mai più di così, anche con spazio.
- *  A piena larghezza (T70) una riga contiene il doppio del testo di prima,
- *  quindi il tetto sale insieme allo spazio: il blocco è uno solo e lo paga
- *  una volta sola per entrambi i pane. */
+ *  Il blocco è uno solo, a piena larghezza, e lo pagano una volta sola
+ *  entrambi i pane. */
 const MAX_DETAIL_LINES = 6;
 
-/** Righe di "cornice" fisse dei contenitori a lunghezza variabile. */
-// T59 — le righe meta sono DUE (`≡ tutte`, `○ spot`): ogni riga fissa aggiunta
-// a un pane va scalata qui, o il frame sfonda `rows` e Ink passa a
-// clearTerminal (frame-fantasma nello scrollback di VTE).
+/** Righe di "cornice" fisse dei contenitori a lunghezza variabile. Ogni riga
+ *  fissa aggiunta a un pane va scalata qui, o il frame sfonda `rows` e Ink
+ *  passa a clearTerminal (frame-fantasma nello scrollback di VTE). */
 const TASKS_PANE_CHROME = 6; // 2 bordi + header "Tasks (n)" + riga sort + 2 righe meta
-// Il pane conversazioni ha una cornice più corta del pane task, che porta in più
-// la riga sort e le due righe meta (`TASKS_PANE_CHROME`). Una riga fissa
-// aggiunta al pane va scalata qui: una riga non contata è ciò che fa sfondare
-// `rows` e manda Ink nel ramo `clearTerminal`.
 const SESSIONS_PANE_CHROME = 3; // 2 bordi + header "Sessions · …"
 const PREVIEW_CHROME = 3; // marginTop + 2 bordi
 
 /** Preview sessione: righe fisse = titolo + riga meta (size · turni · ultima
- *  attività · branch) + riga bottoni del modello di resume/fork (T148/P4). Le
+ *  attività · branch) + riga bottoni del modello di resume/fork. Le
  *  due anteprime (primo prompt + ultima risposta) sono variabili, ciascuna al
- *  più MAX_SESSION_PREVIEW righe. Conseguenza accettata: su un terminale basso
- *  il blocco sparisce con una riga di anticipo rispetto a prima di T148. */
+ *  più MAX_SESSION_PREVIEW righe. Conseguenza accettata della riga bottoni: su
+ *  un terminale basso il blocco sparisce con una riga di anticipo. */
 const SESSION_DETAIL_FIXED = 3;
 const MAX_SESSION_PREVIEW = 3;
 
@@ -53,11 +47,11 @@ const MAX_SESSION_PREVIEW = 3;
 export const MODAL_HEIGHT = {
   normal: 0,
   create: 4, // marginTop + 2 bordi + 1 riga input
-  note: 4, // T53 — gemello di create: marginTop + 2 bordi + 1 riga input
+  note: 4, // gemello di create: marginTop + 2 bordi + 1 riga input
   sort: 5, // marginTop + 2 bordi + titolo + 1 riga catena
   filter: 6, // marginTop + 2 bordi + titolo + 2 righe (pri, stato)
   edit: 9, // marginTop + 2 bordi + titolo + 4 campi (pri, stato, prog, titolo) + riga anteprima
-  // T112 — conferma di eliminazione: marginTop + 2 bordi + 4 righe di contenuto
+  // Conferma di eliminazione: marginTop + 2 bordi + 4 righe di contenuto
   // (titolo, elenco ID, effetto sul disco, ciò che può restare e i tasti).
   // Le quattro righe sono FISSE, non condizionali.
   purge: 7,
@@ -66,38 +60,38 @@ export const MODAL_HEIGHT = {
   // condizionale: la terza nomina la cartella subagent solo quando c'è, ma la
   // riga c'è sempre.
   drop: 6,
-  // T52 — search e reader sono gli unici modali NON in flusso: sostituiscono i
+  // search e reader sono gli unici modali NON in flusso: sostituiscono i
   // due pane invece di spingerli giù (una lista di occorrenze non entra in un
   // box sopra il deck). Costo 0 nel budget dei pane perché quel budget non
   // viene nemmeno calcolato: il render esce prima. La loro altezza la
   // distribuiscono `searchListCapacity`/`readerCapacity`.
   search: 0,
   reader: 0,
-  // T57 — assign è la terza schermata sostitutiva, per la stessa ragione della
+  // assign è una schermata sostitutiva per la stessa ragione della
   // ricerca: la lista task non entra in un box sopra i due pane, e in flusso
   // pagherebbe due volte (il suo costo + quello che toglie ai pane sotto, che
   // in quel momento non si stanno nemmeno guardando).
   assign: 0,
-  // T66 — il detail della task: task file scrollabile + barra azioni. Quarta
-  // sostitutiva, stesso motivo delle altre tre — un task file da 200 righe non
+  // Il detail della task: task file scrollabile + barra azioni. Sostitutiva
+  // per lo stesso motivo delle altre — un task file da 200 righe non
   // entra in un box sopra i pane. La sua altezza la distribuisce
   // `detailCapacity`.
   detail: 0,
-  // T161 — la pagina delle azioni di spawn: ottava sostitutiva. Nove righe di
+  // La pagina delle azioni di spawn, sostitutiva. Nove righe di
   // tabella più l'area di compilazione: in un box sopra i pane resterebbero due
   // colonne per il prompt. Altezza da `spawnListCapacity`.
   spawn: 0,
-  // T169 — il finder delle task: decima sostitutiva. La lista intera di
+  // Il finder delle task, sostitutivo. La lista intera di
   // `tasks.md` è un contenuto ad altezza variabile, e un modale in flusso ha
   // un'altezza fissa per modo da cui il budget dei pane si calcola. Altezza da
   // `finderLayout`.
   finder: 0,
-  // T194 — il modale delle combo: undicesima sostitutiva. Una ventina di voci in
+  // Il modale delle combo, sostitutivo. Una ventina di voci in
   // un box sopra i pane toglierebbe alle liste quasi tutte le righe, e il modale
   // serve proprio a non contendere più lo spazio con loro. Altezza da
   // `comboListCapacity`.
   combo: 0,
-  // T168 — la pagina delle voci launch: dodicesima sostitutiva. Due righe per
+  // La pagina delle voci launch, sostitutiva. Due righe per
   // voce più il log a tutto schermo: in un box sopra i pane al comando
   // resterebbero poche colonne. Altezza da `launchListCapacity` e
   // `launchLogCapacity`.
@@ -107,7 +101,7 @@ export const MODAL_HEIGHT = {
 export type Mode = keyof typeof MODAL_HEIGHT;
 
 /**
- * Cosa mostra il blocco preview UNICO sotto i due pane (T70).
+ * Cosa mostra il blocco preview UNICO sotto i due pane.
  *
  * Non è "quale pane ha il focus": è il contenuto che quel focus rende
  * disponibile. Con il focus sul pane task ma una riga meta selezionata (`≡
@@ -117,9 +111,7 @@ export type Mode = keyof typeof MODAL_HEIGHT;
 export type PreviewKind = 'none' | 'task' | 'session';
 
 export type Budget = {
-  /** Task renderizzabili nella finestra scorrevole. */
   taskRows: number;
-  /** Sessioni renderizzabili. */
   sessionRows: number;
   /** Il blocco preview è richiesto E ha spazio; false = omesso del tutto. */
   preview: boolean;
@@ -144,16 +136,13 @@ export type BudgetInput = {
   mode: Mode;
   /** Riga della legenda launch, presente solo in mode `normal` con voci. */
   launchLine: boolean;
-  /** Riga di note in fondo al frame. */
   noteLine: boolean;
-  /** Contenuto del blocco preview sotto i pane; `none` = nessun blocco. */
   preview: PreviewKind;
   /** Righe non-wrappabili della preview task: titolo + meta + commit. */
   detailMetaLines: number;
   /** La sessione selezionata ha un titolo custom → l'anteprima del primo prompt
    *  aggiunge info (senza, titolo === primo prompt e la riga duplicherebbe). */
   sessionHasFirstPreview: boolean;
-  /** La sessione selezionata ha un'ultima risposta del modello da mostrare. */
   sessionHasLastPreview: boolean;
 };
 
@@ -163,12 +152,9 @@ export type BudgetInput = {
  * I due pane stanno affiancati (flexDirection row) → l'altezza del blocco è il
  * MAX delle due colonne, non la somma: ognuna riceve lo stesso tetto.
  *
- * T70 — il blocco preview è UNO e sta SOTTO i due pane, non dentro uno di essi:
+ * Il blocco preview è UNO e sta SOTTO i due pane, non dentro uno di essi:
  * il suo costo esce quindi da `avail` PRIMA della distribuzione, e ciò che
- * resta va a entrambe le colonne. Con i due pannelli separati il costo gravava
- * su una colonna sola, e siccome l'altezza del blocco è il max delle due, il
- * pannello del pane meno alto era di fatto gratis: contabilità che qui non
- * esiste più.
+ * resta va a entrambe le colonne.
  *
  * Ordine di sacrificio quando lo spazio stringe:
  *   1. righe variabili della preview (fino a sparire col blocco),
@@ -187,10 +173,10 @@ export function layoutBudget(input: BudgetInput): Budget {
   // Tetto per colonna: righe che restano ai due pane affiancati.
   const avail = (input.rows || 24) - SLACK - outerChrome;
 
-  // La cornice del pane task (bordi + 3 header) più ALMENO una riga di lista.
+  // La cornice del pane task più ALMENO una riga di lista.
   // Il `+1` non è cosmetico: senza, un terminale bassissimo produce un pane
-  // regolamentare con zero task dentro — occupa 5 righe per non mostrare nulla,
-  // mentre la riga compatta dice le stesse cose in una.
+  // regolamentare con zero task dentro — occupa `TASKS_PANE_CHROME` righe per non
+  // mostrare nulla, mentre la riga compatta dice le stesse cose in una.
   if (avail < TASKS_PANE_CHROME + 1) {
     return {
       taskRows: 0,
@@ -261,7 +247,7 @@ export function layoutBudget(input: BudgetInput): Budget {
   };
 }
 
-// T52 — cornice fissa della schermata di ricerca. Stesso vincolo del deck
+// Cornice fissa della schermata di ricerca. Stesso vincolo del deck
 // normale (il frame non deve superare `rows`), contabilità separata perché la
 // schermata è sostitutiva, non additiva.
 //
@@ -282,7 +268,7 @@ export function searchListCapacity(rows: number, noteLine: boolean): number {
   return Math.max(0, (rows || 24) - SLACK - SEARCH_CHROME - (noteLine ? 1 : 0));
 }
 
-// T57 — cornice della schermata di assegnazione. Gemella di SEARCH_CHROME, con
+// Cornice della schermata di assegnazione. Gemella di SEARCH_CHROME, con
 // un box filtro di UNA riga invece di tre.
 //
 //   2  bordi del box esterno
@@ -302,7 +288,7 @@ export function assignListCapacity(rows: number, noteLine: boolean): number {
   return Math.max(0, (rows || 24) - SLACK - ASSIGN_CHROME - (noteLine ? 1 : 0));
 }
 
-// T169 — cornice del finder delle task. Gemella di ASSIGN_CHROME riga per
+// Cornice del finder delle task. Gemella di ASSIGN_CHROME riga per
 // riga: un campo di una riga sopra una lista con il suo header.
 //
 //   2  bordi del box esterno
@@ -328,7 +314,7 @@ const FINDER_PREVIEW_ROWS = 6;
 const MIN_FINDER_ROWS = 3;
 
 /**
- * T169 — righe del finder: quante alla lista e quante alla preview della task
+ * Righe del finder: quante alla lista e quante alla preview della task
  * selezionata (`0` = blocco preview omesso).
  *
  * A differenza della ricerca sulle conversazioni la preview non vive delle sole
@@ -344,7 +330,7 @@ export function finderLayout(rows: number, noteLine: boolean): { list: number; p
   return { list: Math.max(0, avail), preview: 0 };
 }
 
-// T194 — cornice del modale delle combo: gemella di READER_CHROME senza la riga
+// Cornice del modale delle combo: gemella di READER_CHROME senza la riga
 // meta, perché la posizione nella lista sta già nella riga di testata.
 //   2  bordi del box esterno
 //   1  riga di testata (nome · posizione nella lista)
@@ -366,7 +352,7 @@ export function comboTextWidth(columns: number): number {
   return Math.max(0, (columns || 80) - 8);
 }
 
-// T52 — cornice del reader fullscreen.
+// Cornice del reader fullscreen.
 //   2  bordi del box esterno
 //   1  titolo "loom-deck"
 //   1  riga meta (sessione · record · tipo · posizione)
@@ -375,12 +361,11 @@ export function comboTextWidth(columns: number): number {
 //   2  bordi del box corpo
 const READER_CHROME = 8;
 
-/** Righe di testo del messaggio che entrano nel terminale. */
 export function readerCapacity(rows: number): number {
   return Math.max(0, (rows || 24) - SLACK - READER_CHROME);
 }
 
-// T66 — cornice del detail della task, comune ai due modi (T189).
+// Cornice del detail della task, comune ai due modi (campi e DLV).
 //   2  bordi del box esterno
 //   1  titolo "loom-deck"
 //   1  riga meta (id · titolo · posizione nel testo)
@@ -396,26 +381,26 @@ export function readerCapacity(rows: number): number {
 const DETAIL_BASE_CHROME = 9;
 
 // L'area di compilazione: righe FISSE, una per campo.
-//   1  riga azione   (T66)
-//   1  riga prompt   (T117)
-//   1  riga modello  (T108)
-//   1  riga titolo   (T111)
-//   1  riga priorità (T158)
+//   1  riga azione
+//   1  riga prompt
+//   1  riga modello
+//   1  riga titolo
+//   1  riga priorità
 //
-// Fisse e non `extra` condizionali dei singoli campi (T111 · D1): due
+// Fisse e non `extra` condizionali dei singoli campi: due
 // condizionali mutuamente esclusivi obbligherebbero il parametro a dire QUALE è
 // a schermo — un solo booleano per entrambi sottostima quando quello aperto è il
 // più alto, e sommarli toglie righe al testo per un campo che non c'è.
 export const DETAIL_FIELD_ROWS = 5;
 
-// T189 — il modo DLV mette al posto dei campi la lista dei deliverable più una
+// Il modo DLV mette al posto dei campi la lista dei deliverable più una
 // riga di stato (cosa parte su `⏎`, o perché non parte niente). È l'altezza che
 // `detailCapacity` riceve come `area` quando il modo è attivo: il chiamante
 // dice cosa c'è a schermo con un numero di righe, non con un flag, per la
 // stessa ragione scritta sopra sui condizionali.
 export const DLV_STATUS_ROWS = 1;
 
-// T91 — la ricerca dentro il detail: marginTop + riga del campo.
+// La ricerca dentro il detail: marginTop + riga del campo.
 //
 // `MODAL_HEIGHT` dice che il detail costa 0 ai due pane (li sostituisce), e da
 // lì è facile leggere «dentro l'overlay lo spazio è gratis». Le due contabilità
@@ -434,7 +419,7 @@ export function detailCapacity(rows: number, searching = false, area = DETAIL_FI
 }
 
 /**
- * T189 — righe della lista DLV: tutte quelle che ci sono, ma mai più di METÀ
+ * Righe della lista DLV: tutte quelle che ci sono, ma mai più di METÀ
  * dello spazio sotto la cornice. Il resto resta al testo della task, che è ciò
  * per cui il detail si apre; una lista più lunga si finestra sul cursore
  * (`windowRange`) e la riga di stato dice quante righe stanno fuori.
@@ -448,7 +433,7 @@ export function dlvListRows(rows: number, searching: boolean, total: number): nu
   return Math.max(0, Math.min(total, Math.floor(free / 2)));
 }
 
-// T161 — cornice della pagina delle azioni di spawn.
+// Cornice della pagina delle azioni di spawn.
 //   2  bordi del box esterno
 //   1  riga di testata (nome della pagina · quante righe · quante configurate)
 //   1  riga hint
@@ -466,7 +451,7 @@ const SPAWN_CHROME = 8;
 // saltare la tabella di due righe a ogni movimento del caret, e il budget
 // dovrebbe sapere quale riga è aperta per non sottostimare — lo stesso motivo
 // per cui le cinque righe del detail sono fisse in `DETAIL_FIELD_ROWS` invece che
-// condizionali (T111 · D1).
+// condizionali.
 const SPAWN_FIELDS_CHROME = 5;
 
 /**
@@ -482,7 +467,7 @@ export function spawnListCapacity(rows: number, editing = false, noteLine = fals
   return Math.max(0, (rows || 24) - SLACK - SPAWN_CHROME - extra);
 }
 
-// T168 — cornice della pagina delle voci launch.
+// Cornice della pagina delle voci launch.
 //   2  bordi del box esterno
 //   1  riga di testata (nome della pagina · quante voci · stato)
 //   1  riga hint
@@ -506,7 +491,7 @@ export function launchListCapacity(rows: number, noteLine = false): number {
   return Math.max(0, Math.floor(avail / LAUNCH_ROWS_PER_VOICE));
 }
 
-// T168 — cornice del log di una voce, gemella di READER_CHROME: scorre testo e
+// Cornice del log di una voce, gemella di READER_CHROME: scorre testo e
 // basta.
 //   2  bordi del box esterno
 //   1  riga di testata (voce · esito)
@@ -516,7 +501,6 @@ export function launchListCapacity(rows: number, noteLine = false): number {
 //   2  bordi del box corpo
 const LAUNCH_LOG_CHROME = 8;
 
-/** Righe di log che entrano nel terminale. */
 export function launchLogCapacity(rows: number): number {
   return Math.max(0, (rows || 24) - SLACK - LAUNCH_LOG_CHROME);
 }
@@ -536,7 +520,7 @@ export function pageStep(capacity: number): number {
   return Math.max(1, Math.floor(capacity / 2));
 }
 
-// T52 — cornice del pannello di anteprima sotto la lista occorrenze:
+// Cornice del pannello di anteprima sotto la lista occorrenze:
 // marginTop + 2 bordi + riga meta.
 const SEARCH_PREVIEW_CHROME = 4;
 

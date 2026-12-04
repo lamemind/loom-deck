@@ -1,4 +1,4 @@
-// T41 — Edit inline di priorità/stato dal deck.
+// Edit inline di priorità/stato dal deck.
 // Le funzioni di rewrite sono PURE (stringa → stringa): la scrittura su disco è
 // isolata in `writeTaskEdit`, così la grammatica delle sostituzioni è testabile
 // senza toccare il filesystem.
@@ -124,7 +124,7 @@ export function updateTasksMdRow(
     const cells = line.split('|');
     // Serve la cella desc PIÙ la coda dopo il `|` finale: senza la coda lo
     // splice inserirebbe invece di sostituire.
-    if (cells.length < cols.desc + 2) continue; // riga malformata → non toccarla
+    if (cells.length < cols.desc + 2) continue;
     cells[cols.pri] = ` ${priGlyph} `;
     cells[cols.prog] = ` ${progGlyph} `;
     if (desc !== undefined) {

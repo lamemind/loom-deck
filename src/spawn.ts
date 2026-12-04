@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { LaunchEntry } from './config.js';
-// T161 — i cataloghi (kind, modelli, azioni) stanno in `spawn-catalog.ts`, che
+// I cataloghi (kind, modelli, azioni) stanno in `spawn-catalog.ts`, che
 // è DATO PURO e non importa questo file: la dipendenza va in un verso solo.
 // Qui restano i soli effetti verso l'esterno — comporre un argv e lanciarlo.
 import { MODEL_DEFAULT, type ModelKind } from './spawn-catalog.js';
@@ -21,7 +21,7 @@ import { launchCommand, launchSpawn } from './launch-platform.js';
 // (build, node) stanno entrambi sotto la package root → risalita di un livello.
 export const DECK_RUN = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'deck-run');
 
-// T176 — il punto d'ingresso che lo shim `scripts/deck-run` esegue, nel build.
+// Il punto d'ingresso che lo shim `scripts/deck-run` esegue, nel build.
 // Su Windows il deck lo lancia da sé: CreateProcess non esegue uno script bash
 // senza estensione.
 export const DECK_RUN_JS = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'deck-run.js');
@@ -56,7 +56,7 @@ export function deckRunLauncher(
  */
 export const NO_SPAWN = process.env.LOOM_DECK_NO_SPAWN === '1';
 
-// T175 — `windowsHide` su OGNI figlio, qui e non a ogni chiamante: su Windows
+// `windowsHide` su OGNI figlio, qui e non a ogni chiamante: su Windows
 // un processo console lanciato senza apre una finestra (un `claude -p`, un
 // `git`), e ogni sede di spawn che la dimenticasse ne farebbe lampeggiare una a
 // ogni giro. Su Linux l'opzione non ha effetto. Un chiamante può ancora
@@ -133,10 +133,10 @@ function launchDeckRun(args: string[], cwd: string): Spawned {
 /** Prefisso della riga con cui `deck-run` annuncia il comando in-tab. */
 export const INTAB_MARKER = 'LOOM_DECK_INTAB ';
 
-/** T196 — prefisso della riga con cui `deck-run` annuncia il titolo della tab,
+/** Prefisso della riga con cui `deck-run` annuncia il titolo della tab,
  *  subito PRIMA del comando in-tab. Lo legge l'endpoint del deck, che lo
  *  restituisce a chi ha chiesto lo spawn: il titolo lo compone `deck-run`
- *  (gemello compreso, T182), e ricavarlo dal `--name` quotato del comando
+ *  (gemello compreso), e ricavarlo dal `--name` quotato del comando
  *  sarebbe la stessa regola scritta al contrario. */
 export const TITLE_MARKER = 'LOOM_DECK_TITLE ';
 
@@ -181,41 +181,37 @@ export function onInTabCommand(child: ChildProcess, cb: (cmd: string) => void): 
 }
 
 // Spawn detached: il deck spawna ma NON contiene la sessione (la possiede
-// ptyxis-agent). unref + stdio ignore → ritorna subito, la TUI resta viva.
-// sessionId pinnato (T27) → il binding sidecar è deterministico allo spawn.
-// Il modello ha un default (T108): i percorsi che non passano dal selettore del
+// ptyxis-agent). unref → ritorna subito, la TUI resta viva.
+// sessionId pinnato → il binding sidecar è deterministico allo spawn.
+// Il modello ha un default: i percorsi che non passano dal selettore del
 // detail non devono nominarlo per forza, e l'unico valore sensato per loro è
 // quello che il selettore stesso mostra all'apertura.
-// T111 — `spawnNote` è la nota data alla NASCITA della conversazione, dal campo
-// sempre attivo del detail — che da T161 nasce PRE-RIEMPITO col template di
+// `spawnNote` è la nota data alla NASCITA della conversazione, dal campo
+// sempre attivo del detail — che nasce PRE-RIEMPITO col template di
 // titolo dell'azione, reso sulla task aperta. Ne discende che un campo svuotato
-// a mano significa «nessuna nota» e non più «usa il titolo di fallback»: il
-// fallback non esiste più, perché il default è già a schermo.
-// Stesso flag `--title-note` del resume (T64): il
-// suffisso `«nota»` viene appeso a `TITLE` dentro deck-run PRIMA che i rami si
-// separino, quindi il flag non appartiene alla ripresa — vale su ogni spawn.
-// Assente quando la nota è vuota, e non passato vuoto: `--title-note ''`
-// produrrebbe un `«»` a vuoto nel titolo.
-// T117 — `prompt` è il TESTO letterale, e sostituisce il kind: `--prompt` e
+// a mano significa «nessuna nota»: non c'è un titolo di fallback, perché il
+// default è già a schermo.
+// Stesso flag `--title-note` del resume: la nota viene appesa al titolo dentro
+// deck-run (`tabTitle`) PRIMA che i rami si separino, quindi il flag non
+// appartiene alla ripresa — vale su ogni spawn.
+// `prompt` è il TESTO letterale, e sostituisce il kind: `--prompt` e
 // `--prompt-kind` sono mutuamente esclusivi in deck-run.
 //
-// T161 — dal deck viaggia SEMPRE il testo, mai più il simbolo. Prima gli
-// acceleratori della lista passavano `--prompt-kind` e lasciavano risolvere il
-// testo a `deck-run`, che consultava il proprio catalogo; il detail passava già
-// il letterale. Con un override di progetto sui prompt la risoluzione deve
+// Dal deck viaggia SEMPRE il testo, mai il simbolo. Con un override di
+// progetto sui prompt la risoluzione deve
 // stare da una parte sola, e quella parte è il deck — l'unico dei due che legge
 // il blocco `spawn` di `.claude/loom-works.json`. Un percorso solo, quindi, e
 // ciò che parte è verificabile sull'argv.
 //
 // Due conseguenze dichiarate: `--prompt-kind` resta in `deck-run` per chi lo
-// invoca a mano, e `LOOM_DECK_ENTER_PROMPT` non ha più effetto sugli spawn dal
-// deck (non ha mai vinto su `--prompt`).
+// invoca a mano, e `LOOM_DECK_ENTER_PROMPT` non ha effetto sugli spawn dal
+// deck (non vince su `--prompt` né sul kind `none`).
 //
 // Stringa VUOTA = richiesta esplicita di nessun prompt (azione `open`, o un
 // campo svuotato a mano): si esprime col kind `none`, perché senza nessun flag
 // `deck-run` cadrebbe sul proprio default `recap`.
 //
-// T220 — `orchestrator` è l'id del perimetro orchestrabile dell'orchestrator che ha chiesto lo spawn: `deck-run`
+// `orchestrator` è l'id del perimetro orchestrabile dell'orchestrator che ha chiesto lo spawn: `deck-run`
 // lo esporta come `LOOM_ORCHESTRATOR`. Assente su ogni spawn da tasto.
 export function deckArgs(
   id: string,
@@ -244,15 +240,15 @@ export function spawnDeck(
   return launchDeckRun(deckArgs(id, sessionId, model, spawnNote, prompt, orchestrator), cwd);
 }
 
-// T49 — resume di una sessione esistente come nuova tab Ptyxis. Scoped (taskId
+// Resume di una sessione esistente come nuova tab Ptyxis. Scoped (taskId
 // presente) → `deck-run <task> --resume <sid>`: la ripresa eredita LOOM_TASK +
-// titolo `· <task>` (D2 preflight, l'hook SessionStart ricarica il contesto
+// titolo `· <task>` (l'hook SessionStart ricarica il contesto
 // task). Spot → `--no-task --resume`: resume nudo, solo label progetto. Nessun
 // prompt iniziale in entrambi i casi: riprendere una conversazione significa
 // continuarla, non iniettarle un messaggio (lo salta deck-run).
 //
-// T64 — la NOTA della conversazione (se c'è) viaggia nel titolo della tab. Più
-// sessioni sulla stessa task hanno oggi titoli identici (`label · T81`): la nota
+// La NOTA della conversazione (se c'è) viaggia nel titolo della tab. Più
+// sessioni sulla stessa task hanno titoli identici (`label · <task>`): la nota
 // è già ciò con cui l'utente le distingue in lista, quindi è anche ciò che
 // distingue le tab. La passa il DECK e non la legge deck-run perché la nota vive
 // nel sidecar `session-tasks.jsonl`, che deck-run non tocca (legge solo
@@ -260,10 +256,10 @@ export function spawnDeck(
 // file da conoscere. Il titolo si congela qui — `claude --name` lo setta una
 // volta sola, quindi una nota cambiata DOPO non ri-titola la tab già aperta.
 //
-// T148 — il modello viaggia SEMPRE, come in `deckArgs`: senza `--model`
+// Il modello viaggia SEMPRE, come in `deckArgs`: senza `--model`
 // `deck-run` risolve il proprio default (`MODEL_DEFAULT`) e lo passa comunque
 // al CLI, quindi una conversazione haiku ripresa senza il flag ripartirebbe sul
-// default (P2 preflight). Qui però non c'è un default da cablare: chi
+// default. Qui però non c'è un default da cablare: chi
 // chiama ha già risolto il valore — il modello della conversazione d'origine,
 // o quello scelto al suo posto — e lo passa come argomento obbligatorio.
 // La NOTA sta PRIMA di `--resume`, non in coda, ed è l'unico argomento di questa
@@ -280,9 +276,9 @@ export function spawnDeck(
 // ordine (un solo posizionale, il TaskID), quindi lo spostamento non cambia
 // niente per chi esegue.
 //
-// T220 — `orchestrator` la passa solo `loom-deck-headless reply --orchestrator`: un turno
+// `orchestrator` la passa solo `loom-deck-headless reply --orchestrator`: un turno
 // headless è un processo nuovo a ogni risposta, e senza l'orchestrator dichiarato di
-// nuovo il turno nascerebbe senza `LOOM_ORCHESTRATOR` (P2 preflight). Le riprese del
+// nuovo il turno nascerebbe senza `LOOM_ORCHESTRATOR`. Le riprese del
 // deck (⏎, restore) non la passano mai: la conversazione ripresa è dell'utente.
 export function resumeArgs(
   taskId: string | null,
@@ -308,7 +304,7 @@ export function spawnDeckResume(
   return launchDeckRun(resumeArgs(taskId, sessionId, model, note), cwd);
 }
 
-// T28 — FORK: `deck-run <task|--no-task> --resume <origine> --fork --session-id
+// FORK: `deck-run <task|--no-task> --resume <origine> --fork --session-id
 // <nuovo>`. Variante del resume, non una terza forma: cambia solo che CC apre un
 // id nuovo (`--fork-session`) invece di riprendere a scrivere sull'origine —
 // due writer sullo stesso JSONL non esistono mai, che è l'intero punto del fork.
@@ -316,14 +312,14 @@ export function spawnDeckResume(
 // conoscerlo prima che la sessione esista, e senza conoscerlo non si possono
 // scrivere né il binding task né il record di lineage (il transcript del fork
 // non nomina da nessuna parte la sessione d'origine).
-// Nessun `--title-note` (T64): il ramo nasce con un sessionId proprio e SENZA
+// Nessun `--title-note`: il ramo nasce con un sessionId proprio e SENZA
 // nota nel sidecar — ereditare quella dell'origine metterebbe nel titolo una
 // maniglia che nella lista non compare, cioè una promessa falsa. Il fork si
 // distingue col suo marcatore, `· fork`.
 //
-// T148 — stesso obbligo di `resumeArgs`: il fork è un'altra forma di
+// Stesso obbligo di `resumeArgs`: il fork è un'altra forma di
 // continuità, quindi eredita anch'esso il modello dell'origine invece del
-// default fisso di uno spawn nuovo (P2 preflight).
+// default fisso di uno spawn nuovo.
 export function forkArgs(
   taskId: string | null,
   originId: string,
@@ -352,18 +348,18 @@ export function spawnDeckFork(
   return launchDeckRun(forkArgs(taskId, originId, newId, model), cwd);
 }
 
-// T42 — sessione Claude NUDA: nessuna task, nessun prompt iniziale, nessun
+// Sessione Claude NUDA: nessuna task, nessun prompt iniziale, nessun
 // sessionId pinnato (quindi nessuna entry nel sidecar session-tasks.jsonl: senza
 // task non c'è nulla da legare). Funzione separata e non un parametro opzionale
 // di spawnDeck: i tre argomenti mancano tutti insieme, un `if` per ciascuno
 // sporcherebbe il percorso bound. Il titolo tab resta la label loom — lo mette
 // deck-run, perché il match compass è window-level e non sa nulla di task.
 //
-// T154 — il modello viaggia SEMPRE nell'argv (`emptyArgs`), anche sul default:
-// prima di questa task il tasto `c` non lo passava affatto, e chi lo premeva
-// non sceglieva né vedeva quale modello `deck-run` avrebbe risolto da sé.
+// Il modello viaggia SEMPRE nell'argv, anche sul default: senza, chi preme
+// il tasto `c` non sceglierebbe né vedrebbe quale modello `deck-run`
+// risolverebbe da sé.
 // Estratta come i suoi fratelli (`deckArgs`/`resumeArgs`/`forkArgs`): tutti i
-// costruttori di argv con un test proprio lo sono (P4 preflight).
+// costruttori di argv con un test proprio lo sono.
 export function emptyArgs(model: ModelKind): string[] {
   return ['--no-task', '--model', model];
 }
@@ -372,7 +368,7 @@ export function spawnClaudeEmpty(cwd: string, model: ModelKind): Spawned {
   return launchDeckRun(emptyArgs(model), cwd);
 }
 
-// T39/T32: voce `launch` custom del file config, eseguita con cwd = project root.
+// Voce `launch` custom del file config, eseguita con cwd = project root.
 // Spawn detached come spawnDeck: il deck lancia ma non possiede il processo.
 // Shell login+interattiva (bash -lic) perché i comandi tipici sono alias o
 // funzioni di ~/.bashrc (`codium`=alias flatpak, `idea`=funzione) — con `bash -c`
@@ -381,7 +377,7 @@ export function spawnClaudeEmpty(cwd: string, model: ModelKind): Spawned {
 // esplicito in project-config-architecture.md). La project root arriva via cwd,
 // non interpolata nella stringa.
 //
-// T179 — il comando è quello della piattaforma (`launchCommand`), e il modo di
+// Il comando è quello della piattaforma (`launchCommand`), e il modo di
 // lanciarlo anche (`launchSpawn`): `bash -lic` su Linux, su Windows un `node`
 // tramite che lancia il bash di Git. `null` quando la voce qui non ha comando o
 // manca il bash di Git: il chiamante l'ha già escluso, e lo dice lui.
@@ -399,7 +395,7 @@ export function runLaunch(entry: LaunchEntry, cwd: string): ChildProcess | null 
   return child;
 }
 
-// T37 — surface STANDARD LAUNCH `terminal`: built-in e universale (nessuna
+// Surface STANDARD LAUNCH `terminal`: built-in e universale (nessuna
 // dichiarazione in `launch[]`), ma di natura launch — fire-once, nessuno stato.
 // Il deck gira già DENTRO una tab Ptyxis → `--tab` mette il terminale accanto a
 // sé nella stessa finestra, invece di sparpagliare finestre.
@@ -414,7 +410,7 @@ export function terminalArgs(cwd: string, title: string | null): string[] {
 }
 
 /**
- * T176 — il tasto `t` su Windows (P10 preflight): una tab di Windows Terminal
+ * Il tasto `t` su Windows: una tab di Windows Terminal
  * nella finestra attiva, col profilo del deck e il titolo bloccato, SENZA
  * comando — la shell è il `commandline` del profilo, come `ptyxis --tab` apre
  * quella del profilo di Ptyxis.
@@ -434,7 +430,7 @@ export function terminalName(platform: NodeJS.Platform = process.platform): stri
 
 export function spawnTerminal(cwd: string, title: string | null) {
   if (process.platform === 'win32') {
-    // La tab eredita l'env del deck (T174 verdetto 5): senza i marker di
+    // La tab eredita l'env del deck: senza i marker di
     // sessione e senza `LOOM_TASK`, col bash di Git — come una conversazione
     // `--no-task`, perché un `claude` lanciato da questa shell nascerebbe con
     // l'env che riceve. `windowsHide: false`: `wt.exe` è un'app GUI, e con
@@ -465,7 +461,7 @@ export function spawnTerminal(cwd: string, title: string | null) {
 export const CLAUDE_CMD = process.env.LOOM_DECK_CLAUDE_CMD || 'claude';
 
 /**
- * T217 — ciò che il `claude -p` di una skill NON eredita dal deck.
+ * Ciò che il `claude -p` di una skill NON eredita dal deck.
  *
  *  - le variabili di sessione (`INHERITED_SESSION_ENV`): il deck nasce di norma
  *    fuori da ogni conversazione, ma un deck avviato da una shell aperta dentro
@@ -481,8 +477,6 @@ export const CLAUDE_CMD = process.env.LOOM_DECK_CLAUDE_CMD || 'claude';
  */
 export const SKILL_DROP_ENV: readonly string[] = [...INHERITED_SESSION_ENV, 'PTYXIS_PROFILE'];
 
-/** L'env del `claude -p` di una skill: quello del deck meno `SKILL_DROP_ENV`,
- *  e su Windows col bash di Git (`claudeEnv`). */
 export function skillEnv(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
@@ -492,7 +486,7 @@ export function skillEnv(
   return claudeEnv(platform, out, bash) ?? out;
 }
 
-// T30: invocazione di una skill del plugin da CC HEADLESS (`-p`), con
+// Invocazione di una skill del plugin da CC HEADLESS (`-p`), con
 // `--session-id` pinnato. È la TERZA strada per eseguire uno script del plugin
 // da un consumer che non ha `CLAUDE_PLUGIN_ROOT`: il path version-pinned della
 // cache lo risolve il processo Claude, e il deck non lo nomina mai.
@@ -514,10 +508,9 @@ function spawnSkill(
   onResult: (ok: boolean, detail: string) => void,
   extraArgs: string[] = [],
 ) {
-  // T175 — il lanciatore risolto (shim npm compreso, mai una shell) e, su
+  // Il lanciatore risolto (shim npm compreso, mai una shell) e, su
   // Windows, l'env col bash di Git: senza, un deck avviato da Git Bash passa al
-  // figlio il `PATH` che manda gli hook del plugin in PowerShell. T217 — senza
-  // le variabili di sessione né il profilo di stato (`skillEnv`).
+  // figlio il `PATH` che manda gli hook del plugin in PowerShell.
   const claude = claudeLauncher();
   const child = spawnOut(
     claude.cmd,
@@ -566,7 +559,7 @@ function spawnSkill(
   return child;
 }
 
-// T30: create-task inline. `yolo` FORZATO: create-task è interattiva di default
+// `yolo` FORZATO: create-task è interattiva di default
 // (AskUserQuestion) e in `-p` non c'è nessuno che risponda → la sessione
 // resterebbe appesa. yolo = zero domande.
 export function spawnCreateTask(
@@ -584,7 +577,7 @@ export function spawnCreateTask(
 // macchina altrui che un ENOENT non agganciato porta via la TUI.
 const NOTIFY_CMD_OVERRIDE = process.env.LOOM_DECK_NOTIFY_CMD;
 
-// T180 — il comando per piattaforma: `notify-send` su Linux, un toast WinRT da
+// Il comando per piattaforma: `notify-send` su Linux, un toast WinRT da
 // Windows PowerShell su Windows, lanciato da un `node` tramite
 // (`windows-notify.ts`). La scelta legge la piattaforma VERA, come
 // `spawnTerminal`: dice quale strumento c'è sulla macchina, non quale funzione
@@ -602,7 +595,7 @@ export function notifyCommand(
   return { cmd: NOTIFY_CMD_OVERRIDE ?? 'notify-send', args: ['--app-name=loom-deck', title, body] };
 }
 
-// T121 — notifica desktop di un esito che arriva mentre si guarda altrove:
+// Notifica desktop di un esito che arriva mentre si guarda altrove:
 // l'esito di una voce launch con `capture`, lo spawn in coda dell'endpoint. La
 // notifica di GNOME persiste nel cassetto, quindi raggiunge anche chi torna
 // dieci minuti dopo — cosa che un suono non fa.
@@ -610,15 +603,15 @@ export function notifyCommand(
 // Il listener su `error` è OBBLIGATORIO e non difensivo: un `error` non
 // agganciato su un `ChildProcess` diventa un'eccezione non catturata e abbatte
 // il deck, quindi senza di lui l'assenza di `notify-send` ucciderebbe la TUI.
-// Agganciato, la degradazione è MUTA (D6): un binario assente è una proprietà
+// Agganciato, la degradazione è MUTA: un binario assente è una proprietà
 // stabile della macchina, e dirlo a ogni esito sarebbe lo stesso messaggio a
 // ogni giro su una funzione accessoria.
 //
-// T175 — dove le notifiche non ci sono, nessuno spawn e nessun avviso: non
+// Dove le notifiche non ci sono, nessuno spawn e nessun avviso: non
 // hanno un tasto né un pane, e ogni esito notificato ha già la sua riga di
 // stato. Il `null` dice al chiamante che niente è partito.
 //
-// T180 — `detached` su ogni piattaforma: la notifica deve arrivare anche se il
+// `detached` su ogni piattaforma: la notifica deve arrivare anche se il
 // deck si chiude mentre il comando parte. Su Windows il figlio `detached` è il
 // tramite `node`, non PowerShell, che `detached` non eseguirebbe niente
 // (`windows-notify.ts`).
@@ -635,7 +628,7 @@ export function notifyDone(title: string, body: string): ChildProcess | null {
   return child;
 }
 
-// T41 — Commit dell'edit. `git commit -- <paths>` committa lo stato working-tree
+// Commit dell'edit. `git commit -- <paths>` committa lo stato working-tree
 // SOLO di quei path, ignorando l'index: se l'utente ha altro in stage (o altri
 // file sporchi) non finisce dentro per errore. NON detached: è un'operazione
 // veloce e il suo esito va riportato nella nota. stderr raccolto per dire perché

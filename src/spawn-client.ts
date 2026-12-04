@@ -1,9 +1,9 @@
-// T196 — `loom-deck-spawn`, il CLIENT dell'endpoint del deck: una conversazione
+// `loom-deck-spawn`, il CLIENT dell'endpoint del deck: una conversazione
 // Claude Code chiede al deck del proprio progetto di aprire una conversazione
 // su una task, e il deck la apre come col tasto.
 //
-// Un comando a sé del pacchetto e non un sottocomando di `loom-deck` (P4
-// preflight): `loom-deck` ignora gli argomenti e avvia la TUI, quindi un deck
+// Un comando a sé del pacchetto e non un sottocomando di `loom-deck`:
+// `loom-deck` ignora gli argomenti e avvia la TUI, quindi un deck
 // vecchio chiamato con un sottocomando partirebbe come TUI dentro la Bash della
 // conversazione, mentre un comando che manca risponde «command not found».
 //
@@ -15,17 +15,17 @@
 //   1  il deck ha risposto con un rifiuto, o non ha risposto in tempo
 //   2  errore d'uso, nessuna richiesta partita
 //   3  nessun deck in ascolto sull'indirizzo del progetto
-//   4  T229 — in coda: su Linux la finestra in focus non è del progetto, e la
-//      tab nasce quando una finestra del progetto torna in focus. Lo stdout
-//      porta già il `sessionId` della conversazione e l'ora di scadenza, non
-//      il titolo, che `deck-run` compone allo spawn. Non `0` (P8 preflight):
+//   4  in coda: su Linux la finestra in focus non è del progetto, o lo schermo
+//      è bloccato, e la tab nasce quando una finestra del progetto torna in
+//      focus. Lo stdout porta già il `sessionId` della conversazione e l'ora
+//      di scadenza, non il titolo, che `deck-run` compone allo spawn. Non `0`:
 //      `spawn-task` e l'orchestrator leggono `0` come «tab aperta, riga `titolo:`
 //      presente». `4` è il primo codice libero: `0`–`3` li condivide
 //      `loom-deck-close`
 //
 // La logica sta qui e l'ingresso in `loom-deck-spawn.ts`, così il test esegue il
 // client intero contro un server vero senza lanciare un processo. Lo scambio sul
-// socket sta in `endpoint-client.ts`, condiviso con `loom-deck-close` (T204).
+// socket sta in `endpoint-client.ts`, condiviso con `loom-deck-close`.
 import { exchange, REPLY_TIMEOUT_MS, type ClientIo } from './endpoint-client.js';
 import { isModelKind, MODELS } from './spawn-catalog.js';
 import {
@@ -72,13 +72,13 @@ export { REPLY_TIMEOUT_MS, type ClientIo };
 export type ClientArgs = { request: SpawnRequest; root: string | null } | { usage: string[] } | { help: true };
 
 /**
- * L'argv del client, validato. Puro: nessun disco, nessuna rete.
+ * Puro: nessun disco, nessuna rete.
  *
- * T220 — `env` serve solo con `--orchestrator`: il `sessionId` dell'orchestrator il client lo
- * legge da sé (`CLAUDE_CODE_SESSION_ID`, l'ambiente del tool Bash della
- * conversazione che chiama), invece di chiederlo come argomento che il modello
- * dovrebbe ricopiare a ogni comando (P1 preflight). Assente o malformato = il
- * campo non parte.
+ * `env` serve solo con `--orchestrator` e col kind `orchestrator`: il `sessionId`
+ * dell'orchestrator il client lo legge da sé (`CLAUDE_CODE_SESSION_ID`, l'ambiente
+ * del tool Bash della conversazione che chiama), invece di chiederlo come
+ * argomento che il modello dovrebbe ricopiare a ogni comando. Con
+ * `--orchestrator`, assente o malformato = il campo non parte.
  */
 export function parseClientArgs(
   argv: readonly string[],
@@ -133,7 +133,7 @@ export function parseClientArgs(
     const session = orchestratorSessionOf(env);
     if (session) request.orchestratorSession = session;
   }
-  // T221 — l'orchestrator che passa le consegne è la conversazione che chiede: il
+  // L'orchestrator che passa le consegne è la conversazione che chiede: il
   // suo sessionId viene dall'ambiente, mai da un argomento, così una
   // conversazione marca solo sé stessa. Senza, il deck rifiuterebbe.
   if (kind === 'orchestrator') {
@@ -144,18 +144,18 @@ export function parseClientArgs(
   return { request, root };
 }
 
-/** T220 — il `sessionId` della conversazione che chiama, se l'ambiente ne
+/** Il `sessionId` della conversazione che chiama, se l'ambiente ne
  *  porta uno intero e ben formato; altrimenti `null`. */
 export function orchestratorSessionOf(env: Readonly<Record<string, string | undefined>>): string | null {
   const sid = normalizeSession(env.CLAUDE_CODE_SESSION_ID);
   return sid !== null && sid.length === 36 ? sid : null;
 }
 
-/** T220/P4 — l'avviso quando la richiesta dichiarava l'orchestrator e la risposta non
+/** L'avviso quando la richiesta dichiarava l'orchestrator e la risposta non
  *  lo riporta: il deck acceso è più vecchio e l'ha ignorato, la tab è aperta
  *  senza `LOOM_ORCHESTRATOR`. `null` se non c'è niente da dire. Una risposta con
  *  `orchestrator: null` viene da un deck che lo conosce e l'ha scartato di proposito
- *  (kind `orchestrator`, P3): nessun avviso. */
+ *  (kind `orchestrator`): nessun avviso. */
 export function orchestratorWarning(request: SpawnRequest, reply: Record<string, unknown>): string | null {
   if (!request.orchestrator || 'orchestrator' in reply) return null;
   return '⚠ LOOM_ORCHESTRATOR non impostata: il deck acceso è più vecchio, riavvialo';
@@ -200,17 +200,16 @@ export async function runClient(argv: readonly string[], io: ClientIo): Promise<
     r.inert
       ? `⚠ spawn inerte: il deck gira con LOOM_DECK_NO_SPAWN, nessuna tab aperta (${root})`
       : `✔ tab aperta dal deck di ${root}`,
-    // T198 — la tab è aperta senza sapere se la finestra attiva era del
+    // La tab è aperta senza sapere se la finestra attiva era del
     // progetto: la conversazione lo deve poter dire all'utente.
     ...(r.warning ? [`⚠ ${r.warning}`] : []),
-    // T220/P4 — uscita 0 lo stesso: la tab a questo punto esiste già.
+    // Uscita 0 lo stesso: la tab a questo punto esiste già.
     ...nonNull(orchestratorWarning(args.request, r)),
     `sessionId: ${r.sessionId}`,
     `task:      ${r.task} · ${r.kind} · ${r.model}`,
     `prompt:    ${r.prompt || '(nessuno)'}`,
   ];
   if (r.orchestrator) lines.push(`orchestrator:     ${r.orchestrator} (LOOM_ORCHESTRATOR)`);
-  // T221 — la marca è scritta: il successore potrà chiudere chi ha chiesto.
   if (r.handoff) lines.push(`consegne:  ${r.handoff} marcata origin orchestrator, chiudibile dal successore`);
   if (r.title !== null) lines.push(`titolo:    ${r.title}`);
   if (r.inTab !== null) lines.push(`in-tab:    ${r.inTab}`);
@@ -223,11 +222,11 @@ function nonNull(line: string | null): string[] {
 }
 
 /**
- * T229 — lo stdout di una richiesta in coda (uscita `4`). Le righe col nome
+ * Lo stdout di una richiesta in coda (uscita `4`). Le righe col nome
  * in testa sono quelle di una tab aperta, così chi legge le cerca allo stesso
  * modo; manca `titolo:`, e c'è `scade:`.
  *
- * T234 — la prima riga porta il motivo che manda il deck, senza il suo
+ * La prima riga porta il motivo che manda il deck, senza il suo
  * `in coda: ` in testa: la finestra in focus di un altro progetto e lo schermo
  * bloccato sono due attese diverse, e chi ha chiesto le deve poter dire
  * all'utente. La testa `⏳ in coda sul deck di <root>: ` resta fissa, ed è
@@ -252,8 +251,6 @@ export function queuedLines(q: QueuedSpawn, root: string, nowMs: number, reason:
   return lines;
 }
 
-/** Un istante in ISO 8601 all'ora locale, con lo scarto del fuso e senza i
- *  millisecondi: `2026-11-20T18:22:05+01:00`. */
 export function localIso(d: Date): string {
   const two = (n: number) => String(Math.abs(n)).padStart(2, '0');
   const off = -d.getTimezoneOffset();

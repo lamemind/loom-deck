@@ -21,7 +21,7 @@ export const QUIT_WINDOW_MS = 5000;
 // ma fuori vista. Non-silenzioso → l'header mostra quante sono nascoste.
 export const MAX_SESSIONS = 30;
 
-// T59 D3 — cap dedicato alla vista "tutte": a 30 su un progetto con ~170
+// Cap dedicato alla vista "tutte": a 30 su un progetto con ~170
 // conversazioni la lista sarebbe esaustiva solo sull'ultimo 17%, cioè
 // contraddirebbe lo scopo della riga. 100 copre la finestra temporale utile e
 // tiene comunque un tetto alle righe da attraversare con ↑↓.
@@ -32,7 +32,7 @@ export const MAX_SESSIONS_ALL = 100;
 // sole NON legate ad alcuna task). La selezione nel Tasks pane è il "padre"; il
 // Sessions pane mostra i suoi figli.
 //
-// T59 D1 — le sentinelle sono Symbol, non `null` né stringhe riservate: la
+// Le sentinelle sono Symbol, non `null` né stringhe riservate: la
 // selezione è un ENUM a tre casi (task / spot / tutte), non un flag. Un Symbol
 // non può collidere con un task id e si confronta secco (`sel === ALL`); una
 // stringa sentinella farebbe invece circolare un id-fantasma dentro un tipo che
@@ -41,7 +41,7 @@ export const SPOT = Symbol('spot');
 
 export const ALL = Symbol('all');
 
-export type Parent = string | typeof SPOT | typeof ALL; // taskId | spot | tutte
+export type Parent = string | typeof SPOT | typeof ALL;
 
 // Le righe meta occupano le prime posizioni della lista: l'indice di una task
 // nella VISTA è quindi il suo indice in `viewTasks` + META_ROWS.
@@ -63,7 +63,7 @@ export const META_ROWS = 2;
  */
 export type Focus = 'tasks' | 'sessions';
 
-// Standard shortcut (T39): MAIUSCOLA apre un modale, minuscola è azione
+// Standard shortcut: MAIUSCOLA apre un modale, minuscola è azione
 // immediata, 1..9 sono le voci launch del file config. I modali catturano tutti
 // i tasti: dentro, `esc` annulla e non esce dal deck.
 //
@@ -79,15 +79,14 @@ export interface FilterCursor {
   col: number;
 }
 
-// T41 — Bozza del modale edit: valori scelti, non ancora scritti su disco.
+// Bozza del modale edit: valori scelti, non ancora scritti su disco.
 // `detail` è il progresso arbitrario (`85%`, `In Progress`, …); vuoto = default
 // dello stato. `title` è il titolo della task (descrizione in tasks.md + H1 del
 // task file: una cosa sola, scritta in due posti).
 // Righe del modale: 0 priorità · 1 stato · 2 progresso libero · 3 titolo.
-// Il titolo sta IN CODA e non in testa apposta: le righe 0-2 conservano la
-// posizione che avevano, quindi `E ←→` continua a cambiare la priorità come
-// prima invece di finire su un campo di testo.
-// T54/T117 — il caret NON sta più qui: vive nel `FieldsCursor` dell'area di
+// Il titolo sta IN CODA e non in testa apposta: `E ←→` cambia la priorità
+// invece di finire su un campo di testo.
+// Il caret vive nel `FieldsCursor` dell'area di
 // compilazione, insieme alla riga in fuoco. Sono due facce della stessa
 // posizione (quale campo, e dove dentro) e tenerle in due stati separati
 // significa allinearle a mano a ogni cambio riga. La bozza porta i VALORI, il
@@ -103,10 +102,10 @@ export interface EditDraft {
 // ciclano asc → desc → fuori dalla chain.
 export const SORT_TASTI: Record<string, SortKey> = { p: 'pri', s: 'prog', i: 'id', c: 'commit' };
 
-// T52 — campi del modale ricerca, ciclati da Tab.
+// Campi del modale ricerca, ciclati da Tab.
 export type SearchField = 'hash' | 'query';
 
-// T52 — toggle del modale ricerca, tutti su CTRL (D2).
+// Toggle del modale ricerca, tutti su CTRL.
 //
 // I due campi di testo mangiano ogni lettera nuda, quindi un toggle non può
 // essere una lettera semplice: resterebbero i caratteri della query. CTRL è
@@ -128,7 +127,7 @@ export const SEARCH_KIND_KEYS: Record<string, BodyKind> = { b: 'ai', t: 'tool', 
 
 export const KIND_LABEL: Record<BodyKind, string> = { ai: 'IA', tool: 'tools', human: 'human' };
 
-// T41 — ordine dei valori nel modale edit. Deliberatamente DIVERSO da
+// Ordine dei valori nel modale edit. Deliberatamente DIVERSO da
 // PRI_ENTRIES/PROG_ENTRIES (che seguono il rango di sort): qui si sceglie un
 // valore, non si ordina, quindi vince l'ordine del CICLO DI VITA — da fare →
 // preflight fatto → in corso → chiusa → bloccata. La priorità resta alta→bassa,
@@ -141,7 +140,7 @@ export const EDIT_PRI: readonly PriName[] = ['high', 'med', 'low'];
 
 export const EDIT_PROG: readonly ProgName[] = ['todo', 'ready', 'wip', 'done', 'locked'];
 
-// T117 — le righe del modale edit come DATO, nella forma che `fields.ts`
+// Le righe del modale edit come DATO, nella forma che `fields.ts`
 // consuma: 0 priorità · 1 stato · 2 progresso libero · 3 titolo. Il modale non
 // dà lettere di selezione alle due righe a scelta, dove i valori sono glifi e
 // non hanno un'iniziale da premere.
@@ -172,12 +171,12 @@ export interface DropDraft {
   hasFolder: boolean;
 }
 
-// T112 — bozza della conferma di eliminazione. UNA sola per i due bersagli
-// (D5): fra `CANC` sulla task selezionata e `CANC` sull'intera vista
+// Bozza della conferma di eliminazione. UNA sola per i due bersagli:
+// fra `CANC` sulla task selezionata e `CANC` sull'intera vista
 // `archiviabili` cambia il testo, non la meccanica — e un modale che esiste in
 // due copie diverge alla prima modifica.
 //
-// T266 — la conferma è sempre binaria (⏎/esc), anche su una task singola: il
+// La conferma è sempre binaria (⏎/esc), anche su una task singola: il
 // deck passa allo script il modo `skip`, e una task con file non tracciati
 // nella folder resta, nominata dall'esito. La scelta fra `keep` e `purge` resta
 // alla skill `clean-tasks` invocata in chat.

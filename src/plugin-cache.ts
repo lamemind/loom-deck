@@ -1,10 +1,10 @@
-// T134 — dove sta il plugin loom-works su questa macchina, e quale versione.
+// Dove sta il plugin loom-works su questa macchina, e quale versione.
 //
 // Il deck non riceve `CLAUDE_PLUGIN_ROOT`: è una env che esiste solo dentro un
 // processo Claude Code, e il deck è un binario npm spawnato da Ptyxis. Qui si
 // risolve la cache invece di replicare nel deck i criteri degli script: le due
-// guardie di `bump-gitlink.sh`, sul verso e sul remote (T134), e da T266 la
-// potatura, il cui gate `--ignored-files` il deck replicava in `purge.ts`.
+// guardie di `bump-gitlink.sh`, sul verso e sul remote, e il gate
+// `--ignored-files` della potatura.
 // Una divergenza fra due copie dello stesso criterio non si vede finché non
 // produce un esito sbagliato, giorni dopo. Resta replicata la sola età delle
 // task archiviabili in `archivable.ts`, che è il contatore di preavviso.
@@ -21,7 +21,6 @@ import { join } from 'node:path';
 const MARKETPLACE_OWNER = 'lamemind';
 const PLUGIN_NAME = 'loom-works';
 
-/** Radice delle cache version-pinned del plugin. */
 export function pluginCacheRoot(): string {
   const env = process.env.LOOM_DECK_PLUGIN_CACHE_ROOT;
   if (env) return env;
@@ -51,7 +50,6 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-/** La più alta fra le versioni passate; `null` se nessuna è un semver X.Y.Z. */
 export function pickLatestVersion(names: readonly string[]): string | null {
   let best: string | null = null;
   for (const name of names) {
@@ -90,7 +88,7 @@ export function resolvePluginCache(): PluginCache | null {
 }
 
 /**
- * T248 — una cartella di versione può essere un symlink a una cartella.
+ * Una cartella di versione può essere un symlink a una cartella.
  *
  * `isDirectory()` del dirent NON segue i symlink: da solo scarterebbe una cache
  * finta per `LOOM_DECK_PLUGIN_CACHE_ROOT` costruita col symlink al sorgente del
@@ -121,7 +119,6 @@ export function pluginCache(): PluginCache | null {
   return resolved;
 }
 
-/** Path assoluto di uno script del plugin, `null` se il plugin non c'è. */
 export function pluginScript(relative: string): string | null {
   const cache = pluginCache();
   return cache ? join(cache.root, relative) : null;

@@ -1,5 +1,5 @@
-// T39 — Persistenza della vista (filtri + sort).
-// D3 (preflight): sidecar `.claude/loom/deck-view.json`, GITIGNORED. La vista è
+// Persistenza della vista (filtri + sort).
+// Sidecar `.claude/loom/deck-view.json`, GITIGNORED. La vista è
 // preferenza personale macchina-locale, non config di progetto portabile: sta
 // fuori da `.claude/loom-works.json` (committato), come session-tasks.jsonl.
 // Formato JSON singolo documento read-modify-write — non JSONL append-only:
@@ -37,7 +37,7 @@ function sanitizeSort(raw: unknown): SortEntry[] {
     const { key, dir } = item as { key?: unknown; dir?: unknown };
     if (!SORT_KEYS.includes(key as SortKey)) continue;
     if (dir !== 'asc' && dir !== 'desc') continue;
-    if (out.some((e) => e.key === key)) continue; // una chiave compare una volta sola
+    if (out.some((e) => e.key === key)) continue;
     out.push({ key: key as SortKey, dir });
   }
   return out;

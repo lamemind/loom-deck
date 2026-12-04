@@ -1,10 +1,8 @@
-// T175 — i confronti di path che il deck fa sulla root del progetto, per
-// piattaforma.
-//
-// Tre punti confrontavano path come stringhe POSIX: il filtro delle
-// conversazioni del progetto (`sessions.ts`), quello delle sessioni vive
-// (`live-sessions.ts`) e il nome del progetto (`deck-model.ts`). Su Linux la
-// stringa È il path; su Windows no, per tre ragioni misurate (verdetto 1 di T174):
+// I confronti di path che il deck fa sulla root del progetto, per
+// piattaforma: il filtro delle conversazioni del progetto (`sessions.ts`),
+// quello delle sessioni vive (`live-sessions.ts`) e il nome del progetto
+// (`deck-model.ts`). Su Linux la stringa È il path; su Windows no, per tre
+// ragioni misurate:
 //
 //  - NTFS non distingue le maiuscole, e Claude Code non normalizza la grafia
 //    della cwd: VS Code passa `c:\…`, Windows Terminal `C:\…`. La cartella di
@@ -50,8 +48,6 @@ export function isWithin(path: string, root: string, platform: NodeJS.Platform =
   return p.startsWith(r.endsWith(sep) ? r : r + sep);
 }
 
-/** Il nome della cartella del progetto: l'ultimo segmento della root, con i
- *  separatori della piattaforma. Root senza segmenti (`/`, `C:\`) → la root. */
 export function projectBaseName(cwd: string, platform: NodeJS.Platform = process.platform): string {
   return (platform === 'win32' ? win32 : posix).basename(cwd) || cwd;
 }
@@ -77,13 +73,13 @@ export function matchingDirNames(
 }
 
 /**
- * T176 — la cartella in cui nasce la tab che riprende o forka una conversazione.
+ * La cartella in cui nasce la tab che riprende o forka una conversazione.
  *
- * Su Linux la root del progetto, come prima. Su win32 la cwd di avvio che la
+ * Su Linux la root del progetto. Su win32 la cwd di avvio che la
  * conversazione ha registrato, in forma Windows e con la grafia del drive
- * d'origine (P7 preflight). La ragione non è trovare il transcript: per NTFS
+ * d'origine. La ragione non è trovare il transcript: per NTFS
  * `c--…` e `C--…` sono la stessa cartella, e `claude --resume` lo trova da tutte
- * e due le grafie (misurato in T176 con Claude Code 2.1.310, anche con
+ * e due le grafie (misurato con Claude Code 2.1.310, anche con
  * `--fork-session`). La ragione è la fiducia della cartella: Claude Code la
  * tiene in `~/.claude.json` per grafia esatta del path (`c:/…` e `C:/…` sono due
  * voci), e una sessione interattiva in una grafia mai approvata si ferma sulla

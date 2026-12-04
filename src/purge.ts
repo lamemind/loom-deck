@@ -1,4 +1,4 @@
-// T266 — il deck ESEGUE gli script di potatura del plugin, e ne legge l'esito.
+// Il deck ESEGUE gli script di potatura del plugin, e ne legge l'esito.
 //
 // Due chiamanti, uno script ciascuno: il CANC sul pane task esegue
 // `clean-tasks.sh <id…>`, il giro periodico (`purge-round.ts`) esegue
@@ -8,14 +8,12 @@
 // `keep` e `purge`, che decide se dei file si perdono, resta alla skill
 // `loom-works:clean-tasks` invocata in chat.
 //
-// Il deck non replica nessuna regola degli script. Fino a T266 questo modulo
-// ricalcolava il gate `--ignored-files` e il predicato «la folder resta» per
-// scartare a monte le task sporche: era la terza copia di un criterio del
-// plugin, e la regola delle citazioni di T266 sarebbe stata la quarta. Col modo
-// `skip` lo script non annulla più l'invocazione intera per una folder sporca,
-// quindi il deck può passargli il bersaglio intero e leggere dopo chi è
-// rimasto. La conferma del CANC non dice più in anticipo quali task restano: lo
-// dice l'esito.
+// Il deck non replica nessuna regola degli script: ricalcolare qui il gate
+// `--ignored-files` o il predicato «la folder resta» sarebbe un'altra copia di
+// un criterio del plugin. Col modo `skip` lo script non annulla l'invocazione
+// intera per una folder sporca, quindi il deck può passargli il bersaglio
+// intero e leggere dopo chi è rimasto. La conferma del CANC non dice in
+// anticipo quali task restano: lo dice l'esito.
 //
 // Lo script si trova nella cache del plugin (`pluginScript`) e parte col bash
 // di Git su Windows (`scriptCommand`), come `bump-gitlink.sh` in `gitlink.ts`.
@@ -29,14 +27,12 @@ import { spawnOut } from './spawn.js';
 
 export const CLEAN_SCRIPT = 'scripts/task/clean-tasks.sh';
 
-/** Gli argomenti di `clean-tasks.sh` per il CANC: il bersaglio intero, col modo
- *  `skip`. Mai `keep` né `purge`. */
 export function cleanTasksArgs(ids: readonly string[]): string[] {
   return ['--apply', '--ignored-files', 'skip', ...ids];
 }
 
-/** Gli exit degli script di potatura. `2` (il gate) col modo `skip` non esce
- *  più: compare solo in un'invocazione senza direttiva. */
+/** Gli exit degli script di potatura. `2` (il gate) col modo `skip` non esce:
+ *  compare solo in un'invocazione senza direttiva. */
 export const PURGE_EXIT = {
   ok: 0,
   error: 1,

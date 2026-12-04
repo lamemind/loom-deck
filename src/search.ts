@@ -1,20 +1,20 @@
-// T52 — Core della ricerca full-text nelle conversazioni del progetto.
+// Core della ricerca full-text nelle conversazioni del progetto.
 //
 // Modulo PURO, gemello di `session-list.ts`: nessun import da ink/react, nessun
 // I/O, nessuno stato globale. Prende in ingresso le `Session` già parsate
 // dall'adapter (con i `bodies` trattenuti dalla cache mtime-keyed) e restituisce
 // le righe da renderizzare. Tutto ciò che è testabile senza terminale sta qui.
 //
-// Invarianti (decisioni congelate al preflight):
-//  - D3: perimetro = SOLO le sessioni del progetto corrente. Il modulo cerca su
+// Invarianti:
+//  - perimetro = SOLO le sessioni del progetto corrente. Il modulo cerca su
 //    ciò che gli viene passato, e chi lo chiama passa `discoverProjectSessions`.
-//  - D5: ricerca IN MEMORIA sui corpi, nessun prefiltro esterno. Un solo motore
+//  - ricerca IN MEMORIA sui corpi, nessun prefiltro esterno. Un solo motore
 //    di regex (`RegExp` JS) sia in modalità literal sia in `^R` → non esiste il
 //    caso "il prefiltro scarta un file che contiene un'occorrenza reale".
-//  - D6: tre kind (ai · tool · human). Il `thinking` non è persistito.
-//  - D7: la riga-occorrenza porta l'indice del record; la data sta una volta
+//  - tre kind (ai · tool · human). Il `thinking` non è persistito.
+//  - la riga-occorrenza porta l'indice del record; la data sta una volta
 //    sola sulla riga-sessione.
-//  - Trap T39/T50: la selezione è keyed su una CHIAVE DISCRIMINATA, mai su
+//  - la selezione è keyed su una CHIAVE DISCRIMINATA, mai su
 //    indice posizionale — la lista si riordina a ogni carattere digitato.
 
 import type { BodyKind, MessageBody, Session } from './sessions.js';
@@ -39,13 +39,9 @@ export const MAX_HITS_PER_SESSION = 20;
 export const MAX_TOTAL_HITS = 400;
 
 export interface SearchOptions {
-  /** `^R` — la chiave è una regex invece che testo letterale. */
   regex: boolean;
-  /** `^A` — distingue maiuscole e minuscole. */
   caseSensitive: boolean;
-  /** `^W` — solo parole intere. */
   wholeWord: boolean;
-  /** `^B` / `^T` / `^U` — quali corpi entrano nell'indice. */
   kinds: Record<BodyKind, boolean>;
 }
 
@@ -53,8 +49,8 @@ export const DEFAULT_OPTIONS: SearchOptions = {
   regex: false,
   caseSensitive: false,
   wholeWord: false,
-  // D4/§Filtro: il testo IA è il caso d'uso che ha generato la task («l'IA me
-  // l'ha detto 150k fa»); tools e human si accendono a mano.
+  // Il testo IA è il caso d'uso principale («l'IA me l'ha detto 150k fa»);
+  // tools e human si accendono a mano.
   kinds: { ai: true, tool: false, human: false },
 };
 
@@ -109,8 +105,6 @@ function escapeLiteral(s: string): string {
 }
 
 /**
- * Compila la query nel matcher.
- *
  * Ritorna `{re: null, error}` invece di lanciare: con la ricerca eager la regex
  * viene ricompilata a ogni carattere, e uno stato intermedio invalido (`[a-`,
  * `(`) è la NORMA durante la digitazione, non un caso limite. Deve degradare a
@@ -135,8 +129,6 @@ export function buildMatcher(
 }
 
 /**
- * Estratto centrato sul match.
- *
  * Il testo è RAW (newline incluse) e gli offset sono suoi: si affetta prima e si
  * collassa il whitespace dopo, su ciascun pezzo separatamente. Collassare prima
  * sposterebbe gli offset; collassare l'intera finestra insieme fonderebbe i
@@ -159,8 +151,6 @@ export function excerptAround(
   }
 
   const budget = width - (end - start);
-  // Metà per lato, poi il lato che non riesce a spendere la sua quota (match a
-  // ridosso di un bordo) la cede all'altro.
   let before = Math.floor(budget / 2);
   let after = budget - before;
   const availBefore = start;
@@ -226,8 +216,6 @@ function scanBody(
 }
 
 /**
- * Cerca su tutte le sessioni passate.
- *
  * `hashPrefix` restringe a una conversazione per PREFISSO del sessionId, non per
  * uguaglianza: gli 8 char che la statusline mostra bastano a individuarla, e
  * nessuno copia un uuid intero a mano.
@@ -278,8 +266,6 @@ export function searchSessions(
   return { groups, shown, hidden, sessionCount: groups.length, error: '', idle: false };
 }
 
-// ── Righe della lista ───────────────────────────────────────────────────────
-//
 // La lista mescola DUE tipi di riga e `⏎` fa cose diverse sui due (sessione →
 // spawn resume, occorrenza → reader). La selezione va quindi keyed su una chiave
 // che porti dentro anche il TIPO: un indice posizionale, o una chiave che
@@ -296,13 +282,6 @@ function hitKey(h: Hit): string {
   return `hit:${h.sessionId}:${h.idx}:${h.kind}:${h.matchStart}`;
 }
 
-/**
- * Appiattisce i gruppi in righe.
- *
- * Con `hashPrefix` valorizzato la lista è PIATTA: la conversazione è una sola e
- * già nominata nel campo hash, quindi la riga-sessione ripeterebbe un dato
- * costante rubando una riga per gruppo.
- */
 export function buildRows(result: SearchResult, flat: boolean): SearchRow[] {
   const rows: SearchRow[] = [];
   for (const g of result.groups) {
@@ -335,7 +314,6 @@ export function firstRowKey(rows: SearchRow[]): string | null {
   return (rows.find((r) => r.kind === 'hit') ?? rows[0])?.key ?? null;
 }
 
-/** Indice della riga con quella chiave; -1 se assente. */
 export function rowIndexOfKey(rows: SearchRow[], key: string | null): number {
   if (key === null) return -1;
   return rows.findIndex((r) => r.key === key);
@@ -354,7 +332,6 @@ export function moveRowSelection(
   return rows[Math.max(0, Math.min(rows.length - 1, cur + delta))].key;
 }
 
-/** Riga selezionata, o null. */
 export function selectedRow(rows: SearchRow[], key: string | null): SearchRow | null {
   if (key === null) return null;
   return rows.find((r) => r.key === key) ?? null;

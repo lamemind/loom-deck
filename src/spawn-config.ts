@@ -1,37 +1,28 @@
-// T161 — gli OVERRIDE di progetto delle azioni di spawn: lettura, validazione,
+// Gli OVERRIDE di progetto delle azioni di spawn: lettura, validazione,
 // risoluzione della terna, scrittura.
 //
-// ── La sede (P19 preflight) ─────────────────────────────────────────────────
-// Blocco `spawn` dentro `.claude/loom-works.json`, il file di progetto che il
-// deck già apre in tre loader (`launch`, `archivableDays`, `identity`) e che
-// `deck-run` legge per label e permission mode. Nessun file nuovo: sotto `.claude/` ci sono già tre
+// La sede: blocco `spawn` dentro `.claude/loom-works.json`, il file di progetto che il
+// deck già apre (`launch`, `archivableDays`, `identity`) e che
+// `deck-run` legge per label e permission mode. Nessun file nuovo: sotto `.claude/` ci sono già altri
 // file di loom, e le impostazioni di spawn sono decisioni di progetto che devono
 // viaggiare col repo — cioè committate, esattamente come `permissionMode` e
 // `order`, e a differenza della vista (`.claude/loom/deck-view.json`, che è
 // gitignored perché è una preferenza di questa macchina).
 //
-// Il costo della scelta, dichiarato: da qui in poi il deck SCRIVE in
-// `loom-works.json`, cosa che prima non faceva mai. Il saver è un
+// Il costo della scelta, dichiarato: il deck SCRIVE in
+// `loom-works.json`. Il saver è un
 // read-modify-write che conserva ogni altra chiave nel suo ordine e tocca il
 // solo blocco `spawn`, e RIFIUTA di scrivere se il file non si parsa — quel file
 // regge identità, label e registry di compass, e rigenerarlo da zero al posto di
 // uno rotto significherebbe perderli.
 //
-// Lo schema del plugin (`templates/loom-works.schema.json`) dichiara
-// `additionalProperties: false` e il blocco `spawn` non vi compare ancora: non è
-// un errore a runtime, perché `cfg_validate` in `lib-config.sh` è jq scritto a
-// mano sui soli campi noti e un campo sconosciuto passa. Lo schema è reference
-// per chi scrive il file a mano, e la voce `"spawn": { "type": "object" }` lo
-// raggiunge al prossimo publish del plugin (Prod Validation della task).
-//
-// ── Il formato ──────────────────────────────────────────────────────────────
+// Il formato:
 //   "spawn": { "<id azione>": { "title"?: string, "model"?: alias, "prompt"?: string } }
 //
 // SOLO override: una chiave assente significa «il default del deck», e il blocco
-// sparisce dal file quando non resta nessun override. Vuoto ≠ assente (P15): un
+// sparisce dal file quando non resta nessun override. Vuoto ≠ assente: un
 // `"title": ""` è un override legittimo che dice «nessuna nota».
 //
-// ── Chi legge cosa ──────────────────────────────────────────────────────────
 // Il blocco lo legge il SOLO deck, che risolve la terna e la passa a `deck-run`
 // sempre esplicita nell'argv (`--title-note`, `--model`, `--prompt`). `deck-run`
 // non lo legge e non deve: la terna che parte è quella che il deck ha mostrato,
@@ -56,8 +47,6 @@ import {
 } from './spawn-catalog.js';
 import { taskSlug } from './tasks.js';
 
-/** La chiave del blocco nel file di progetto. Costante e non letterale sparso:
- *  la nominano il parser, il saver e il messaggio d'avviso. */
 export const SPAWN_BLOCK = 'spawn';
 
 /** Un override di progetto: le sole celle che il progetto ha scritto. */
@@ -78,7 +67,7 @@ export interface ParsedOverrides {
 }
 
 /**
- * Validazione per VOCE, non per file (P7).
+ * Validazione per VOCE, non per file.
  *
  * La voce sbagliata cade con una nota che la nomina, il resto vive. Rifiutare
  * l'intero blocco alla prima chiave sporca significherebbe che un refuso su una
@@ -194,7 +183,7 @@ export interface ResolvedSpawn {
 /**
  * Default del deck ← override di progetto, più l'interpolazione dei buchi.
  *
- * La precedenza è a due soli livelli, per tutta la task: i valori cablati nel
+ * La precedenza è a due soli livelli: i valori cablati nel
  * sorgente sono i default, l'unico livello di override è il progetto. Nessuna
  * configurazione d'utente — né sotto `~/.claude/`, né sotto `~/.config/`.
  *
@@ -234,7 +223,7 @@ export function resolveSpawn(
  * Task file assente → slug vuoto, e il titolo si spegne invece di ridursi al
  * solo prefisso.
  *
- * T205 — qui e non dentro l'attuatore del deck: anche `loom-deck-headless`
+ * Qui e non dentro l'attuatore del deck: anche `loom-deck-headless`
  * risolve la terna di un'azione su task, fuori dalla TUI, e una seconda copia
  * della regola divergerebbe il giorno che un template guadagna un buco.
  */
@@ -259,7 +248,7 @@ export function resolveSpawnId(
  * Gli stessi tre valori PRIMA dell'interpolazione: i template coi buchi ancora
  * dentro.
  *
- * È la forma che la pagina mostra e fa modificare (P9 preflight): nella cella si
+ * È la forma che la pagina mostra e fa modificare: nella cella si
  * legge `🚀 {slug}`, non il titolo di una task particolare — un valore già reso
  * si modificherebbe a partire da un esempio, e ogni modifica cancellerebbe il
  * buco senza che nulla lo dica. L'esempio reso sta accanto, nell'area di
@@ -331,8 +320,8 @@ export function serializeSpawnBlock(
  * Scrive il blocco `spawn` nel file di progetto, conservando tutto il resto.
  *
  * Read-modify-write su un file che NON è nostro: `loom-works.json` regge
- * identità, label, surface, registry di compass e `permissionMode`, e il deck
- * finora non ci aveva mai scritto. Da qui le due cautele:
+ * identità, label, surface, registry di compass e `permissionMode`. Da qui le
+ * due cautele:
  *  - se il file non si parsa la funzione LANCIA invece di rigenerarlo: un
  *    `loom-works.json` rotto va riparato a mano, non sostituito con uno che ha
  *    perso l'identità del progetto;

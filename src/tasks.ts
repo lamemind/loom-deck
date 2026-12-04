@@ -22,9 +22,8 @@ export interface Task {
   rawDesc: string;
 }
 
-// Dettaglio letto dal task file singolo (Q1+B T20): campi header + description.
 // `fields` è un dizionario grezzo dei bullet `- **Campo**: valore` così che
-// futuri consumer (T21/T22) possano leggere chiavi nuove senza toccare il parser.
+// un consumer possa leggere chiavi nuove senza toccare il parser.
 export interface TaskDetail {
   id: string;
   title: string;
@@ -163,11 +162,8 @@ export function loadTasks(path: string): Task[] {
   return parseTasks(readFileSync(path, 'utf8'));
 }
 
-// ID → path del task file: `<id>-<slug>.md` nella tasks dir. Il dash dopo l'ID
-// disambigua i prefissi (`T20-` non matcha `T2-…`). Se più file matchano, primo
-// in ordine. `null` se la dir non è leggibile o nessun file matcha.
 /**
- * T161 — lo SLUG di una task: il nome del suo file senza l'id e coi trattini
+ * Lo SLUG di una task: il nome del suo file senza l'id e coi trattini
  * sciolti in spazi, cioè il buco `{slug}` dei template di titolo.
  *
  * Viene dal NOME del file e non dalla descrizione in `tasks.md` per una ragione
@@ -186,6 +182,7 @@ export function taskSlug(tasksDir: string, id: string): string {
   return basename(path, '.md').slice(id.length + 1).replace(/-/g, ' ');
 }
 
+// Il dash dopo l'ID disambigua i prefissi: `T2-` non matcha `T20-…`.
 export function findTaskFile(dir: string, id: string): string | null {
   let entries: string[];
   try {
@@ -202,7 +199,7 @@ export function findTaskFile(dir: string, id: string): string | null {
 
 // Estrae title (H1, `Task:` prefix strippato), bullet header e blocco
 // `## Description`. First-match-wins per chiave: se un campo compare due volte
-// (es. T15 ha una riga Progress `yyyy-MM-dd` residuo template nel body) vince la
+// (es. una riga Progress `yyyy-MM-dd` residuo template nel body) vince la
 // prima — quella dell'header. La description si ferma al successivo `## `.
 export function parseTaskDetail(id: string, content: string): TaskDetail {
   let title = '';
@@ -289,7 +286,7 @@ export function taskSizeWord(id: string, text: string | null): string {
 }
 
 /**
- * T212 — la task è una LISTA CUSTOM (`Size: Custom`)?
+ * La task è una LISTA CUSTOM (`Size: Custom`)?
  *
  * Una lista custom è un perimetro orchestrabile: elenca nel proprio file, in
  * `## Membri`, task di epiche diverse o senza padre. Come l'epica non ha lavoro
@@ -312,23 +309,23 @@ export function taskIsCustom(id: string, text: string | null): boolean {
 }
 
 /**
- * T212 — la task è un PERIMETRO ORCHESTRABILE, epica o lista custom: niente lavoro eseguibile
+ * La task è un PERIMETRO ORCHESTRABILE, epica o lista custom: niente lavoro eseguibile
  * proprio, il lavoro sta nei membri.
  *
  * Predicato unico per chi tratta le due forme allo stesso modo — il recap
- * specializzato, l'azione di orchestrator di T203. Chi le distingue (la coda della
+ * specializzato, l'azione di orchestrator. Chi le distingue (la coda della
  * riga, il run del detail) chiama `taskIsEpic` o `taskIsCustom`.
  */
 export function taskIsPerimeter(id: string, text: string | null): boolean {
   return taskIsEpic(id, text) || taskIsCustom(id, text);
 }
 
-/** T212 — la forma di una task per chi ne compone le azioni: una task da
+/** La forma di una task per chi ne compone le azioni: una task da
  *  eseguire, oppure una delle due forme di perimetro orchestrabile. */
 export type TaskShape = 'task' | 'epic' | 'custom';
 
 /**
- * T212 — la forma della task, letta una volta dal testo che il detail ha già
+ * La forma della task, letta una volta dal testo che il detail ha già
  * in mano: un parse solo del campo `Size` per entrambe le domande.
  */
 export function taskShape(id: string, text: string | null): TaskShape {
@@ -338,7 +335,6 @@ export function taskShape(id: string, text: string | null): TaskShape {
   return 'task';
 }
 
-/** `## Membri`, la sola intestazione che apre la sezione. */
 const MEMBERS_HEADING_RE = /^##\s+Membri\s*$/;
 /** Heading di livello 1 o 2: chiude la sezione. `###` la divide in gruppi. */
 const SECTION_END_RE = /^#{1,2}\s/;
@@ -347,7 +343,7 @@ const SECTION_END_RE = /^#{1,2}\s/;
 const MEMBER_TOKEN_RE = /(?:^|[^A-Za-z0-9_])(T\d+)(?!\d)/;
 
 /**
- * T212 — i membri dichiarati in `## Membri` di una lista custom, nell'ordine del file.
+ * I membri dichiarati in `## Membri` di una lista custom, nell'ordine del file.
  *
  * Copia della grammatica di `lw_task_members` (`scripts/utils/lib.sh` del
  * plugin, contratto in `docs/perimeter-format.md`), riga per riga: una riga per
@@ -356,7 +352,7 @@ const MEMBER_TOKEN_RE = /(?:^|[^A-Za-z0-9_])(T\d+)(?!\d)/;
  * la sezione chiude al prossimo `#` o `##`; un id ripetuto conta alla prima
  * riga; la lista custom che elenca sé stessa non conta.
  *
- * Parser TypeScript e non lo script del plugin (P2 preflight T212): lo scan dei
+ * Parser TypeScript e non lo script del plugin: lo scan dei
  * task file ha già il testo in mano, uno spawn per lista custom a ogni rilettura
  * costerebbe un processo, e il deck gira fuori da Claude Code, senza
  * `CLAUDE_PLUGIN_ROOT`. La parità la tengono i test sui casi del contratto.
@@ -413,7 +409,7 @@ export function taskEpicOf(id: string, text: string | null): string | null {
 }
 
 /**
- * Testo INTEGRALE del task file (T66 · detail).
+ * Testo INTEGRALE del task file, per il detail.
  *
  * Distinto da `loadTaskDetail`, che estrae header e Description per il blocco
  * preview: qui si legge la task per intero — Acceptance, Deliverables,

@@ -1,17 +1,17 @@
-// T234 — il blocco dello schermo visto dal deck.
+// Il blocco dello schermo visto dal deck.
 //
 // Con lo schermo bloccato GNOME Shell spegne le estensioni utente, compass
 // compreso: il suo nome sparisce dal bus di sessione, e `ProjectFocused`
 // risponde `ServiceUnknown` come su una macchina senza compass. Sono due casi
 // con risposte opposte. Senza compass sulla macchina nessuno saprà mai dire
-// dove nasce la tab, e lo spawn apre con l'avviso (T198). Con compass spento
+// dove nasce la tab, e lo spawn apre con l'avviso. Con compass spento
 // dal blocco la risposta arriva allo sblocco, e la richiesta aspetta in coda
 // (`spawn-queue.ts`).
 //
 // Il deck distingue i due casi chiedendo allo shell, non a compass, che resta
-// spento sulla schermata di blocco per scelta (P1 preflight): acceso lì,
+// spento sulla schermata di blocco per scelta: acceso lì,
 // menu e scorciatoia lancerebbero comandi senza password. Allo shell chiede due
-// fatti (P2 preflight), e il blocco è riconosciuto solo se sono veri entrambi:
+// fatti, e il blocco è riconosciuto solo se sono veri entrambi:
 //   - il salvaschermo è attivo — `org.gnome.ScreenSaver.GetActive`;
 //   - compass è abilitato — la scheda `org.gnome.Shell.Extensions.
 //     GetExtensionInfo 'compass@lamemind'` porta `'enabled': <true>`.
@@ -23,7 +23,7 @@
 // compass non installato o disabilitato — resta «compass assente».
 //
 // Allo sblocco l'attesa finisce quando il nome di compass torna sul bus:
-// `gdbus wait` (P3 preflight), lo stesso tipo di canale del deck verso la
+// `gdbus wait`, lo stesso tipo di canale del deck verso la
 // sessione, un processo e un esito. Controlla all'arrivo, quindi uno sblocco
 // fra la domanda e l'attesa non si perde, e aspetta proprio ciò che serve al
 // passo dopo: `AwaitProjectFocus` di compass. compass esporta l'oggetto prima
@@ -40,10 +40,8 @@
 import { gdbusRun } from './focus-session.js';
 import { NO_SPAWN } from './spawn.js';
 
-/** L'uuid dell'estensione compass, la chiave della sua scheda nello shell. */
 export const COMPASS_UUID = 'compass@lamemind';
 
-/** Il nome di compass sul bus di sessione. */
 export const COMPASS_BUS_NAME = 'org.lamemind.Compass';
 
 /** Il timeout di `gdbus` sulle domande allo shell, in secondi. Lo shell
@@ -55,7 +53,6 @@ export const SHELL_QUERY_TIMEOUT_S = 2;
  *  salvaschermo dichiarato attivo, con margine per una macchina carica. */
 export const LOCK_SETTLE_MS = 1500;
 
-/** L'argv di `gdbus` per `org.gnome.ScreenSaver.GetActive`. */
 export function screenSaverActiveArgs(timeoutS = SHELL_QUERY_TIMEOUT_S): string[] {
   return [
     'call',
@@ -90,8 +87,6 @@ export function extensionInfoArgs(uuid: string, timeoutS = SHELL_QUERY_TIMEOUT_S
   ];
 }
 
-/** L'argv di `gdbus` che aspetta il nome di compass sul bus, per `deadlineS`
- *  secondi al massimo. */
 export function compassWaitArgs(deadlineS: number): string[] {
   return ['wait', '--session', '--timeout', String(deadlineS), COMPASS_BUS_NAME];
 }

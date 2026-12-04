@@ -1,4 +1,4 @@
-// T21 (terza passata) — le PARTI degli header dei due pane come DATO, non come JSX.
+// Le PARTI degli header dei due pane come DATO, non come JSX.
 //
 // Stesso principio della riga launch (`launchRow` in `frame.ts`): gli
 // stessi oggetti compongono la riga disegnata (`ui/panes.tsx`) e le colonne
@@ -49,9 +49,8 @@ function finish(parts: HeaderPart[], columns: number): HeaderParts {
 }
 
 /**
- * Header del pane task: le tre viste del catalogo, poi `↑N`/`↓N`.
- * Le voci ci sono tutte anche a 0 (T100/D1) e l'attiva ha la precedenza sul
- * budget (D6); i contatori di scroll stanno in coda perché sono i primi a
+ * Le voci ci sono tutte anche a 0 e l'attiva ha la precedenza sul
+ * budget; i contatori di scroll stanno in coda perché sono i primi a
  * cedere il posto su un terminale stretto.
  */
 export function taskHeaderParts(
@@ -78,10 +77,6 @@ export function taskHeaderParts(
   );
 }
 
-/**
- * Header del pane sessioni: `Sessions` nomina il pane e non è una voce del
- * catalogo (non si seleziona), poi le quattro viste, poi `↑N`/`↓N`.
- */
 export function sessionHeaderParts(
   parentLabel: string,
   counts: SessionViewCounts,

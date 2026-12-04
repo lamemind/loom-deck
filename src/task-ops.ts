@@ -1,7 +1,6 @@
 // Le operazioni su una TASK: crearla, editarla, potarla.
 //
-// T131 — nate insieme agli spawn dentro `cli.tsx` e separate da quelli qui,
-// sulla linea di frattura che l'analisi dello split aveva indicato: ciò che
+// Separate dagli spawn: ciò che
 // apre una conversazione da una parte, ciò che ordina un lavoro sulla task list
 // dall'altra. Il discriminante operativo è l'OGGETTO — una sessione contro una
 // riga di `tasks.md` — e si vede dagli effetti: qui si scrive il task file, si
@@ -9,7 +8,7 @@
 //
 // Il deck non rimuove e non riscrive mai la task list da sé: `createTask`
 // ordina a `loom-works:create-task`, `purgeTasks` esegue `clean-tasks.sh` del
-// plugin (T266), che quelle sequenze le implementano già una volta. Averne due
+// plugin, che quelle sequenze le implementano già una volta. Averne due
 // significherebbe due creazioni e due rimozioni capaci di divergere.
 //
 // Le stringhe del CANC sono ASSERITE dal gate `test/modes-smoke-purge.test.ts`
@@ -65,10 +64,10 @@ export function useTaskOps({
   tasksDir: string;
   model: DeckModel;
   setNote: (s: string) => void;
-  /** La guardia di selezione, che vive in `actions.ts` e ha due chiamanti. */
+  /** La guardia di selezione, che vive in `actions.ts`. */
   selectedTaskOr: (keyLabel: string, verb: string) => Task | null;
 }) {
-  // T30 — il taskId nasce DOPO create-task (lo assegna la skill scrivendo
+  // Il taskId nasce DOPO create-task (lo assegna la skill scrivendo
   // tasks.md) → non è noto allo spawn. Il sessionId invece è pinnato qui:
   // snapshot degli id PRIMA, poi al completamento re-leggo tasks.md e il diff dà
   // il nuovo id → appendTaskBinding lega la sessione (scoped).
@@ -101,7 +100,7 @@ export function useTaskOps({
     child.on('error', () => setNote(`⚠ create-task: '${CLAUDE_CMD}' non lanciabile`));
   }
 
-  // T41 — scrive tasks.md + task file, poi committa. Il commit è immediato e non
+  // Scrive tasks.md + task file, poi committa. Il commit è immediato e non
   // confermato (scelta esplicita: l'edit è una micro-modifica, la storia
   // granulare vale più di un batch). Se nessuno dei due lati è stato scritto non
   // si committa nulla — `paths` vuoto renderebbe `git commit --` un commit di
@@ -163,12 +162,12 @@ export function useTaskOps({
    * la selezione prima della vista.
    *
    * Il bersaglio del bulk si legge da `paneTasks`, cioè dalla stessa fonte che
-   * disegna le righe e alimenta il contatore in header (D6): mai il `Set` grezzo
-   * di `archivable.ts`, mai un secondo filtro sullo stato. T100 ha fissato che
-   * ciò che si conta e ciò che si mostra siano lo stesso insieme per
-   * costruzione; qui l'invariante si estende a ciò che si pota.
+   * disegna le righe e alimenta il contatore in header: mai il `Set` grezzo
+   * di `archivable.ts`, mai un secondo filtro sullo stato. Ciò che si conta e
+   * ciò che si mostra sono lo stesso insieme per costruzione; qui l'invariante
+   * si estende a ciò che si pota.
    *
-   * T266 — nessuna misura dei file non tracciati prima della conferma: lo
+   * Nessuna misura dei file non tracciati prima della conferma: lo
    * script, col modo `skip`, lascia intera la task con la folder sporca e pota
    * le altre, e l'esito la nomina.
    */
@@ -231,7 +230,6 @@ export function useTaskOps({
     if (!child) setNote('⚠ CANC → clean-tasks.sh non eseguibile qui: plugin loom-works assente dalla cache, o bash di Git assente');
   }
 
-  /** T41 — la bozza dell'edit seminata dai valori ATTUALI della task. */
   function editDraftFor(task: Task): EditDraft {
     // La priorità arriva dal glifo di tasks.md (già in `selTask`), lo stato dal
     // suo glifo Prog; il progresso arbitrario dal campo `Progress` del task file

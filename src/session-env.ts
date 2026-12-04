@@ -1,23 +1,19 @@
-// T217 — le variabili di sessione che nessun `claude` lanciato dal deck eredita:
+// Le variabili di sessione che nessun `claude` lanciato dal deck eredita:
 // una lista sola per i quattro punti che ne lanciano uno con l'env del deck.
 //
 //  - le tab di Windows Terminal (`windowsTabEnv`): la tab eredita l'env del
 //    processo che lancia `wt.exe`;
-//  - le tab Ptyxis su Linux (`ptyxisEnv`, T228): la tab eredita l'env del
+//  - le tab Ptyxis su Linux (`ptyxisEnv`): la tab eredita l'env del
 //    processo `ptyxis` solo quando nessuna istanza è aperta e lui lo diventa;
 //  - i turni `claude -p` di `loom-deck-headless` (`headlessEnv`), che di norma
 //    lancia un orchestrator, cioè una conversazione;
 //  - il `claude -p` delle skill che il deck lancia da sé (`spawnSkill`):
 //    creazione di una task, pulizia delle task.
 //
-// Fino a T217 le liste erano due, una per le tab e una per i turni headless, e
-// divergevano: quella delle tab non toglieva `CLAUDE_AFK_TIMEOUT_MS` né
-// `CLAUDE_CODE_BRIDGE_SESSION_ID`, e `spawnSkill` non toglieva niente.
-//
 // Modulo PURO: l'env arriva come valore e torna come copia.
 
 /**
- * T220 — le variabili che LEGANO una conversazione aperta dal deck: la task
+ * Le variabili che LEGANO una conversazione aperta dal deck: la task
  * (`LOOM_TASK`) e l'orchestrator che l'ha chiesta (`LOOM_ORCHESTRATOR`). Le scrivono dopo il
  * filtro i due punti che compongono l'env di un `claude` invece di passarlo in
  * una riga di comando: le tab di Windows Terminal (`windowsTabEnv`) e i turni
@@ -92,7 +88,7 @@ export const INHERITED_SESSION_ENV: readonly string[] = [
   'CLAUDE_CODE_CHILD_NOTES_DIR',
   'CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP',
   'BUN_INSPECT',
-  // T220 — l'orchestrator che ha aperto la conversazione che lancia. Un figlio che la
+  // L'orchestrator che ha aperto la conversazione che lancia. Un figlio che la
   // ereditasse si vedrebbe negare `AskUserQuestion` e leggerebbe una riga
   // dell'organigramma che non lo riguarda: `LOOM_ORCHESTRATOR` la mette solo il deck,
   // a uno spawn chiesto da un orchestrator (`--orchestrator`), e mai per eredità.

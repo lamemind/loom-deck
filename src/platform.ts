@@ -1,42 +1,42 @@
-// T175 — COSA il deck sa fare sulla piattaforma su cui gira.
+// COSA il deck sa fare sulla piattaforma su cui gira.
 //
 // Un modulo solo e non un `process.platform` sparso nei file: la domanda «questa
 // funzione c'è qui?» ha una risposta sola, e la mappa di cosa è spento e perché
-// si legge in un posto invece che cercando dieci `if`. Le figlie di porting
-// dell'epica T173 riaccendono una funzione TOGLIENDO UNA VOCE da `UNAVAILABLE`:
-// i tasti, i pane e gli scan leggono la mappa, non la piattaforma.
+// si legge in un posto invece che cercando dieci `if`. Una funzione si riaccende
+// TOGLIENDO UNA VOCE da `UNAVAILABLE`: i tasti, i pane e gli scan leggono la
+// mappa, non la piattaforma.
 //
 // Modulo PURO: nessun React, nessun I/O proprio. Gli ingressi esterni sono la
 // piattaforma, letta a ogni chiamata (`platform()`), così un test può cambiarla
 // fra un caso e l'altro senza re-importare il modulo, e gli strumenti di
-// `REQUIRES` (T178), che arrivano come funzioni (`Tools`) e un test sostituisce.
+// `REQUIRES`, che arrivano come funzioni (`Tools`) e un test sostituisce.
 import { gitBash } from './git-bash.js';
 
 /** Le funzioni che una piattaforma può non avere. Una voce = un'area del deck
  *  che dipende da uno strumento che su quella piattaforma manca. */
 export type Feature =
   /** Tab e conversazioni: `deck-run` e il terminale `t` — Ptyxis su Linux,
-   *  Windows Terminal su Windows (T176). */
+   *  Windows Terminal su Windows. */
   | 'spawn'
   /** Liveness delle conversazioni: `/proc/<pid>/stat` su Linux, esistenza del
-   *  pid e ora di avvio da `Get-Process` su Windows (T177,
-   *  `windows-liveness.ts`). Ne dipendono anche la guardia di `CANC` sulle
-   *  conversazioni, che non deve eliminare il transcript di una conversazione
-   *  aperta, e il resume e il restore (T176), che senza liveness riaprirebbero
-   *  una conversazione già aperta in un'altra tab. */
+   *  pid e ora di avvio da `Get-Process` su Windows (`windows-liveness.ts`). Ne
+   *  dipendono anche la guardia di `CANC` sulle conversazioni, che non deve
+   *  eliminare il transcript di una conversazione aperta, e il resume e il
+   *  restore, che senza liveness riaprirebbero una conversazione già aperta in
+   *  un'altra tab. */
   | 'liveSessions'
-  /** Gli script `.sh` del plugin: il gitlink. Su Windows col bash di Git (T178,
-   *  `scriptCommand`), quindi solo dove quel bash si trova (`REQUIRES`). */
+  /** Gli script `.sh` del plugin: il gitlink. Su Windows col bash di Git
+   *  (`scriptCommand`), quindi solo dove quel bash si trova (`REQUIRES`). */
   | 'pluginScripts'
   /** Le voci `launch[]` del file di progetto: su Linux `command` in `bash -lic`,
-   *  su Windows `windows` nel bash di Git (T179, `launch-platform.ts`), quindi
+   *  su Windows `windows` nel bash di Git (`launch-platform.ts`), quindi
    *  solo dove quel bash si trova (`REQUIRES`). Una voce senza il comando della
    *  piattaforma è `n/d` da sola: la funzione resta accesa per le altre. */
   | 'launch'
   /** La notifica desktop di un esito (voce launch, spawn in coda): `notify-send` su Linux, un toast
-   *  WinRT da Windows PowerShell su Windows (T180, `windows-notify.ts`). */
+   *  WinRT da Windows PowerShell su Windows (`windows-notify.ts`). */
   | 'notify'
-  /** T198 — il controllo della finestra prima di una tab chiesta da una
+  /** Il controllo della finestra prima di una tab chiesta da una
    *  conversazione: compass dice se la finestra in focus è del progetto
    *  (`window-check.ts`). Serve dove `--tab` nasce nella finestra attiva del
    *  terminale, cioè con Ptyxis. */
@@ -44,13 +44,11 @@ export type Feature =
 
 /**
  * LA MAPPA: per piattaforma, le funzioni spente. Una piattaforma assente le ha
- * tutte — è il comportamento di prima di T175 su Linux e su macOS.
- *
- * Il commento accanto a ogni voce nomina la figlia di T173 che la riaccende.
+ * tutte.
  */
 export const UNAVAILABLE: Partial<Record<NodeJS.Platform, readonly Feature[]>> = {
   win32: [
-    // T199 — Windows Terminal apre una tab in una finestra per nome, e compass
+    // Windows Terminal apre una tab in una finestra per nome, e compass
     // lì non c'è: il controllo ha un'altra forma. Spento e non lasciato al ramo
     // «compass non raggiungibile», che metterebbe un avviso su ogni spawn.
     'windowCheck',
@@ -60,7 +58,6 @@ export const UNAVAILABLE: Partial<Record<NodeJS.Platform, readonly Feature[]>> =
 /** Gli strumenti della macchina che una funzione può richiedere, come funzioni:
  *  `platform.ts` non li cerca da sé, e un test li sostituisce. */
 export interface Tools {
-  /** Il bash di Git for Windows, o `null` (`git-bash.ts`). */
   gitBash: () => string | null;
 }
 
@@ -74,7 +71,7 @@ interface Requirement {
 }
 
 /**
- * T178 — la seconda condizione: per piattaforma, le funzioni accese che
+ * La seconda condizione: per piattaforma, le funzioni accese che
  * dipendono da uno strumento che su quella macchina può mancare.
  *
  * Due mappe e non una, perché sono due fatti diversi. `UNAVAILABLE` dice cosa il
@@ -99,8 +96,6 @@ function missingTool(feature: Feature, p: NodeJS.Platform, tools: Tools): string
   return req && !req.found(tools) ? req.missing : null;
 }
 
-/** Come una funzione si nomina in un avviso, quando il chiamante non ne dà un
- *  nome più preciso (il tasto che l'ha chiesta, per esempio). */
 const FEATURE_LABEL: Record<Feature, string> = {
   spawn: 'apertura di tab e conversazioni',
   liveSessions: 'sessioni vive',
@@ -141,8 +136,6 @@ export function platformName(p: NodeJS.Platform = platform()): string {
   return PLATFORM_NAME[p] ?? p;
 }
 
-/** La funzione c'è su questa piattaforma, e su questa macchina ci sono gli
- *  strumenti che richiede (`REQUIRES`). */
 export function isAvailable(
   feature: Feature,
   p: NodeJS.Platform = platform(),
@@ -152,8 +145,7 @@ export function isAvailable(
   return missingTool(feature, p, tools) === null;
 }
 
-/** Il testo di una funzione spenta, per un pane o una vista: nomina la funzione
- *  e la piattaforma, e lo strumento mancante quando è lui a spegnerla. `n/d` e
+/** Il testo di una funzione spenta, per un pane o una vista. `n/d` e
  *  non «non disponibile»: resta invariato davanti a un nome singolare o
  *  plurale. */
 export function offText(
@@ -168,7 +160,6 @@ export function offText(
   return cause ? `${base}: ${cause}` : base;
 }
 
-/** La riga di stato di un tasto spento: il tasto, la funzione, la piattaforma. */
 export function offNote(
   key: string,
   feature: Feature,
