@@ -1,12 +1,9 @@
 // La riga di lista di UNA task, condivisa fra il pane task, la schermata di
-// assegnazione (T124) e il finder (T169).
+// assegnazione e il finder.
 //
-// Prima viveva solo nel pane, e la schermata di assegnazione ne teneva una copia
-// ricomposta a mano: id non paddato alla colonna, coda non ancorata al bordo,
-// marker dirty assente, contatore scritto in proprio. Nessuna di quelle
-// differenze produceva un errore — la schermata rendeva righe valide, solo
-// diverse — quindi nessun test le vedeva e ogni evoluzione della lista si
-// fermava al suo confine. Un componente solo è ciò che toglie il gemello.
+// Una copia ricomposta a mano in un'altra sede divergerebbe senza errore — la
+// sede renderebbe righe valide, solo diverse — quindi nessun test la vedrebbe e
+// ogni evoluzione della lista si fermerebbe al suo confine.
 //
 // Le sedi differiscono per poche cose, tutte parametri: la larghezza utile, il
 // concetto di fuoco (le schermate sostitutive sono sempre a fuoco), la finestra
@@ -43,22 +40,22 @@ export function TaskRow({
   focused: boolean;
   /** Colonne utili della sede — `paneTextWidth` di là, `assignTextWidth` di qua. */
   width: number;
-  /** T118 — larghezze misurate sulla popolazione COMPLETA della vista, mai sulla
+  /** Larghezze misurate sulla popolazione COMPLETA della vista, mai sulla
    *  finestra: derivarle dalle righe a schermo sposta le colonne a ogni scroll.
    *  `tailW` include già il proprio gutter; `0` = colonna spenta. */
   idW: number;
   tailW: number;
   data: TaskRowData;
-  /** T67 — spina di blocco per id, SOLO dal Tasks pane (D3): la schermata di
+  /** Spina di blocco per id, SOLO dal Tasks pane: la schermata di
    *  assegnazione filtra su una popolazione diversa, dove `└` (ultimo del
    *  blocco) non avrebbe più il significato posizionale che porta in lista.
-   *  Assente = nessuna riga marcata, resa identica a prima di T67. */
+   *  Assente = nessuna riga marcata. */
   blockMark?: ReadonlyMap<string, BlockMark>;
-  /** T169 — testo da evidenziare nella descrizione, dal finder. Assente o vuoto
-   *  = nessuna evidenza, resa identica a prima. */
+  /** Testo da evidenziare nella descrizione, dal finder. Assente o vuoto
+   *  = nessuna evidenza. */
   mark?: string;
 }) {
-  // T124 — il predicato è UNO e si valuta qui una volta sola: da lui dipendono
+  // Il predicato è UNO e si valuta qui una volta sola: da lui dipendono
   // tutte e tre le evidenze (id in grassetto+colore, glifo, numeratore in coda).
   // Tre condizioni scritte in tre siti divergono alla prima modifica, e la riga
   // finirebbe per dire due cose diverse su sé stessa.
@@ -72,13 +69,13 @@ export function TaskRow({
   // spazi verso Pri, quindi la riga non si allarga di una cella quando si
   // accende — `LIVE_NONE` è uno spazio, e tutti i glifi sono larghi 1.
   //
-  // T206/P4 — `◐` solo quando le vive della task sono TUTTE turni headless: con
+  // `◐` solo quando le vive della task sono TUTTE turni headless: con
   // almeno una tab vince la tab, che è un posto dove tornare.
   const { glyph, color } = liveCell(live && live.tabs > 0 ? live : null, live !== null && live.tabs === 0);
-  // T67/D4 — su un cappello la cella di stato descrive il cappello (non
-  // eseguibile) e non le figlie, quindi resta vuota; D2/P9 — la coda diventa il
+  // Su un cappello la cella di stato descrive il cappello (non
+  // eseguibile) e non le figlie, quindi resta vuota; la coda diventa il
   // rollup delle figlie invece del contatore conversazioni.
-  // T212/P1 — una lista custom tiene la Prog accesa, perché lì è il suo dato di
+  // Una lista custom tiene la Prog accesa, perché lì è il suo dato di
   // chiusura, e la coda diventa il rollup dei membri (`rowTail`).
   const isEpic = data.epics.has(task.id);
   const tail = rowTail(task, data);
@@ -90,9 +87,9 @@ export function TaskRow({
   // Le parti fisse si misurano con `termWidth`: i due glifi Pri/Prog valgono 2
   // ciascuno.
   const head = `${CARET_OFF}${id}${glyph} ${sanitize(task.pri)}  ${displayProg(task.prog, isEpic)}  `;
-  // T118 — la colonna della coda si riserva PRIMA di tagliare la descrizione, e
-  // per la stessa larghezza su ogni riga: appesa dopo, entrava nel budget solo
-  // dove c'era qualcosa da scrivere, e la descrizione si tagliava a una colonna
+  // La colonna della coda si riserva PRIMA di tagliare la descrizione, e
+  // per la stessa larghezza su ogni riga: appesa dopo, entrerebbe nel budget solo
+  // dove c'è qualcosa da scrivere, e la descrizione si taglierebbe a una colonna
   // diversa riga per riga.
   //
   // Pavimento `0` su tutte e tre le misure e non un minimo di cortesia: il
@@ -101,7 +98,7 @@ export function TaskRow({
   // `head + spina + desc + coda` sta sempre dentro la sede.
   const avail = Math.max(0, width - termWidth(head));
   const reserve = Math.min(tailW, avail);
-  // T67/D3 — spina di blocco DAVANTI alla descrizione, non prima dell'id: `id`
+  // Spina di blocco DAVANTI alla descrizione, non prima dell'id: `id`
   // resta l'ancora di `padId`, e una task normale non riserva le 2 colonne (la
   // cella è assente, non vuota — vedi `blockCell`). Un glifo atomico: su un
   // pane troppo stretto per ospitarlo intero cade del tutto, non a metà — la
@@ -110,7 +107,7 @@ export function TaskRow({
   const spina = termWidth(spinaFull) <= avail - reserve ? spinaFull : '';
   const descW = Math.max(0, avail - reserve - termWidth(spina));
   const desc = cut(task.desc, descW);
-  // T169 — le occorrenze si cercano sulla descrizione GIÀ TAGLIATA, non su
+  // Le occorrenze si cercano sulla descrizione GIÀ TAGLIATA, non su
   // `task.desc`: `cut` collassa gli spazi e mette l'ellissi, quindi gli offset
   // del testo intero non indicizzerebbero la stringa a schermo. Un match che il
   // taglio spezza resta senza evidenza invece che evidenziato a metà sull'ellissi.

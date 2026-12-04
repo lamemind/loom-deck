@@ -1,5 +1,3 @@
-// Overlay FINDER delle task (T169): stato, lista filtrata e input.
-//
 // Il finder cerca su TUTTE le righe di `tasks.md`, viste e filtri del pane
 // ignorati: le task chiuse che il filtro salvato nasconde sono proprio quelle
 // che obbligavano a cambiare vista prima di trovarle. Il motore è puro e sta in
@@ -61,7 +59,7 @@ export function useFinderOverlay(deps: FinderOverlayDeps) {
    *  evidenzia — sta nella sua colonna, e la selezione è già sopra. */
   const mark = result.query.kind === 'text' ? result.query.text : '';
 
-  // T169/P10 — `T` apre sempre a campo vuoto: una query rimasta da prima
+  // `T` apre sempre a campo vuoto: una query rimasta da prima
   // trasformerebbe `T` `142` `⏎` in `T` `<vecchia>142` `⏎`, cioè nella riga
   // sbagliata o in nessuna.
   function openFinder() {
@@ -84,8 +82,8 @@ export function useFinderOverlay(deps: FinderOverlayDeps) {
    * e la selezione si ricalcola sulla query che lo include: lo stato aggiornato
    * da `setQuery` arriverebbe al render dopo, cioè sulla riga di prima.
    *
-   * T169/P1 — `⏎` apre il detail e basta: la selezione del pane resta dov'era,
-   * e `esc` dal detail torna al deck (P10). `→` è il gesto che sposta il pane.
+   * `⏎` apre il detail e basta: la selezione del pane resta dov'era,
+   * e `esc` dal detail torna al deck. `→` è il gesto che sposta il pane.
    */
   function exit(how: 'open' | 'jump', typed: string) {
     const target = typed ? initialSelection(findTasks(tasks, query + typed)) : sel;

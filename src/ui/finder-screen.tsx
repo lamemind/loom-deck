@@ -1,4 +1,4 @@
-// Schermata del finder delle task (T169): campo, lista di tutte le righe di
+// Schermata del finder delle task: campo, lista di tutte le righe di
 // `tasks.md` e preview della task selezionata.
 //
 // Sostitutiva come l'assegnazione, da cui prende la forma — un campo di una riga
@@ -43,7 +43,7 @@ export function finderScreen({
   const at = list.findIndex((t) => t.id === finder.sel);
   const win = windowRange(list.length, at, layout.list);
   // Le colonne si misurano sulla lista INTERA del finder, non sulla finestra né
-  // sul pane: stessa regola della schermata di assegnazione (T124), e per la
+  // sul pane: stessa regola della schermata di assegnazione, e per la
   // stessa ragione — una larghezza derivata dalle righe a schermo sposta le
   // colonne a ogni scroll.
   const cols = taskColumns(list, taskRowData);

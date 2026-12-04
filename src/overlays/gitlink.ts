@@ -1,10 +1,6 @@
-// T155 — il sensore del gitlink: stato, gate di attivazione, cadenza.
-//
 // Non è un overlay come `sheet` o `search` — non apre nessuna schermata e non
 // entra in `MODE_KEYS`. Sta qui perché, come `useLaunchPage`, tiene uno stato
-// che si legge in vista normale e possiede
-// l'azione che quello stato abilita, e `hooks.ts` è già a 487 righe (P3
-// preflight, D1/P12 — nessuno split dentro questa task).
+// che si legge in vista normale e possiede l'azione che quello stato abilita.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   attentionCount,
@@ -41,10 +37,10 @@ export function useGitlink(deps: GitlinkDeps) {
    * qui invece che scoperto dopo.
    */
   const enabled = useMemo(() => hasGitmodules(cwd), [cwd]);
-  /** T175 — il segmento esiste (c'è `.gitmodules`) ma lo script che lo misura
+  /** Il segmento esiste (c'è `.gitmodules`) ma lo script che lo misura
    *  non gira qui: l'indicatore dice `n/d` al posto del valore, nessun timer
    *  parte, `^U` lo spiega. Due gate e non uno, perché sono due fatti diversi:
-   *  un repo senza submodule e una macchina senza bash. T178 — su Windows lo
+   *  un repo senza submodule e una macchina senza bash. Su Windows lo
    *  script gira col bash di Git, e la funzione è spenta solo dove quel bash
    *  non si trova: `^U` lo dice («bash di Git non trovato»). */
   const available = isAvailable('pluginScripts');
@@ -77,7 +73,7 @@ export function useGitlink(deps: GitlinkDeps) {
     };
   }, []);
 
-  /** T178 — la firma e l'ora dell'ultimo giro riuscito (`gitlink-gate.ts`). In
+  /** La firma e l'ora dell'ultimo giro riuscito (`gitlink-gate.ts`). In
    *  un ref: serve al giro dopo, non al render. */
   const gate = useRef<GitlinkGateMemo | null>(null);
 
@@ -136,13 +132,11 @@ export function useGitlink(deps: GitlinkDeps) {
   const bumpable = bumpableCount(members);
 
   /**
-   * Il bump vero — l'unica azione del sensore.
-   *
-   * NESSUNA CONFERMA (P6 preflight): il commit è locale e si annulla con un
+   * NESSUNA CONFERMA: il commit è locale e si annulla con un
    * `git reset` che non tocca nessun remote, e lo script non pusha il cappello.
    *
-   * I quattro rifiuti dicono SEMPRE perché (AC: il tasto su zero disallineati
-   * non spawna niente e lo dice). Un tasto che non facesse niente in silenzio
+   * I rifiuti dicono SEMPRE perché: anche il tasto su zero disallineati
+   * non spawna niente e lo dice. Un tasto che non facesse niente in silenzio
    * sarebbe indistinguibile da un binding mancante.
    */
   function bump() {

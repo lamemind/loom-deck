@@ -1,13 +1,13 @@
-// T189 — il MODO DLV del detail della task: la lista dei deliverable,
-// selezionabile, al posto dell'area di compilazione.
+// Il MODO DLV del detail della task: la lista dei deliverable, selezionabile, al
+// posto dell'area di compilazione.
 //
 // Con una selezione è una variante dell'azione `run` del detail, non un'azione
-// nuova (D3): stesso spawn, stesso modello, stesso titolo, override di progetto
+// nuova: stesso spawn, stesso modello, stesso titolo, override di progetto
 // compreso, col perimetro eseguibile scelto in coda al prompt
-// (`/loom-works:run-task T189 DLV 2,4`). Senza selezione è l'azione `open` dei
+// (`/loom-works:run-task <id> DLV 2,4`). Senza selezione è l'azione `open` dei
 // campi: la task si apre a mani nude, senza nessun prompt.
 //
-// Vive fuori da `sheet.ts` (D5) e non lo importa: il detail possiede il modo,
+// Vive fuori da `sheet.ts` e non lo importa: il detail possiede il modo,
 // questo modulo ne possiede lo stato. Le regole del plugin che decide di
 // rispettare — numerazione e gate di `run-task` — stanno in `deliverables.ts`.
 import { useState } from 'react';
@@ -21,9 +21,9 @@ import {
   type DlvGate,
 } from '../deliverables.js';
 
-// T205 — `dlvPrompt` vive in `deliverables.ts`, senza React: lo usano anche
+// `dlvPrompt` vive in `deliverables.ts`, senza React: lo usano anche
 // l'endpoint del deck e `loom-deck-headless`, che non montano nessuna vista.
-// Riesportato qui per chi lo importava dal modo DLV.
+// Riesportato qui per chi lo importa dal modo DLV.
 export { dlvPrompt };
 import type { ModelKind } from '../spawn-catalog.js';
 import type { ResolvedSpawn } from '../spawn-config.js';
@@ -42,7 +42,6 @@ export function stepOpen(dlvs: readonly Deliverable[], from: number, delta: numb
   return open[(((at + delta) % open.length) + open.length) % open.length]!;
 }
 
-/** `spazio` sul DLV `n`: lo mette nella selezione o lo toglie. */
 export function toggleIn(selected: ReadonlySet<number>, n: number): ReadonlySet<number> {
   const next = new Set(selected);
   if (next.has(n)) next.delete(n);
@@ -107,7 +106,6 @@ export function useDlvMode() {
   }
 
   const prompt = dlvPrompt(run?.prompt ?? null, selected);
-  /** L'azione che `⏎` replica: `run` col perimetro eseguibile, `open` senza selezione. */
   const action = selected.size > 0 ? run : openAction;
 
   /** Lo spawn di `⏎`. Vale su ogni gate: in `off` nessun DLV è selezionabile,

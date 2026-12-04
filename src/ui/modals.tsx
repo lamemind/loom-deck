@@ -66,7 +66,7 @@ export function FilterModal({ view, cursor }: { view: ViewState; cursor: FilterC
 }
 
 /**
- * T112 — conferma di ELIMINAZIONE, in flusso come gli altri modali.
+ * Conferma di ELIMINAZIONE, in flusso come gli altri modali.
  *
  * Quattro righe, e nessuna è decorativa:
  *
@@ -81,7 +81,7 @@ export function FilterModal({ view, cursor }: { view: ViewState; cursor: FilterC
  *   prometterebbe uno spostamento in un archivio che non esiste — `clean-tasks`
  *   rimuove task file, folder e riga, e il recupero da git history è il rimedio,
  *   non l'operazione.
- * ④ ciò che il bersaglio dichiarato NON copre. T266 — il deck passa allo
+ * ④ ciò che il bersaglio dichiarato NON copre. Il deck passa allo
  *   script il modo `skip` e non sa in anticipo quali task restano: la riga dice
  *   che una task con materiale 💎 o con file non tracciati nella folder resta,
  *   e l'esito nomina quali.
@@ -164,7 +164,7 @@ function LabelledField({
   );
 }
 
-// T41 — modale edit, in flusso come gli altri (spinge giù i pane invece di
+// Modale edit, in flusso come gli altri (spinge giù i pane invece di
 // coprirli: la riga che stai modificando resta visibile sopra la lista).
 // La riga di anteprima mostra il testo ESATTO che finirà nel campo `Progress`
 // del task file — così il default (`✔️ Done at <oggi>`) non è una sorpresa.

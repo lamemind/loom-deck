@@ -1,19 +1,16 @@
-// T196 — l'endpoint del deck cablato nel deck: avviato al mount, chiuso allo
+// L'endpoint del deck cablato nel deck: avviato al mount, chiuso allo
 // smontaggio, e ogni richiesta consegnata al gestore del suo verbo — `spawn` allo
-// spawn del tasto, `close` (T204) alla chiusura di una conversazione viva.
-// T216 — se all'avvio l'indirizzo è di un altro deck, lo tiene il guardiano
-// (`keepEndpoint`): ritenta a ogni giro di poll e subentra quando l'altro si
-// chiude.
+// spawn del tasto, `close` alla chiusura di una conversazione viva.
 //
 // Non è un overlay — non apre nessuna schermata e non entra in `MODE_KEYS`. Sta
 // qui per la stessa ragione di `useGitlink`: un hook con un ciclo di vita
-// proprio e un'azione verso l'esterno, e `hooks.ts` è già oltre le 800 righe.
+// proprio e un'azione verso l'esterno.
 //
 // Il gestore legge le azioni da un ref aggiornato a ogni render: `spawnForTask`
 // chiude su override, catalogo e larghezza del terminale, e una richiesta deve
 // partire coi valori di adesso, non con quelli del primo render.
 //
-// T229 — la coda degli spawn (`spawn-queue.ts`) vive qui, una per deck, col
+// La coda degli spawn (`spawn-queue.ts`) vive qui, una per deck, col
 // ciclo di vita dell'endpoint: nasce al mount e si ferma allo smontaggio, che
 // interrompe le attese in corso. Solo dove c'è il controllo della finestra: è
 // il `no` di quel controllo che manda una richiesta in coda.
@@ -55,7 +52,7 @@ export function useSpawnEndpoint(deps: EndpointDeps) {
   const latest = useRef(deps);
   latest.current = deps;
   const { cwd } = deps;
-  // T204 — le chiusure in corso, condivise fra le richieste: una seconda
+  // Le chiusure in corso, condivise fra le richieste: una seconda
   // richiesta sulla stessa conversazione si rifiuta invece di ri-terminarla.
   const closing = useRef(new Set<string>());
 
@@ -77,16 +74,16 @@ export function useSpawnEndpoint(deps: EndpointDeps) {
         defaults: (kind, taskId) => d.actions.spawnTaskDefaults(kind, taskId),
       };
     };
-    // T204 — la conversazione nasce marcata `origin: endpoint`: è ciò che la
-    // rende chiudibile da un'altra conversazione (D2 preflight).
-    // T220 — e con l'orchestrator che la chiede, quando la richiesta la dichiara.
-    // T229 — e col `sessionId` già annunciato, quando esce dalla coda.
+    // La conversazione nasce marcata `origin: endpoint`: è ciò che la rende
+    // chiudibile da un'altra conversazione. Nasce anche con l'orchestrator che la
+    // chiede, quando la richiesta lo dichiara, e col `sessionId` già annunciato,
+    // quando esce dalla coda.
     const spawn: SpawnRequestDeps['spawn'] = (id, model, note, prompt, orchestrator, sessionId) =>
       latest.current.actions.spawnForTask(id, model, note, prompt, false, ORIGIN_ENDPOINT, orchestrator, sessionId);
-    // T221 — l'orchestrator che passa le consegne diventa chiudibile dal
+    // L'orchestrator che passa le consegne diventa chiudibile dal
     // successore: la marca la scrive lo spawn del successore, sul `from`.
     const markHandoff = (sid: string) => appendOrigin(cwd, sid, ORIGIN_ORCHESTRATOR);
-    // T198 — l'`id` si rilegge a ogni richiesta, come la lista task: il file di
+    // L'`id` si rilegge a ogni richiesta, come la lista task: il file di
     // progetto può cambiare a deck acceso.
     const windowCheck = isAvailable('windowCheck') ? () => checkProjectWindow(loadProjectId(cwd)) : undefined;
     const queue = windowCheck
@@ -95,8 +92,6 @@ export function useSpawnEndpoint(deps: EndpointDeps) {
           name: () => loadProjectId(cwd) ?? projectBaseName(cwd),
           awaitFocus: awaitProjectFocus,
           recheck: windowCheck,
-          // T234 — lo schermo bloccato: la domanda allo shell e l'attesa del
-          // ritorno di compass.
           screenLocked: () => screenLockedSettled(),
           awaitCompass: awaitCompassBack,
           replan: (req) => planSpawnRequest(req, planDeps(), 'endpoint'),
@@ -134,7 +129,7 @@ export function useSpawnEndpoint(deps: EndpointDeps) {
         return r;
       },
     };
-    // T216 — un deck che trova l'indirizzo occupato ritenta a ogni giro di poll
+    // Un deck che trova l'indirizzo occupato ritenta a ogni giro di poll
     // e subentra quando l'altro si chiude. Le note seguono i cambi di stato,
     // non i giri: un deck in attesa lo dice una volta.
     const keeper = keepEndpoint(ep, handlers, POLL_MS, (e) => {

@@ -1,5 +1,3 @@
-// T168 — la pagina delle voci launch: la tabella a due righe per voce, e il
-// log di una voce a tutto schermo.
 import { Box, Text } from 'ink';
 import { cut, pad, sanitize, termWidth, type WrappedLine } from '../width.js';
 import { CARET, CARET_OFF, fmtTime } from '../glyphs.js';
@@ -30,14 +28,14 @@ export interface LaunchOutcomeText {
   text: string;
   color?: string;
   dim: boolean;
-  /** T190 — l'ultimo tentativo senza esito, accanto all'esito vero, in grigio:
+  /** L'ultimo tentativo senza esito, accanto all'esito vero, in grigio:
    *  è l'unica traccia di un comando che esce sempre con un codice `noOutcome`. */
   aside?: string;
 }
 
 /** L'esito di una voce, in una riga: `mai`, in corso, o exit e ora. Un giro
  *  senza esito non prende il posto dell'ultimo giro vero: gli si affianca.
- *  T266 — `extra` è ciò che il motore sa della voce oltre al record (il giro
+ *  `extra` è ciò che il motore sa della voce oltre al record (il giro
  *  della potatura saltato dalla guardia, le task che ha lasciato): si affianca
  *  all'esito come un tentativo senza esito. */
 export function launchOutcome(e: LaunchEntry, rec: LaunchRecord | null, extra?: string): LaunchOutcomeText {
@@ -95,7 +93,7 @@ export function LaunchScreen({
   /** La bozza intera, non la sola finestra. */
   table: LaunchEntry[];
   records: Map<string, LaunchRecord | null>;
-  /** T266 — per slug, il testo che il motore affianca all'esito. */
+  /** Per slug, il testo che il motore affianca all'esito. */
   asides?: ReadonlyMap<string, string>;
   /** Le cifre delle voci VIVE: la bozza può averle spostate, e lo si vede
    *  solo dopo `w`. */
@@ -148,8 +146,8 @@ export function LaunchScreen({
           const rec = e.slug ? records.get(e.slug) ?? null : null;
           const outcome = launchOutcome(e, rec, e.slug ? asides?.get(e.slug) : undefined);
           const focus = (f: LaunchField) => current && field === f;
-          // T179 — il comando di questa piattaforma; senza, al suo posto il
-          // marcatore con la causa (P4 preflight): la voce resta in tabella.
+          // Il comando di questa piattaforma; senza, al suo posto il
+          // marcatore con la causa: la voce resta in tabella.
           const command = launchCommand(e);
           return (
             <Box key={e.index ?? at} flexDirection="column">
@@ -201,7 +199,7 @@ export function LaunchScreen({
 }
 
 /**
- * T258 — l'intestazione della schermata del log: il solo giro di cui si legge
+ * L'intestazione della schermata del log: il solo giro di cui si legge
  * il testo. Sul log del giro vero è il suo esito, `[ exit 1 · 14:30 ]`; sul log
  * di un tentativo senza esito è `tentativo · senza esito: exit 3 · 14:31`, mai
  * l'esito del giro vero, che quel testo non descrive. `trueLogMissing` dice
@@ -241,8 +239,7 @@ export function launchLogHeading(
   return { text: `[ ${outcome.text || 'nessun esito'} ]`, color: outcome.color, dim: outcome.dim, attempt: false, trueLogMissing: false };
 }
 
-/** Il log di una voce: testo grezzo, scorrevole, come il viewer del project
- *  status senza il markdown. */
+/** Il log di una voce: testo grezzo, scorrevole, senza il markdown. */
 export function LaunchLogScreen({
   entry,
   record,

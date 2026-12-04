@@ -5,7 +5,7 @@
 // conversazione si rimuove dal disco e basta, e una conferma sola per i due bersagli direbbe l'effetto
 // di uno mentre esegue l'altro.
 //
-// La deroga di T104 vale anche qui: l'hook non esce dal deck. La bozza arriva
+// Come negli altri overlay, l'hook non esce dal deck. La bozza arriva
 // da `draftFor`, l'esecuzione parte da `onSubmit`, entrambe in `actions.ts`.
 import { useState } from 'react';
 import type { Key } from 'ink';

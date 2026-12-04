@@ -1,5 +1,3 @@
-// Overlay DETAIL della task (T66) con la sua ricerca interna (T91).
-//
 // Lo `sheet` è la task FOTOGRAFATA all'apertura — id, titolo e testo integrale
 // del task file — e non una vista sulla selezione corrente: l'overlay copre la
 // lista, quindi l'oggetto dell'azione deve restare quello che si è scelto anche
@@ -47,14 +45,14 @@ export interface Sheet {
   id: string;
   title: string;
   text: string | null;
-  /** T189 — la task è ✔️ in `tasks.md`: il modo DLV resta leggibile ma spento.
+  /** La task è ✔️ in `tasks.md`: il modo DLV resta leggibile ma spento.
    *  Facoltativo perché è un dato della LISTA, e il detail si può aprire anche
    *  su una task che la lista non ha ancora riletto. */
   done?: boolean;
 }
 
 /**
- * T169 — lo `Sheet` di una task, composto in un posto solo: `⏎` sul pane task e
+ * Lo `Sheet` di una task, composto in un posto solo: `⏎` sul pane task e
  * `⏎` nel finder aprono lo stesso detail, e due composizioni scritte a mano
  * divergerebbero alla prima modifica (un titolo preso da una fonte diversa, una
  * `done` dimenticata su un lato).
@@ -68,7 +66,7 @@ export function taskSheet(tasksDir: string, task: Task, detailTitle: string | un
     id: task.id,
     title: detailTitle || task.desc,
     text: loadTaskFileText(tasksDir, task.id),
-    // T189 — la Prog della lista, non il campo del task file: è la fonte che il
+    // La Prog della lista, non il campo del task file: è la fonte che il
     // resto del deck legge come «chiusa».
     done: isDone(task.prog),
   };
@@ -86,7 +84,7 @@ export interface SheetOverlayDeps {
   setMode: (m: Mode) => void;
   setNote: (s: string) => void;
   /**
-   * T161 — la terna di DEFAULT di un'azione su questa task: default del deck ←
+   * La terna di DEFAULT di un'azione su questa task: default del deck ←
    * override di progetto, coi buchi già riempiti. Arriva come funzione e non
    * come mappa perché dipende dalla task aperta (`{TASK}`, `{slug}`), che il
    * detail conosce e l'attuatore no.
@@ -104,21 +102,21 @@ export interface SheetOverlayDeps {
   ) => void;
 }
 
-// T117 — le righe dell'area di compilazione del detail, nell'ordine in cui si
+// Le righe dell'area di compilazione del detail, nell'ordine in cui si
 // leggono dall'alto. Gli indici sono nominati perché li usano insieme l'handler
 // dei tasti e la resa, e un `2` nudo in due file diversi è la coordinata che
 // scade appena una riga si sposta.
 //
-// T158 — `priority` sta in coda e non accanto al titolo: le prime quattro righe
+// `priority` sta in coda e non accanto al titolo: le prime quattro righe
 // sono i parametri del COMANDO che parte, questa è un attributo della
 // conversazione che nasce, e vive nel sidecar invece che nell'argv di deck-run.
 export const DROW = { action: 0, prompt: 1, model: 2, title: 3, priority: 4 } as const;
 
-/** T158 — le due voci della riga priorità, nell'ordine degli indici. */
+/** Le due voci della riga priorità, nell'ordine degli indici. */
 export const PRIORITY_CHOICES = ['no', '🚨 sì'] as const;
 
 /**
- * Le righe dell'area di compilazione per una lista di azioni. T212 — funzione
+ * Le righe dell'area di compilazione per una lista di azioni. Funzione
  * della lista e non costante: la riga azione conta le voci DELLA TASK aperta
  * (su una lista custom manca `run`), e le sue iniziali seguono la stessa lista — una
  * lettera che punta all'indice di un catalogo diverso selezionerebbe la voce
@@ -140,20 +138,20 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [top, setTop] = useState(0);
   const [action, setAction] = useState(0);
-  // T108 — il modello con cui partirà la sessione. Stato del DETAIL e non del
+  // Il modello con cui partirà la sessione. Stato del DETAIL e non del
   // deck: si azzera a ogni apertura come scroll e azione, quindi non esiste una
   // selezione invisibile che cambi il comportamento dei tasti della lista.
   const [model, setModel] = useState<ModelKind>(MODEL_DEFAULT);
-  // T111 — il titolo con cui nascerà la conversazione (nel sidecar e in
+  // Il titolo con cui nascerà la conversazione (nel sidecar e in
   // `deck-run` il dato si chiama ancora `note`: il rename è di sola etichetta).
   // Si azzera a ogni apertura come scroll, azione e modello: un titolo armato
   // che sopravvive alla chiusura sarebbe uno stato invisibile che cambia il
   // titolo dello spawn successivo.
   const [spawnNote, setSpawnNote] = useState('');
-  // T117 — il prompt iniziale, EDITABILE. Quello che si legge nel campo è quello
+  // Il prompt iniziale, EDITABILE. Quello che si legge nel campo è quello
   // che parte: non un'anteprima di qualcos'altro.
   const [prompt, setPrompt] = useState('');
-  // T158 — la conversazione nasce già marcata prioritaria? Si azzera a ogni
+  // La conversazione nasce già marcata prioritaria? Si azzera a ogni
   // apertura come gli altri campi: una marca armata che sopravvive alla chiusura
   // farebbe partire prioritaria la conversazione successiva, senza che nulla a
   // schermo lo dica.
@@ -162,16 +160,16 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
    *  VOLTA all'apertura, dal testo che il detail ha già in mano: rifarlo a ogni
    *  cambio di azione riparserebbe l'intero task file per un campo dell'header. */
   const [perimeter, setPerimeter] = useState(false);
-  /** T212 — le azioni offerte sulla task aperta (`detailActions`), decise
+  /** Le azioni offerte sulla task aperta (`detailActions`), decise
    *  all'apertura insieme alla forma. `action` indicizza QUESTA lista. */
   const [actions, setActions] = useState<ReadonlyArray<DetailAction>>(DETAIL_ACTIONS);
   const [cursor, setCursor] = useState<FieldsCursor>({ row: DROW.action, caret: 0 });
-  // T189 — il secondo modo del detail: la lista dei DLV al posto dell'area di
+  // Il secondo modo del detail: la lista dei DLV al posto dell'area di
   // compilazione, alternata da `tab`.
   const dlv = useDlvMode();
 
-  // T91 — ricerca dentro il detail. `open` distingue i due modi in cui la si
-  // lascia: `esc` butta via ciò che il modale ha prodotto (`find` a null,
+  // `open` distingue i due modi in cui la ricerca
+  // si lascia: `esc` butta via ciò che il modale ha prodotto (`find` a null,
   // evidenziazione via), `⏎` lo congela e restituisce il controllo allo strato
   // sotto — campo chiuso, occorrenze ancora colorate, scroll dov'era. Senza il
   // flag i due gesti collasserebbero su uno solo.
@@ -182,20 +180,19 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
   // 2 padding) = 8. Sottostimare tronca un carattere, sovrastimare manda a capo
   // una riga che il budget d'altezza non ha contato.
   const width = Math.max(20, (columns || 80) - 8);
-  // T75 — il markdown si rende PRIMA del wrap, e il resto della catena lavora
+  // Il markdown si rende PRIMA del wrap, e il resto della catena lavora
   // sul testo reso: `**foo**` occupa 3 colonne rese e 7 grezze, quindi
   // wrappare sui marker manderebbe a capo su un conteggio che il terminale non
   // disegna. Memo separato dal wrap perché il parse dipende solo dal testo: un
-  // resize ri-wrappa 9KB, non li ri-parsa.
+  // resize ri-wrappa il testo, non lo ri-parsa.
   const doc = useMemo(() => (sheet?.text ? parseMarkdown(sheet.text) : null), [sheet]);
-  // Le righe conservano i propri offset invece di essere appiattite a stringa
-  // (T66 le buttava con `.map((l) => l.text)`): è ciò che rende
-  // l'evidenziazione un'intersezione di intervalli invece di un caso speciale
-  // per il match spezzato dall'a-capo. Dopo T75 gli offset indicizzano il testo
-  // RESO, ed è l'unica coordinata coerente che resti — il sorgente non è più
-  // ciò che sta a schermo.
+  // Le righe conservano i propri offset invece di essere appiattite a stringa:
+  // è ciò che rende l'evidenziazione un'intersezione di intervalli invece di un
+  // caso speciale per il match spezzato dall'a-capo. Gli offset indicizzano il
+  // testo RESO, ed è l'unica coordinata coerente — il sorgente non è ciò che sta
+  // a schermo.
   const lines = useMemo(() => (doc ? wrapWithOffsets(doc.text, width) : []), [doc, width]);
-  // T189 — l'area sotto il testo cambia altezza col modo: cinque righe di campi,
+  // L'area sotto il testo cambia altezza col modo: cinque righe di campi,
   // oppure la lista DLV più la sua riga di stato. Il testo prende il resto.
   const searching = find?.open === true;
   const dlvRows = dlvListRows(rows, searching, dlv.dlvs.length);
@@ -210,10 +207,9 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
   // diverso da quello a schermo darebbe offset che indicizzano un altro
   // documento, cioè un'evidenziazione spostata di N caratteri e nessun errore.
   //
-  // Dopo T75 quella stringa è il testo RESO, non più il sorgente: si cerca ciò
-  // che si vede. Ne discende che `**` non è più cercabile — è la conseguenza
-  // voluta, perché a schermo non c'è; e `Priority`, che prima era `**Priority**`
-  // e si trovava lo stesso, continua a trovarsi.
+  // Quella stringa è il testo RESO, non il sorgente: si cerca ciò che si vede.
+  // Ne discende che `**` non è cercabile — è la conseguenza voluta, perché a
+  // schermo non c'è.
   const findRes = useMemo(
     () => (find && doc ? scanText(doc.text, find.q) : { occ: [] as Occurrence[], error: '' }),
     [find?.q, doc],
@@ -225,7 +221,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
 
   // Salto all'occorrenza corrente, centrata. Non dipende da `top`, quindi non si
   // auto-rilancia; dipende da `lines` e `capacity`, quindi un resize ricalcola
-  // la posizione senza toccare le occorrenze — che sono offset del sorgente e il
+  // la posizione senza toccare le occorrenze — che sono offset del testo reso e il
   // resize non le sposta.
   useEffect(() => {
     const o = occCur >= 0 ? findRes.occ[occCur] : undefined;
@@ -233,7 +229,6 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setTop(topForOffset(lines, o.start, capacity));
   }, [findRes, occCur, lines, capacity]);
 
-  /** Apre il detail su una task, azzerando scroll, area di compilazione e ricerca. */
   function open(next: Sheet) {
     // Calcolati qui e usati subito: `setPerimeter` e `setActions` non hanno
     // ancora aggiornato lo stato quando `setPrompt` gira, quindi i valori
@@ -247,10 +242,10 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setAction(0);
     setPerimeter(isPerimeter);
     setActions(list);
-    // T152/T161 — i tre campi partono dalla terna dell'azione, risolta sul
+    // I tre campi partono dalla terna dell'azione, risolta sul
     // catalogo e sugli override di progetto: su una task Epic la prima azione
     // specializza a `recap-epic`, che può portare valori diversi da `recap`.
-    // T212 — lo stesso su una lista custom: il suo recap è `recap-status-epic`.
+    // Lo stesso su una lista custom: il suo recap è `recap-status-epic`.
     const d = defaults(kind, next.id);
     setModel(d.model);
     setSpawnNote(d.title ?? '');
@@ -259,7 +254,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setCursor({ row: DROW.action, caret: 0 });
     setFind(null);
     setOccIdx(0);
-    // T189/D3 — il modo DLV replica `run` con una selezione e `open` senza: le
+    // Il modo DLV replica `run` con una selezione e `open` senza: le
     // terne gli arrivano già risolte, override di progetto compreso.
     dlv.open({
       id: next.id,
@@ -272,17 +267,15 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setMode('detail');
   }
 
-  /** Cambia l'azione e RISCRIVE i tre campi col default del nuovo kind (D2).
+  /** Cambia l'azione e RISCRIVE i tre campi col default del nuovo kind.
    *
-   *  Nessuna preservazione delle scelte fatte a mano, per la stessa ragione già
-   *  scritta sul prompt: col fuoco per riga un cambio di azione ACCIDENTALE non
-   *  esiste — `←→` cambiano azione solo dalla riga azione — quindi la
-   *  preservazione difenderebbe da nulla e costerebbe campi che non tornano più
-   *  al default della nuova azione (T152).
+   *  Nessuna preservazione delle scelte fatte a mano: col fuoco per riga un
+   *  cambio di azione ACCIDENTALE non esiste — `←→` cambiano azione solo dalla
+   *  riga azione — quindi la preservazione difenderebbe da nulla e costerebbe
+   *  campi che non tornano più al default della nuova azione.
    *
-   *  T161 — da qui ci passa anche il TITOLO, che prima restava vuoto e veniva
-   *  riempito allo spawn da `fallbackTitle`: ora il campo mostra quello che
-   *  partirà, come già il prompt e il modello. */
+   *  Da qui passa anche il TITOLO: il campo mostra quello che partirà, come il
+   *  prompt e il modello. */
   function selectAction(index: number) {
     setAction(index);
     const id = sheet?.id;
@@ -294,7 +287,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setSpawnNote(d.title ?? '');
   }
 
-  // Il ponte fra le quattro righe e i quattro stati. Le righe restano
+  // Il ponte fra le righe e gli stati. Le righe restano
   // TIPIZZATE dove vivono (`ModelKind`, indice dell'azione) invece di finire in
   // un record generico: `fields.ts` governa la grammatica, non il modello dati.
   const fieldsIO: FieldsIO = {
@@ -339,7 +332,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setOccIdx((i) => (Math.min(i, n - 1) + d + n) % n);
   }
 
-  // T91 — il campo di ricerca è un modale DENTRO il detail, e lo intercetta per
+  // Il campo di ricerca è un modale DENTRO il detail, e lo intercetta per
   // intero: mentre è aperto mangia ogni lettera nuda, `g`/`G` compresi.
   function onFindKey(input: string, key: Key) {
     if (key.escape) {
@@ -371,12 +364,12 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     }
   }
 
-  // T66 — detail della task: due zone (testo scrollabile + area di compilazione)
-  // e una posizione per ognuna. Il modo cattura TUTTO, acceleratori
-  // `^K`/`^P`/`^R` compresi: chi è già nel detail ha i bottoni. L'unica deroga è
-  // `^F`, che qui apre la ricerca nel testo invece di quella sulle conversazioni.
+  // Due zone (testo scrollabile + area di compilazione) e una posizione per
+  // ognuna. Il modo cattura TUTTO, acceleratori `^K`/`^P`/`^R` compresi: chi è
+  // già nel detail ha i bottoni. L'unica deroga è `^F`, che qui apre la ricerca
+  // nel testo invece di quella sulle conversazioni.
   //
-  // T117 — le quattro righe si scorrono con `↑↓`, che quindi NON scrollano più il
+  // Le righe dei campi si scorrono con `↑↓`, che quindi NON scrollano il
   // testo: la lettura del task file resta su `PgUp`/`PgDn`, cioè una granularità
   // sola invece di due. È un costo reale su un task file lungo, ed è il prezzo di
   // avere `↑↓` nel loro significato di sempre (muovere il fuoco) su una schermata
@@ -396,9 +389,8 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     }
 
     if (key.tab) {
-      // T189 — `tab` alterna area di compilazione e lista DLV. Nel detail era
-      // inerte (`fieldsKey` non lo consuma), e il `tab` che cicla le viste vive
-      // solo nella lista: nessun significato tolto.
+      // `tab` alterna area di compilazione e lista DLV: `fieldsKey` non lo
+      // consuma, e il `tab` che cicla le viste vive solo nella lista.
       dlv.toggle();
       return;
     }
@@ -413,7 +405,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
       return;
     }
     if (key.return && dlv.active) {
-      // T189 — nel modo DLV `⏎` lancia `run` col perimetro eseguibile scelto; senza
+      // Nel modo DLV `⏎` lancia `run` col perimetro eseguibile scelto; senza
       // selezione apre la task a mani nude, come l'azione `open` dei campi.
       const launch = dlv.launch();
       if (!launch) return;

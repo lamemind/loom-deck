@@ -1,14 +1,10 @@
-// Overlay ASSEGNAZIONE conversazione → task (T57): stato, lista filtrata e input.
-//
 // `sid` è la conversazione in assegnazione, FOTOGRAFATA all'apertura e non
-// riletta dalla selezione corrente: il modale è fullscreen (D3), quindi il pane
+// riletta dalla selezione corrente: il modale è fullscreen, quindi il pane
 // sessioni non è più a schermo e l'oggetto dell'azione deve restare quello che
 // si è scelto — anche se un tick del poll rimescolasse la lista sotto.
 //
-// `sel` è la task di destinazione: `null` è la riga `detach` (D2), che sta
+// `sel` è la task di destinazione: `null` è la riga `detach`, che sta
 // sempre in testa e scrive un binding vuoto.
-//
-// La scrittura del sidecar NON sta qui: arriva come callback `onSubmit`.
 import { useEffect, useMemo, useState } from 'react';
 import type { Key } from 'ink';
 import { assignListCapacity } from '../viewport.js';
@@ -34,7 +30,7 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
   const [filter, setFilter] = useState('');
   const [sel, setSel] = useState<string | null>(null);
 
-  // Il filtro è un substring case-insensitive su id + titolo grezzo (D5): un
+  // Il filtro è un substring case-insensitive su id + titolo grezzo: un
   // restringimento veloce, non una ricerca — quella è `^F` e ha il suo motore.
   // Il solo id non basterebbe, perché il caso d'uso nasce proprio dal «ho
   // capito ora che questa conversazione è la task del titolo X».
@@ -52,7 +48,7 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
   }, [viewTasks, filter]);
   const capacity = assignListCapacity(rows, hasNote);
 
-  // T57 — la lista del modale si restringe a ogni carattere digitato: quando la
+  // La lista del modale si restringe a ogni carattere digitato: quando la
   // task selezionata esce dal filtro si cade sulla PRIMA TASK, non su `detach`.
   // Cadere su detach significherebbe che un `⏎` battuto di slancio dopo aver
   // digitato staccherebbe la sessione invece di assegnarla — l'esatto opposto
@@ -63,8 +59,8 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
     }
   }, [list, sel]);
 
-  // T57 — apertura. La preselezione è la task a cui la sessione è GIÀ legata
-  // (riassegnare è quasi sempre correggere, e vedere da dove si parte è metà
+  // La preselezione è la task a cui la sessione è GIÀ legata (riassegnare è
+  // quasi sempre correggere, e vedere da dove si parte è metà
   // dell'informazione), altrimenti la prima della vista. Mai `detach`: è
   // l'azione distruttiva della lista, e preselezionarla metterebbe un `⏎`
   // battuto di slancio a un tasto dal cancellare un binding.
@@ -76,7 +72,6 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
     setMode('assign');
   }
 
-  /** Sposta la selezione sulle righe (0 = detach, 1..N = task filtrate). */
   function move(delta: number) {
     const at = list.findIndex((t) => (t?.id ?? null) === sel);
     const next = Math.max(0, Math.min(list.length - 1, (at < 0 ? 0 : at) + delta));
@@ -92,9 +87,8 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
     onSubmit(sessionId, target);
   }
 
-  // T57 — un campo di filtro più una lista. Come ricerca e nota, il campo mangia
-  // ogni lettera nuda → `^U` (kill-line delle shell) per svuotarlo, e la
-  // navigazione passa dalle frecce.
+  // Come ricerca e nota, il campo mangia ogni lettera nuda → `^U` (kill-line
+  // delle shell) per svuotarlo, e la navigazione passa dalle frecce.
   function onKey(input: string, key: Key) {
     if (key.escape) {
       setMode('normal');
@@ -111,10 +105,9 @@ export function useAssignOverlay(deps: AssignOverlayDeps) {
     } else if (key.pageDown) {
       move(Math.max(1, capacity));
     } else if (key.ctrl) {
-      // `^U` svuota; ogni altra combo è no-op. Il backspace tenuto premuto
-      // cancella un carattere per CHUNK letto da stdin, non per pressione
-      // (T53): senza `^U` ripulire un filtro digitato di getto sarebbe lento
-      // quanto riaprire il modale.
+      // Il backspace tenuto premuto cancella un carattere per CHUNK letto da
+      // stdin, non per pressione: senza `^U` ripulire un filtro digitato di
+      // getto sarebbe lento quanto riaprire il modale.
       if (input === 'u') setFilter('');
     } else if (key.backspace || key.delete) {
       setFilter((f) => f.slice(0, -1));

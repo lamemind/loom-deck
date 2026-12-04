@@ -1,12 +1,9 @@
-// T117 — resa di un campo di testo dentro un'area di compilazione: finestra
+// Resa di un campo di testo dentro un'area di compilazione: finestra
 // ancorata al caret, cursore inverso sulla cella REALE.
 //
-// Uno solo per le due schermate. Esisteva in due copie — `EditTextField` nel
-// modale edit e `DetailTextField` nel detail — e la seconda si dichiarava
-// «gemello del primo senza la label»: la label infatti non è del campo, è del
+// Uno solo per il modale edit e il detail: la label non è del campo, è del
 // LAYOUT che lo ospita, e i due layout la mettono in posti diversi (l'edit dopo
-// il marker di riga, il detail dentro un prefisso incolonnato). Tolta di mezzo,
-// dei due gemelli resta una cosa sola.
+// il marker di riga, il detail dentro un prefisso incolonnato).
 import { Text } from 'ink';
 import type { ReactNode } from 'react';
 import { caretWindow, cutParts, sanitize } from '../width.js';
@@ -42,12 +39,11 @@ export function FieldText({
 
 /** Prefisso incolonnato delle righe a scelta/testo di un'area di compilazione:
  *  le etichette si leggono una sotto l'altra, quindi la larghezza è quella
- *  della più lunga fra le righe che la usano (T117 nel detail, T148 nella
- *  preview sessione). */
+ *  della più lunga fra le righe che la usano. */
 export const LABEL_W = 8;
 
 /**
- * T117 — i soli BOTTONI di una riga a scelta: valore per valore, già tagliati
+ * I soli BOTTONI di una riga a scelta: valore per valore, già tagliati
  * al budget e stilati (voce attiva in video inverso, origine sottolineata).
  *
  * Due passate di `cutParts`: la seconda serve SOLO quando qualcosa cade, e
@@ -58,7 +54,7 @@ export const LABEL_W = 8;
  * cancellerebbe l'unica informazione che la riga esiste per dare — quale valore
  * sta per essere usato.
  *
- * T154/P6 — estratta da `ChoiceRow`, che ne resta il primo chiamante: un
+ * `ChoiceRow` ne è il primo chiamante: un
  * secondo (il blocco selettore della nuda sulla riga launch) ha bisogno dei
  * soli bottoni dentro una cornice propria (nessun caret, un'etichetta diversa
  * da `label.padEnd`), e riscriverne la resa produrrebbe la seconda copia della
@@ -99,11 +95,10 @@ export function choiceButtons(
 }
 
 /**
- * T117 — una riga a SCELTA di un'area di compilazione: caret + etichetta +
+ * Una riga a SCELTA di un'area di compilazione: caret + etichetta +
  * bottoni di `choiceButtons`.
  *
- * T148 — estratto dal detail della task perché un secondo chiamante (il
- * selettore modello della preview sessione) ne riusa la stessa resa a quadre,
+ * Il selettore modello della preview sessione ne riusa la stessa resa a quadre,
  * non un componente gemello capace di divergere.
  */
 export function ChoiceRow({
@@ -119,7 +114,7 @@ export function ChoiceRow({
   index: number;
   focused: boolean;
   width: number;
-  /** T148/P5 — indice del valore D'ORIGINE: sottolineato, mai un glifo — costa
+  /** Indice del valore D'ORIGINE: sottolineato, mai un glifo — costa
    *  zero colonne su una riga ASCII il cui troncamento si regge su questo.
    *  `undefined` quando non c'è una provenienza da dichiarare (l'azione e il
    *  modello di un nuovo spawn nel detail). */

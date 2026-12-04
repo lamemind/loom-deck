@@ -1,5 +1,3 @@
-// T161 — la pagina delle azioni di spawn: la tabella e la sua area di
-// compilazione.
 import { Box, Text } from 'ink';
 import { cut, pad, sanitize, termWidth } from '../width.js';
 import { ChoiceRow, FieldText, LABEL_W } from './fields.js';
@@ -140,7 +138,6 @@ export function SpawnScreen({
   capacity: number;
   /** Quante righe portano un override nella bozza. */
   configured: number;
-  /** La bozza ha modifiche non ancora scritte su disco. */
   dirty: boolean;
   editing: boolean;
   /** Le celle editabili della riga aperta, nell'ordine in cui il cursore le

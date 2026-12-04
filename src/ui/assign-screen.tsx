@@ -1,4 +1,3 @@
-// Schermata di assegnazione conversazione → task (T57).
 import { Box, Text } from 'ink';
 import { cut, sanitize } from '../width.js';
 import { assignTextWidth } from '../layout.js';
@@ -8,13 +7,13 @@ import type { TaskRowData } from '../view.js';
 import type { Task } from '../tasks.js';
 
 /**
- * Schermata di assegnazione di una conversazione a una task (T57).
+ * Schermata di assegnazione di una conversazione a una task.
  *
- * Fullscreen sostitutiva (D3) come la ricerca: la lista task non entra in un
+ * Fullscreen sostitutiva come la ricerca: la lista task non entra in un
  * box sopra i due pane. Da lì discende che l'oggetto dell'azione — la sessione
  * selezionata, che non è più a schermo — va ripetuto nel titolo.
  *
- * L'header della lista conta le task escluse dai filtri della vista (D4): la
+ * L'header della lista conta le task escluse dai filtri della vista: la
  * scelta di mostrare `viewTasks` e non tutte le task ha come prezzo noto che un
  * filtro può nascondere proprio il bersaglio, e quel prezzo non deve essere
  * silenzioso — stessa convenzione del `+N più vecchie` del pane sessioni.
@@ -52,7 +51,7 @@ export function AssignScreen({
   hidden: number;
   above: number;
   below: number;
-  /** T124 — le stesse due colonne del pane task, misurate sulla lista filtrata
+  /** Le stesse due colonne del pane task, misurate sulla lista filtrata
    *  di QUESTA schermata: la popolazione è un'altra, il criterio no. */
   idW: number;
   tailW: number;
@@ -89,7 +88,7 @@ export function AssignScreen({
           {below > 0 ? <Text dimColor> · ↓{below}</Text> : null}
         </Text>
         {rows.map((task) => {
-          // T57/D2 — `detach` è una VOCE della lista, non un tasto a parte: un
+          // `detach` è una VOCE della lista, non un tasto a parte: un
           // solo gesto (`A`), un solo modale. Speculare alla riga meta `spot`
           // del pane task, e nominata con l'AZIONE («detach») invece che con lo
           // stato d'arrivo — è ciò che si sta per fare.
@@ -105,9 +104,8 @@ export function AssignScreen({
               </Text>
             );
           }
-          // T124 — la riga è la STESSA del pane task, non più una copia
-          // ricomposta qui: id paddato alla colonna, coda ancorata al bordo
-          // destro, marker dirty ed evidenze della liveness arrivano tutti dal
+          // La riga è la STESSA del pane task: id paddato alla colonna, coda ancorata
+          // al bordo destro, marker dirty ed evidenze della liveness arrivano tutti dal
           // componente condiviso. `focused` è sempre vero — una schermata
           // sostitutiva non cede il fuoco a nessun altro pane.
           return (

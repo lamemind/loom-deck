@@ -1,13 +1,11 @@
-// T194 — il modale delle combo: undicesima schermata sostitutiva, apri-e-chiudi.
-//
 // Mostra le tre liste di `deckLegend` a prescindere dal pane a fuoco. Sola lettura
 // e nessuna selezione: la rotella e `↑↓` muovono una posizione di lettura, come nel
-// reader (D5 di T21).
+// reader.
 //
 // Le liste arrivano come argomento di `open` e non si ricalcolano a modale aperto:
 // un tick del poll che togliesse il bottone di restore toglierebbe anche la sua voce,
-// e lo scroll non avrebbe più un riferimento. Le RIGHE invece si ricompongono a ogni render, perché dipendono dalla
-// larghezza e un resize deve poter rifare gli a capo.
+// e lo scroll non avrebbe più un riferimento. Le RIGHE invece si ricompongono a ogni
+// render, perché dipendono dalla larghezza e un resize deve poter rifare gli a capo.
 import { useState } from 'react';
 import type { Key } from 'ink';
 import { comboLines, type DeckLegend } from '../combo-catalog.js';

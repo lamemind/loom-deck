@@ -1,10 +1,8 @@
-// T161 — la PAGINA DELLE AZIONI DI SPAWN: ottava schermata sostitutiva.
-//
-// Una tabella di nove righe — una per azione che il deck sa aprire — con le
+// Una tabella con una riga per azione che il deck sa aprire e le
 // quattro colonne funzione, titolo, modello, prompt. Le ultime tre si modificano
 // e il salvataggio scrive il blocco `spawn` di `.claude/loom-works.json`.
 //
-// Due LIVELLI, non un edit dentro la cella (P14 preflight). Al primo si scorre
+// Due LIVELLI, non un edit dentro la cella. Al primo si scorre
 // la tabella; `⏎` apre sotto di essa l'area di compilazione della riga
 // selezionata, che è la stessa forma già in esercizio nel detail della task —
 // righe con un fuoco solo, `↑↓` fra le righe, `←→` sul valore o sul caret
@@ -64,7 +62,7 @@ export interface SpawnPageDeps {
 export interface SpawnRow {
   action: SpawnAction;
   raw: ResolvedSpawn;
-  /** Almeno una cella viene dalla bozza: la riga si marca (AC6). */
+  /** Almeno una cella viene dalla bozza: la riga si marca. */
   touched: boolean;
 }
 
@@ -83,7 +81,6 @@ export function useSpawnPage(deps: SpawnPageDeps) {
   const [sel, setSel] = useState(0);
   const [top, setTop] = useState(0);
   const [dirty, setDirty] = useState(false);
-  /** L'area di compilazione è aperta sulla riga selezionata. */
   const [editing, setEditing] = useState(false);
   const [fieldTitle, setFieldTitle] = useState('');
   const [fieldModel, setFieldModel] = useState<ModelKind>(MODELS[0]!);
@@ -129,13 +126,12 @@ export function useSpawnPage(deps: SpawnPageDeps) {
   function scroll(delta: number) {
     const next = Math.max(0, Math.min(SPAWN_ACTIONS.length - 1, sel + delta));
     setSel(next);
-    // La finestra INSEGUE la selezione invece di centrarla: la tabella è di
-    // nove righe e su un terminale normale ci sta intera, quindi centrare
+    // La finestra INSEGUE la selezione invece di centrarla: la tabella è
+    // corta e su un terminale normale ci sta intera, quindi centrare
     // farebbe saltare la lista sotto il caret per niente.
     setTop(Math.max(0, Math.min(next, Math.max(Math.min(top, maxTop), next - capacity + 1))));
   }
 
-  /** Apre l'area sulla riga selezionata, coi valori GREZZI correnti. */
   function openFields() {
     const raw = rawSpawn(action, draft ?? overrides, catalog);
     const title = raw.title ?? '';
@@ -156,7 +152,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
    *
    * È ciò che rende reversibile una modifica senza un gesto apposta: un valore
    * riportato a mano a quello di partenza smette di essere un override, invece
-   * di restare nel file come una riga che non cambia niente (AC7). Il gesto
+   * di restare nel file come una riga che non cambia niente. Il gesto
    * apposta — `CANC` — resta per togliere tutte e tre le celle in un colpo.
    */
   function commitFields() {
@@ -166,7 +162,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
       if (f === 'model') {
         if (fieldModel !== base.model) next.model = fieldModel;
       } else if (f === 'title') {
-        // P10 — la riduzione al confine: quello che entra nella bozza è quello
+        // La riduzione al confine: quello che entra nella bozza è quello
         // che comparirà nella tab, coi buchi preservati. Farla solo al
         // salvataggio mostrerebbe per tutta la sessione un titolo che la tab non
         // porterà mai.
@@ -186,7 +182,6 @@ export function useSpawnPage(deps: SpawnPageDeps) {
     setEditing(false);
   }
 
-  /** `CANC` sulla riga: via l'override, la riga torna al default. */
   function clearRow() {
     if (!(draft ?? overrides).has(action.id)) {
       setNote(`CANC → ${action.id}: nessun override da togliere`);
@@ -282,7 +277,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
     fieldModel,
     fieldPrompt,
     cursor,
-    /** L'anteprima resa della riga aperta: i buchi riempiti coi valori finti. */
+    /** I valori finti dei buchi, per l'anteprima resa della riga aperta. */
     example: EXAMPLE_HOLES,
     openPage,
     onKey,

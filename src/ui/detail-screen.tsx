@@ -1,5 +1,3 @@
-// Detail della task (T66): quarta schermata sostitutiva, col markdown reso in
-// span tipizzati (T75) e la ricerca interna (T91).
 import { Box, Text } from 'ink';
 import { cut, type WrappedLine } from '../width.js';
 import { sliceLine, type Occurrence } from '../text-search.js';
@@ -13,7 +11,7 @@ import { DlvArea } from './dlv-area.js';
 import { dlvLaunchable } from '../deliverables.js';
 import type { useDlvMode } from '../overlays/dlv-mode.js';
 
-/** Resa di ogni costrutto markdown (T75 · D4): un solo livello di enfasi per
+/** Resa di ogni costrutto markdown: un solo livello di enfasi per
  *  costrutto, senza un secondo alfabeto da imparare. Heading uguali a ogni
  *  livello — la gerarchia la porta già il testo. `code` e `fence` condividono
  *  il giallo perché sono lo stesso costrutto a due granularità: dargli due
@@ -26,7 +24,7 @@ export const MD_STYLE: Record<SpanKind, { bold?: boolean; color?: string }> = {
 };
 
 /**
- * Una riga del detail (T75): markdown reso, con sopra l'evidenziazione della
+ * Una riga del detail: markdown reso, con sopra l'evidenziazione della
  * ricerca.
  *
  * Due segmentazioni sulla stessa riga, annidate e non fuse: prima si taglia sui
@@ -36,8 +34,9 @@ export const MD_STYLE: Record<SpanKind, { bold?: boolean; color?: string }> = {
  * l'ha, cosa che una segmentazione unica dovrebbe risolvere decidendo chi vince.
  *
  * Gli offset di `occ` e di `spans` indicizzano ENTRAMBI il testo reso: è ciò
- * che permette di comporli senza rimappature. Vedi `sheetDoc` per il perché la
- * ricerca del detail ha smesso di scandire il sorgente.
+ * che permette di comporli senza rimappature. Vedi `useSheetOverlay`
+ * (`overlays/sheet.ts`) per il perché la ricerca del detail scandisce il testo
+ * reso e non il sorgente.
  */
 export function DetailLine({
   line,
@@ -97,28 +96,28 @@ const PROMPT_HINT = ' · nessun prompt iniziale';
 /** Le lettere di selezione diretta dell'azione, per la riga hint. Derivate dalla
  *  stessa lista di `actionHotkeys`, così una voce aggiunta compare qui senza
  *  che nessuno ci ripassi — un'etichetta che nomina dei tasti a mano è accoppiata
- *  al binding, e resta indietro appena il binding cambia. T212 — la lista è
+ *  al binding, e resta indietro appena il binding cambia. La lista è
  *  quella della task aperta: su una lista custom la `r` non c'è. */
 function actionKeys(actions: ReadonlyArray<DetailAction>): string {
   return actions.map((a) => a.label[0]).join(' ');
 }
 
 /**
- * Detail della task (T66): il task file scrollabile più l'area di compilazione.
+ * Detail della task: il task file scrollabile più l'area di compilazione.
  *
- * Unisce due gesti che erano due schermate — leggere la task e agire su di essa
- * — perché convergono sullo stesso oggetto: si legge la Description proprio per
- * decidere QUALE azione lanciare, e con due overlay separati quella decisione
- * costava uscire dal viewer e ricordarsi la combo.
+ * Unisce due gesti — leggere la task e agire su di essa — perché convergono
+ * sullo stesso oggetto: si legge la Description proprio per decidere QUALE
+ * azione lanciare, e con due overlay separati quella decisione costerebbe
+ * uscire dal viewer e ricordarsi la combo.
  *
- * T117 — i parametri dello spawn sono RIGHE con un fuoco solo,
- * la stessa forma del modale edit: prima erano tre alfabeti diversi sulla stessa
- * schermata (`←→` per l'azione, `tab` per il modello, i tasti nudi per la nota),
- * e ogni parametro aggiunto ne chiedeva un quarto.
+ * I parametri dello spawn sono RIGHE con un fuoco solo, la stessa forma del
+ * modale edit: un alfabeto di tasti per parametro (`←→` per l'azione, `tab`
+ * per il modello, i tasti nudi per la nota) ne chiederebbe uno nuovo a ogni
+ * parametro aggiunto.
  *
  * Le righe a scelta restano BOTTONI AFFIANCATI e non menu verticali: un
- * rettangolo ha già coordinate e area cliccabile, quindi il layout sopravvive
- * all'arrivo del mouse (T21 · SGR enable + hit-test) senza migrazione.
+ * rettangolo ha già coordinate e area cliccabile, quindi il layout regge il
+ * mouse (SGR enable + hit-test) senza migrazione.
  */
 export function DetailScreen({
   id,
@@ -157,24 +156,22 @@ export function DetailScreen({
   capacity: number;
   /** Indice dell'azione selezionata in `actions`. */
   action: number;
-  /** T212 — le azioni offerte sulla task aperta (`detailActions`). */
+  /** Le azioni offerte sulla task aperta (`detailActions`). */
   actions: ReadonlyArray<DetailAction>;
-  /** T108 — modello con cui partirà la sessione. */
   model: ModelKind;
-  /** T111 — titolo con cui nascerà la conversazione (dato `note` nel sidecar). */
+  /** Titolo con cui nascerà la conversazione (dato `note` nel sidecar). */
   spawnNote: string;
-  /** T117 — prompt iniziale, editabile: è il testo che parte davvero. */
+  /** Prompt iniziale, editabile: è il testo che parte davvero. */
   prompt: string;
-  /** T158 — la conversazione nasce già marcata prioritaria. */
+  /** La conversazione nasce già marcata prioritaria. */
   priority: boolean;
-  /** Riga in fuoco fra le quattro + caret dentro la riga di testo attiva. */
   cursor: FieldsCursor;
   columns: number;
-  /** T91 — ricerca nel testo: `null` nessuna, `open:false` evidenziazione congelata. */
+  /** Ricerca nel testo: `null` nessuna, `open:false` evidenziazione congelata. */
   find: { q: string; caret: number; open: boolean } | null;
   occ: readonly Occurrence[];
   occCur: number;
-  /** T189 — il modo DLV: quando è attivo la lista prende il posto dei campi. */
+  /** Il modo DLV: quando è attivo la lista prende il posto dei campi. */
   dlv: Pick<
     ReturnType<typeof useDlvMode>,
     'active' | 'dlvs' | 'cursor' | 'selected' | 'gate' | 'prompt' | 'model'
@@ -213,7 +210,7 @@ export function DetailScreen({
         </Text>
       ) : dlv.active ? (
         <Text dimColor wrap="truncate-end">
-          {/* T189 — qui `↑↓`, `spazio` e `⏎` si nominano: non fanno la cosa
+          {/* Qui `↑↓`, `spazio` e `⏎` si nominano: non fanno la cosa
               dell'area a righe (`↑↓` saltano i fatti, `⏎` lancia la selezione o
               apre a mani nude). In `off` `↑↓` e `spazio` sono inerti, e la
               legenda smette di annunciarli. */}
@@ -229,7 +226,7 @@ export function DetailScreen({
         </Text>
       ) : (
         <Text dimColor wrap="truncate-end">
-          {/* T117 — `↑↓`, `←→`, `⏎` ed `esc` non compaiono: dentro un'area a
+          {/* `↑↓`, `←→`, `⏎` ed `esc` non compaiono: dentro un'area a
               righe fanno la cosa che ci si aspetta, e nominarli spende colonne
               per non dire niente. Resta ciò che non si deduce — a partire da
               `PgUp`/`PgDn`, che qui è l'UNICO modo di scorrere il testo proprio
@@ -277,7 +274,7 @@ export function DetailScreen({
           </Text>
         </Box>
       ) : null}
-      {/* T189 — nel modo DLV la lista prende il posto dei campi: stessa
+      {/* Nel modo DLV la lista prende il posto dei campi: stessa
           posizione, altezza propria (`dlvListRows` + la riga di stato). */}
       {dlv.active ? (
         <DlvArea
@@ -334,7 +331,7 @@ export function DetailScreen({
             />
             {spawnNote ? null : <Text dimColor>{NOTE_HINT}</Text>}
           </Text>
-          {/* T158 — la marca di priorità: non un parametro del comando come le
+          {/* La marca di priorità: non un parametro del comando come le
               quattro sopra, ma un attributo della conversazione che nasce. Sta in
               coda per questo, e la riga la dichiara con lo stesso glifo che poi
               comparirà nella sua riga di lista. */}

@@ -1,5 +1,3 @@
-// Blocco preview a piena larghezza sotto i due pane: mostra la task o la
-// conversazione selezionata a seconda del pane a fuoco.
 import { Box, Text } from 'ink';
 import { cutParts, wrapLines } from '../width.js';
 import { previewTextWidth, previewTitleParts } from '../layout.js';
@@ -20,15 +18,13 @@ import type { Session } from '../sessions.js';
 import type { LiveSession } from '../live-sessions.js';
 
 /**
- * T70 — blocco preview UNICO, a piena larghezza, sotto le due liste.
- *
- * Sostituisce i due pannelli che stavano in fondo a ciascun pane. Tre cose
- * cambiano insieme, e sono la ragione del blocco unico:
+ * Blocco preview UNICO, a piena larghezza, sotto le due liste. Tre ragioni
+ * per il blocco unico invece di un pannello in fondo a ciascun pane:
  *
  *  · **una cornice invece di due** — le righe di cornice (marginTop + 2 bordi)
- *    si pagavano due volte per mostrare due dettagli di cui se ne guarda uno;
- *  · **piena larghezza** — dentro un pane al 50% il testo aveva ~40 colonne, e
- *    una descrizione di task ci finiva spezzata in 4 righe di moncone;
+ *    si pagherebbero due volte per mostrare due dettagli di cui se ne guarda uno;
+ *  · **piena larghezza** — dentro un pane al 50% il testo avrebbe ~40 colonne, e
+ *    una descrizione di task ci finirebbe spezzata in 4 righe di moncone;
  *  · **segue il focus** — a sinistra la task, a destra la conversazione. Il
  *    contenuto è quello dell'oggetto su cui si sta agendo, non di entrambi.
  *
@@ -43,15 +39,15 @@ export type PreviewProps =
       firstLines: number;
       lastLines: number;
       columns: number;
-      /** T28 — id d'origine se la sessione è un ramo, altrimenti null. */
+      /** Id d'origine se la sessione è un ramo, altrimenti null. */
       origin: string | null;
-      /** T53 — nota umana; '' = nessuna. */
+      /** Nota umana; '' = nessuna. */
       note: string;
-      /** T62 — processo vivo che sta scrivendo questo transcript; null = chiuso. */
+      /** Processo vivo che sta scrivendo questo transcript; null = chiuso. */
       live: LiveSession | null;
-      /** T206 — turno headless in corso su questo transcript; null = nessuno. */
+      /** Turno headless in corso su questo transcript; null = nessuno. */
       headless: LiveSession | null;
-      /** T148 — modello selezionato per il prossimo resume/fork di questa riga. */
+      /** Modello selezionato per il prossimo resume/fork di questa riga. */
       resumeModel: ModelKind;
     };
 
@@ -83,12 +79,12 @@ export function PreviewPane(p: PreviewProps) {
   );
 }
 
-// T49 — corpo della preview sessione. Tutti i campi vengono dal parse già
+// Corpo della preview sessione. Tutti i campi vengono dal parse già
 // cached dell'adapter (mtime-keyed): non costa I/O al movimento di selezione.
 // Mostra "da dove parte, dove è arrivata": il primo prompt utente (`» `) e
 // l'ultima risposta del modello (`« `). L'anteprima del primo prompt compare
 // SOLO con un titolo custom — senza, il titolo È già il primo prompt e la riga
-// lo duplicherebbe (D4 preflight). Le righe rese non superano mai il riservato
+// lo duplicherebbe. Le righe rese non superano mai il riservato
 // dal budget (`firstLines`/`lastLines`); renderne meno è sicuro (frame più corto).
 export function SessionPreview({
   s,
@@ -122,7 +118,7 @@ export function SessionPreview({
   const width = previewTextWidth(columns) - PREVIEW_PREFIX_W;
   const first = s.customTitle && firstLines > 0 ? wrapLines(s.firstPrompt, width, firstLines) : [];
   const last = s.lastReply && lastLines > 0 ? wrapLines(s.lastReply, width, lastLines) : [];
-  // T148/P3 — l'alias del modello D'ORIGINE, per la sottolineatura (P5):
+  // L'alias del modello D'ORIGINE, per la sottolineatura:
   // `undefined` quando l'id non mappa su nessuna famiglia nota, cioè quando
   // non c'è una provenienza vera da dichiarare.
   const originAlias = modelAlias(s.model);
@@ -137,7 +133,7 @@ export function SessionPreview({
   );
   return (
     <>
-      {/* T53 — la nota va sulla riga del titolo, non su una propria: le righe
+      {/* La nota va sulla riga del titolo, non su una propria: le righe
           FISSE del blocco sono contate dal budget d'altezza (SESSION_DETAIL_FIXED)
           e una riga in più sforerebbe senza passare da `layoutBudget`. Qui il
           titolo resta INTERO anche con la nota — a differenza della lista, nel
@@ -150,8 +146,8 @@ export function SessionPreview({
       {/* La provenienza va IN CODA alla riga meta esistente, non su una riga
           propria: il budget d'altezza conta le righe fisse del blocco e una
           riga in più le sforerebbe senza passare da layoutBudget. */}
-      {/* T60 — il branch è sceso qui dalla riga di lista: era `master` su quasi
-          ogni riga, cioè 8 colonne × N che non distinguevano nulla. Nel
+      {/* Il branch sta qui e non nella riga di lista: lì sarebbe `master` su quasi
+          ogni riga, cioè 8 colonne × N che non distinguono nulla. Nel
           blocco costa 0 righe in più (la meta è già una riga fissa contata da
           SESSION_DETAIL_FIXED) e resta consultabile dove serve davvero. */}
       {/* Le due date sono quelle del transcript — primo prompt (`» `) e ultima
@@ -162,7 +158,7 @@ export function SessionPreview({
           umano, o senza ancora una risposta con testo). */}
       <Text dimColor wrap="truncate-end">
         {fmtSize(s.sizeBytes)} · {s.turns} turni · » {fmtDateTimeOr(s.firstPromptTs)} · « {fmtDateTimeOr(s.lastReplyTs)} · {s.gitBranch || '-'}
-        {/* T110 — l'id VERSIONATO, non la short della lista: è l'unica
+        {/* L'id VERSIONATO, non la short della lista: è l'unica
             superficie che può dire la generazione (`opus 5` contro `opus 6`),
             che i 3 caratteri cancellano per costruzione, ed è dove un id fuori
             catalogo si legge per intero invece che come `?`. In coda alla riga
@@ -171,7 +167,7 @@ export function SessionPreview({
             riga in più sfora il budget d'altezza senza passare da lì. */}
         {s.model ? ` · ${s.model}` : ''}
         {origin ? ` · ⑂ da ${origin.slice(0, 8)}` : ''}
-        {/* T62 — il pid va IN CODA alla riga meta, come la provenienza e per lo
+        {/* Il pid va IN CODA alla riga meta, come la provenienza e per lo
             stesso motivo (le righe fisse del blocco sono contate dal budget
             d'altezza). È l'unica coordinata che il deck non mostra da nessuna
             altra parte, e serve proprio quando la si vuole: attaccarsi al
@@ -184,12 +180,12 @@ export function SessionPreview({
           <Text color="magenta">{` · ${LIVE_HEADLESS} turno headless pid ${headless.pid} (${headless.state || '?'})`}</Text>
         ) : null}
       </Text>
-      {/* T148 — riga FISSA (SESSION_DETAIL_FIXED, ora 3): quale modello
+      {/* Riga FISSA (SESSION_DETAIL_FIXED): quale modello
           riceveranno `⏎` resume e `f` fork su questa riga. Stesso componente
-          `ChoiceRow` del detail (P7 preflight), `focused` false perché qui non
+          `ChoiceRow` del detail, `focused` false perché qui non
           c'è un cursore fra più righe — la riga stessa È il selettore, e `m`
           agisce su di lei da qualunque punto del pane sessioni. La
-          sottolineatura marca il modello D'ORIGINE (P5): assente quando
+          sottolineatura marca il modello D'ORIGINE: assente quando
           `originIndex` è `undefined`, cioè quando l'id non mappa su nessuna
           famiglia nota. */}
       <ChoiceRow
@@ -229,7 +225,6 @@ export function detailMetaOf(detail: TaskDetail) {
   return { meta, commit, metaLines: 1 + (meta ? 1 : 0) + (commit ? 1 : 0) };
 }
 
-/** Corpo della preview task: titolo, meta, descrizione wrappata, commit. */
 export function TaskPreview({
   detail,
   maxLines,

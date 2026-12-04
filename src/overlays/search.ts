@@ -1,4 +1,4 @@
-// Overlay RICERCA e READER (T52): stato, derivati e input nello stesso file.
+// Overlay RICERCA e READER: stato, derivati e input nello stesso file.
 //
 // I due lati stanno insieme perché sono la stessa cosa vista da due angoli — lo
 // stato descrive cosa il modale mostra, l'handler cosa lo cambia — e separarli
@@ -47,11 +47,11 @@ export interface SearchOverlayDeps {
 export function useSearchOverlay(deps: SearchOverlayDeps) {
   const { sessions, rows, columns, hasNote, setMode, setNote, onResume } = deps;
 
-  // T52 — stato del modale ricerca. VOLATILE per decisione (D4): vive in
+  // Stato del modale ricerca. VOLATILE: vive in
   // memoria, quindi riaprendo il modale ritrovi query e toggle come li avevi
   // lasciati, ma un riavvio del deck riporta ai default. Niente schema nuovo su
   // `deck-view.json` e nessuna scrittura implicita su disco — che
-  // contraddirebbe la regola T39 «il disco si tocca solo su `w`», qui non
+  // contraddirebbe la regola «il disco si tocca solo su `w`», qui non
   // trasportabile perché dentro il modale `w` è un carattere digitabile.
   const [hash, setHash] = useState('');
   const [query, setQuery] = useState('');
@@ -64,10 +64,9 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
   const [readerRow, setReaderRow] = useState<SearchRow | null>(null);
   const [readerTop, setReaderTop] = useState(0);
 
-  // T52 — ricerca EAGER: rigira a ogni carattere digitato, non su ⏎. È
+  // Ricerca EAGER: rigira a ogni carattere digitato, non su ⏎. È
   // sostenibile perché i corpi sono già in RAM dentro la cache mtime-keyed
-  // dell'adapter (D5): misurato su questo progetto, 0,8 ms sui soli corpi IA e
-  // ≤9 ms su tutti i tipi — sotto il tempo fra due battute. Il memo evita di
+  // dell'adapter, e la passata resta sotto il tempo fra due battute. Il memo evita di
   // rifarla sui re-render che non toccano né query né opzioni (il poll delle
   // sessioni ogni 1,5s è già filtrato dalla signature in `useSessions`).
   const result: SearchResult = useMemo(
@@ -79,7 +78,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
   const flat = hash.trim().length > 0;
   const searchRows = useMemo(() => buildRows(result, flat), [result, flat]);
 
-  // T52 — riga selezionata e, se è un'occorrenza, il suo corpo wrappato per
+  // Riga selezionata e, se è un'occorrenza, il suo corpo wrappato per
   // l'anteprima sotto la lista. Memoizzato per (testo, larghezza): navigando
   // con le frecce si ri-wrappa solo quando cambia davvero l'occorrenza.
   const selRow = useMemo(() => selectedRow(searchRows, selKey), [searchRows, selKey]);
@@ -89,7 +88,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
     [selRow, previewWidth],
   );
 
-  // T52 — corpo del messaggio aperto nel reader, wrappato UNA volta per (testo,
+  // Corpo del messaggio aperto nel reader, wrappato UNA volta per (testo,
   // larghezza). Senza memo ogni pressione di freccia rifarebbe l'a-capo di un
   // messaggio che nella coda lunga arriva a 150k char.
   const readerWidth = Math.max(20, (columns || 80) - 6);
@@ -101,7 +100,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
   const readerMaxTop = Math.max(0, readerLines.length - readerCap);
   const listCap = searchListCapacity(rows, hasNote);
 
-  // T52 — invariante di validità della selezione, più stretta che altrove: la
+  // Invariante di validità della selezione, più stretta che altrove: la
   // lista si RICOSTRUISCE a ogni carattere digitato, quindi la chiave
   // selezionata sparisce di continuo. Persa → prima riga, mai una posizione
   // ereditata (che qui punterebbe a un'altra conversazione, non a un'altra riga).
@@ -111,9 +110,9 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
     }
   }, [searchRows, selKey]);
 
-  // T52 — `⏎` contestuale al TIPO di riga: la lista ne mescola due e l'azione
+  // `⏎` contestuale al TIPO di riga: la lista ne mescola due e l'azione
   // giusta dipende da quale è selezionata. Riga sessione → resume, identico al
-  // `⏎` della lista sessioni (stessa funzione, T49). Riga occorrenza → reader.
+  // `⏎` della lista sessioni (stessa funzione). Riga occorrenza → reader.
   function submitRow() {
     const row = selectedRow(searchRows, selKey);
     if (!row) {
@@ -124,7 +123,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
       onResume(row);
       return;
     }
-    // D8 — il reader si apre POSIZIONATO sull'occorrenza, non in cima. Il 94%
+    // Il reader si apre POSIZIONATO sull'occorrenza, non in cima. Il 94%
     // dei messaggi entra in una schermata e la differenza non si vede; è sul 6%
     // lungo (p99 ≈ 88 righe, max ≈ 1547) che aprire in cima costringerebbe a
     // rifare a mano la ricerca appena fatta — cioè proprio il lavoro che questa
@@ -143,7 +142,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
     setReaderTop((t) => Math.max(0, Math.min(readerMaxTop, t + delta)));
   }
 
-  // T52 — toggle di tipo messaggio. Spegnerli tutti è uno stato lecito (lista
+  // Toggle di tipo messaggio. Spegnerli tutti è uno stato lecito (lista
   // vuota, nessun errore): è l'utente che ha chiuso ogni canale, non un guasto.
   function toggleKind(kind: BodyKind) {
     setOpts((o) => ({ ...o, kinds: { ...o.kinds, [kind]: !o.kinds[kind] } }));
@@ -177,8 +176,8 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
   //     + `congelat` finiva tutto quanto nel campo hash.
   //
   // Si spezza quindi il chunk SUL TAB applicando il cambio campo in mezzo: il
-  // risultato e' identico alla battitura lenta. Stessa lezione del modale sort
-  // (T39), che cicla sui caratteri del chunk invece di leggerlo intero.
+  // risultato e' identico alla battitura lenta. Stessa lezione del modale sort,
+  // che cicla sui caratteri del chunk invece di leggerlo intero.
   function typeIntoField(chunk: string) {
     setNote('');
     const parts = chunk.split('\t');
@@ -200,7 +199,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
   }
 
   // Handler del modo `reader`. Sta prima di quello della ricerca nel catalogo di
-  // `input-modes.ts`, ma la precedenza la porta ormai il modo: `mode` è un
+  // `input-modes.ts`, ma la precedenza la porta il modo: `mode` è un
   // valore solo, quindi i due non possono essere attivi insieme.
   function onReaderKey(input: string, key: Key) {
     if (key.escape) {
@@ -226,7 +225,7 @@ export function useSearchOverlay(deps: SearchOverlayDeps) {
     }
   }
 
-  // T52 — modale ricerca. I due campi di testo mangiano ogni lettera nuda:
+  // Modale ricerca. I due campi di testo mangiano ogni lettera nuda:
   // ogni comando che deve restare vivo MENTRE si digita passa da CTRL, dai
   // tasti freccia o da Tab. `esc` chiude il modale, non il deck.
   function onSearchKey(input: string, key: Key) {

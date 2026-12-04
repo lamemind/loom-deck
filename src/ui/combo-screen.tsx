@@ -1,4 +1,3 @@
-// T194 — il modale delle combo: le azioni generali in alto, le due colonne sotto.
 // Le righe arrivano già composte per la larghezza (`comboLines`), qui si colorano.
 import { Box, Text } from 'ink';
 import type { ComboLine, ComboSpan } from '../combo-catalog.js';

@@ -12,8 +12,8 @@
 // griglia dei filtri.
 //
 // `useTextModals` governa create, nota ed edit, cioè i tre campi di testo. Le
-// scritture che ne conseguono escono come callback (deroga T104: un hook di
-// overlay non esce dal deck).
+// scritture che ne conseguono escono come callback: un hook di
+// overlay non esce dal deck.
 import { useState } from 'react';
 import type { Key } from 'ink';
 import { caretAtEnd, fieldsKey, type FieldsCursor, type FieldsIO } from '../fields.js';
@@ -53,7 +53,7 @@ export function useViewModals({
   setMode: (m: Mode) => void;
   setNote: (s: string) => void;
 }) {
-  // T39 — fotografia della vista all'apertura di un modale: la lista si
+  // Fotografia della vista all'apertura di un modale: la lista si
   // aggiorna dal vivo, quindi `esc` deve poter ripristinare.
   const [backup, setBackup] = useState<ViewState | null>(null);
   const [filterCursor, setFilterCursor] = useState<FilterCursor>({ row: 0, col: 0 });
@@ -142,19 +142,17 @@ export function useTextModals({
   onCreate: (text: string) => void;
   onNote: (sid: string, text: string) => void;
   onEdit: (task: Task, draft: EditDraft) => void;
-  /** La bozza dell'edit seminata dai valori attuali della task. */
   editDraftFor: (task: Task) => EditDraft;
-  /** La nota già scritta su una conversazione, per precaricare il campo. */
   currentNote: (sid: string) => string;
 }) {
   const [draft, setDraft] = useState('');
-  // T53 — bozza della nota sulla conversazione selezionata. Si apre PRECARICATA
+  // Bozza della nota sulla conversazione selezionata. Si apre PRECARICATA
   // con la nota esistente: annotare due volte è quasi sempre correggere, non
   // riscrivere da zero, e un campo vuoto costringerebbe a ridigitare tutto per
   // cambiare una parola. Confermare il campo vuoto cancella la nota.
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSid, setNoteSid] = useState<string | null>(null);
-  // T41 — bozza dell'edit (null fuori dal modale) e posizione nell'area di
+  // Bozza dell'edit (null fuori dal modale) e posizione nell'area di
   // compilazione: riga in fuoco + caret dentro la riga di testo attiva.
   const [edit, setEdit] = useState<EditDraft | null>(null);
   const [editTask, setEditTask] = useState<Task | null>(null);
@@ -265,8 +263,8 @@ export function useTextModals({
       if (task && current) onEdit(task, current);
       return;
     }
-    // Tutto il resto è dell'area di compilazione, che è la STESSA del detail
-    // (T117): una grammatica sola, non due copie da tenere allineate a mano.
+    // Tutto il resto è dell'area di compilazione, che è la STESSA del detail:
+    // una grammatica sola, non due copie da tenere allineate a mano.
     fieldsKey(input, key, EDIT_FIELDS, editCursor, setEditCursor, editIO);
   }
 

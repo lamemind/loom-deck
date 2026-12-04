@@ -1,6 +1,5 @@
-// I due pane del deck — lista task e conversazioni — con i rispettivi header.
-// Sono presentazionali puri: ricevono la vista già selezionata e le larghezze
-// già calcolate, non li derivano. La resa dell'header (`HeaderLine`) sta in
+// I pane sono presentazionali puri: ricevono la vista già selezionata e le
+// larghezze già calcolate, non le derivano. La resa dell'header (`HeaderLine`) sta in
 // `ui/header-line.tsx`, che non importa questo file: la dipendenza va in un
 // verso solo, ed è verificabile a grep (`coding-standards` §Come si splitta un
 // file ricresciuto).
@@ -45,7 +44,7 @@ import type { Task } from '../tasks.js';
 import type { LiveSession } from '../live-sessions.js';
 
 /**
- * Header del pane task, tagliato QUI e non da Ink — stesso motivo del gemello
+ * Header del pane task, tagliato dal deck e non da Ink — stesso motivo del gemello
  * `SessionsHeader`, con una differenza di rischio: qui i segmenti sono tutti
  * ASCII più le frecce `↑↓` (larghe 1), quindi `cli-truncate` oggi darebbe la
  * riga giusta per caso. Il taglio resta del deck perché la correttezza non deve
@@ -56,12 +55,11 @@ import type { LiveSession } from '../live-sessions.js';
  * `truncate-end` taglia dalla coda, e `cutParts` conserva l'ordine: l'ultimo
  * segmento resta il primo a cedere il posto (`↑↓` in coda alle voci navigabili).
  *
- * T100 — la riga non è più informativa: le voci del catalogo sono SELEZIONABILI
- * con `tab`, e l'attiva si distingue in video inverso (D5 — costa 0 colonne e non
- * entra in gara con la semantica di colore già occupata). Le voci ci sono tutte
- * anche a 0 (D1): un catalogo che si accorcia sposta le voci sotto le dita.
- * L'ordine è vincolato — le navigabili PRIMA di `↑N`/`↓N`, che cadono per primi
- * su un terminale stretto — e la voce attiva ha la precedenza sul budget (D6).
+ * Le voci del catalogo sono SELEZIONABILI con `tab`, e l'attiva si distingue in
+ * video inverso. Le voci ci sono tutte anche a 0: un catalogo che si accorcia
+ * sposta le voci sotto le dita. L'ordine è vincolato — le navigabili PRIMA di
+ * `↑N`/`↓N`, che cadono per primi su un terminale stretto — e la voce attiva ha
+ * la precedenza sul budget.
  */
 export function TasksHeader({
   counts,
@@ -78,7 +76,7 @@ export function TasksHeader({
   focused: boolean;
   columns: number;
 }) {
-  // T21 — le parti e il loro taglio vengono da `pane-header.ts`, lo stesso
+  // Le parti e il loro taglio vengono da `pane-header.ts`, lo stesso
   // modulo da cui `frame.ts` ricava le colonne cliccabili: una fonte sola.
   const { parts, shown } = taskHeaderParts(counts, active, above, below, columns);
   return <HeaderLine parts={parts} shown={shown} focused={focused} />;
@@ -106,7 +104,7 @@ export function TasksPane({
 }: {
   /** Solo la finestra visibile, non la lista completa. */
   tasks: Task[];
-  /** T100 — i contatori delle tre voci del catalogo, misurati sulla vista di
+  /** I contatori delle tre voci del catalogo, misurati sulla vista di
    *  default: l'header è un selettore, non un riassunto di ciò che si vede. */
   counts: TaskViewCounts;
   activeView: TaskViewId;
@@ -117,9 +115,9 @@ export function TasksPane({
   /** Indice nella lista COMPLETA (0 = riga "tutte", 1 = riga spot). */
   selected: number;
   spotCount: number;
-  /** T59 — conversazioni totali del progetto (badge della riga "tutte"). */
+  /** Conversazioni totali del progetto (badge della riga "tutte"). */
   allCount: number;
-  /** T118 — larghezza della colonna id e di quella della coda (marker + numero
+  /** Larghezza della colonna id e di quella della coda (marker + numero
    *  di conversazioni), misurate sulla vista ATTIVA COMPLETA: `tasks` qui è la
    *  sola finestra, e derivarle da lei sposterebbe le colonne a ogni scroll.
    *  `tailW` include già il proprio gutter, così l'allineamento a destra lo
@@ -134,12 +132,12 @@ export function TasksPane({
   above: number;
   below: number;
   columns: number;
-  /** T124 — i tre lookup per-task della riga: conversazioni totali, rollup delle
+  /** I tre lookup per-task della riga: conversazioni totali, rollup delle
    *  vive, folder che `git rm` non svuoterebbe. Viaggiano insieme perché insieme
    *  li misura `taskColumns` e insieme li consuma `TaskRow`. */
   data: TaskRowData;
-  /** T67 — spina di blocco per id, misurata sulla stessa `paneTasks` di `idW`/
-   *  `tailW` (D3): il Tasks pane è l'unico consumer, la schermata di
+  /** Spina di blocco per id, misurata sulla stessa `paneTasks` di `idW`/
+   *  `tailW`: il Tasks pane è l'unico consumer, la schermata di
    *  assegnazione non la riceve (vedi `TaskRow`). */
   blockMark: ReadonlyMap<string, BlockMark>;
 }) {
@@ -161,15 +159,7 @@ export function TasksPane({
           Le task fuori finestra sono un secondo tipo di invisibile, distinto
           dalle filtrate: non sono escluse dalla vista, solo oltre il bordo del
           terminale. Il contatore ↑↓ sta nell'header perché una riga dedicata
-          costerebbe proprio la riga di lista che sta segnalando come mancante.
-
-          T61 — `archiviabili` va IN CODA e in dimColor, non accanto a
-          `nascoste`. Il colore: `yellow` su `nascoste` avverte che la vista è
-          distorta da un filtro, mentre le Done oltre soglia non alterano ciò
-          che stai guardando — sono informative, non urgenti. La posizione:
-          `truncate-end` taglia dalla fine, quindi l'ultimo segmento è il primo
-          a sparire su un terminale stretto, ed è giusto che a cedere il posto
-          sia questo e non i contatori della vista corrente. */}
+          costerebbe proprio la riga di lista che sta segnalando come mancante. */}
       <TasksHeader
         counts={counts}
         active={activeView}
@@ -185,7 +175,7 @@ export function TasksPane({
           bordo. Si sanifica PRIMA di misurare (invariante ①: `✔` largo 1 diventa
           `✅` largo 2, e chi taglia deve contare le colonne disegnate).
 
-          T251 — il sort mostrato è quello della vista attiva, non la chain
+          Il sort mostrato è quello della vista attiva, non la chain
           configurata: su `nascoste` e `archiviabili` le righe stanno per id↓, e
           scrivere la chain sopra una lista che la ignora direbbe un ordine che a
           schermo non c'è. */}
@@ -206,14 +196,13 @@ export function TasksPane({
           paneTextWidth(columns),
         )}
       </Text>
-      {/* T59 — riga meta "tutte" come PRIMA voce: ogni conversazione del
+      {/* Riga meta "tutte" come PRIMA voce: ogni conversazione del
           progetto, scoped e spot insieme. È l'unica vista da cui una sessione
           legata a una task è raggiungibile senza sapere a quale. */}
       <Text inverse={allSelected && focused} bold={allSelected && !focused} wrap="truncate-end">
         {allSelected ? CARET : CARET_OFF}
         ≡ tutte le sessioni{metaCount(allCount)}
       </Text>
-      {/* riga meta "spot": sessioni non legate ad alcuna task */}
       <Text inverse={spotSelected && focused} bold={spotSelected && !focused} wrap="truncate-end">
         {spotSelected ? CARET : CARET_OFF}
         ○ spot  sessioni libere{metaCount(spotCount)}
@@ -221,7 +210,7 @@ export function TasksPane({
       {loadError ? (
         <Text color="red" wrap="truncate-end">{loadError}</Text>
       ) : paneCount === 0 ? (
-        // T100/D1 — una voce a contatore 0 resta navigabile, e selezionarla dà
+        // Una voce a contatore 0 resta navigabile, e selezionarla dà
         // una lista vuota che DICE perché è vuota. Senza la nota il pane si
         // legge come rotto: le righe meta restano, le task no, e niente spiega
         // che è la vista scelta a non contenere nulla.
@@ -251,7 +240,7 @@ export function TasksPane({
 }
 
 /**
- * Header del pane sessioni, tagliato QUI e non da Ink.
+ * Header del pane sessioni, tagliato dal deck e non da Ink.
  *
  * `📌{pinnedCount}` è un glifo largo 2 in mezzo alla riga: con
  * `wrap="truncate-end"` il taglio passava da `cli-truncate`, che indicizza per
@@ -273,10 +262,10 @@ export function SessionsHeader({
   columns,
 }: {
   parentLabel: string;
-  /** T62 — le vive sono quelle delle righe MOSTRATE, contate sulla lista
+  /** Le vive sono quelle delle righe MOSTRATE, contate sulla lista
    *  assemblata e non sul registry: le vive di un altro parent non sono in
    *  questa lista, e un numero più grande di quello che si vede si legge come un
-   *  bug. T100 — «mostrate» = la vista di default, ferma sotto le frecce. */
+   *  bug. «Mostrate» = la vista di default, ferma sotto le frecce. */
   counts: SessionViewCounts;
   active: SessionViewId;
   above: number;
@@ -313,22 +302,22 @@ export function SessionsPane({
 }: {
   parentLabel: string;
   isSpot: boolean;
-  /** T59 — vista "tutte": la lista mescola scoped e spot, quindi il marker di
-   *  riga non può più venire dal parent (vedi il render sotto). */
+  /** Vista "tutte": la lista mescola scoped e spot, quindi il marker di
+   *  riga non può venire dal parent (vedi il render sotto). */
   isAll: boolean;
-  /** T59 — sessionId → taskId, letto dal sidecar. Serve SOLO alla vista "tutte",
+  /** sessionId → taskId, letto dal sidecar. Serve SOLO alla vista "tutte",
    *  l'unica dove l'appartenenza non è desumibile dal parent selezionato. */
   bindings: Map<string, string>;
-  /** T60 — larghezza della colonna task; 0 = colonna assente. T133 — la colonna
+  /** Larghezza della colonna task; 0 = colonna assente. La colonna
    *  esiste nella sola vista "tutte": altrove ogni riga condivide il binding
    *  dell'header, e ripeterlo N volte direbbe ciò che l'header dice una. */
   taskW: number;
-  /** T60 — larghezza della colonna data, ancorata al margine destro. */
+  /** Larghezza della colonna data, ancorata al margine destro. */
   ageW: number;
-  /** Solo la finestra visibile della lista, e della vista attiva (T100) — non
+  /** Solo la finestra visibile della lista, e della vista attiva — non
    *  necessariamente quella di default. */
   rows: SessionRow[];
-  /** T100 — contatori delle 4 voci del catalogo, tutti misurati sulla vista di
+  /** Contatori delle 4 voci del catalogo, tutti misurati sulla vista di
    *  default: l'header è un selettore e le sue cifre non si muovono navigando. */
   counts: SessionViewCounts;
   activeView: SessionViewId;
@@ -336,25 +325,25 @@ export function SessionsPane({
   paneCount: number;
   selectedId: string | undefined;
   focused: boolean;
-  /** T28 — sessionId → origine, per marcare i rami nella lista. */
+  /** sessionId → origine, per marcare i rami nella lista. */
   forkOf: Map<string, string>;
   /** Sessioni fuori finestra sopra / sotto. */
   above: number;
   below: number;
   columns: number;
-  /** T53 — sessionId → nota umana (solo le sessioni annotate). */
+  /** sessionId → nota umana (solo le sessioni annotate). */
   sessionNotes: Map<string, string>;
-  /** T158 — le conversazioni marcate prioritarie. Insieme e non mappa: il glifo
+  /** Le conversazioni marcate prioritarie. Insieme e non mappa: il glifo
    *  di riga è l'unico consumatore, e non ha bisogno di un valore. */
   sessionPriority: Set<string>;
   /** `name` del progetto: il prefisso che la nota fa sparire. */
   projectCore: string | null;
-  /** T62 — sessionId → processo vivo. Assente dalla mappa = conversazione
+  /** sessionId → processo vivo. Assente dalla mappa = conversazione
    *  chiusa (o aperta in un processo che non la sta più scrivendo, dopo un
    *  `/clear`: il flag dice «questo transcript è l'attivo di un processo vivo»,
    *  non «la tab esiste ancora»). */
   live: Map<string, LiveSession>;
-  /** T206 — sessionId → turno headless in corso (`claude -p`). Mai una chiave
+  /** sessionId → turno headless in corso (`claude -p`). Mai una chiave
    *  di `live`: una conversazione è o una tab viva, o un turno headless. */
   headless: ReadonlyMap<string, LiveSession>;
 }) {
@@ -376,10 +365,10 @@ export function SessionsPane({
         columns={columns}
       />
       {paneCount === 0 ? (
-        // T100 — la nota della vista di default resta quella storica, che nomina
-        // il PARENT (task, spot o tutte); le altre tre viste portano la propria,
-        // che nomina il sottoinsieme. Sono due vuoti diversi: «questo parent non
-        // ha conversazioni» e «questo sottoinsieme del parent è vuoto».
+        // La nota della vista di default nomina il PARENT (task, spot o tutte);
+        // le altre tre viste portano la propria, che nomina il sottoinsieme. Sono
+        // due vuoti diversi: «questo parent non ha conversazioni» e «questo
+        // sottoinsieme del parent è vuoto».
         <Text color="yellow" wrap="truncate-end">
           {cut(
             sessionView(activeView).empty ??
@@ -394,12 +383,12 @@ export function SessionsPane({
       ) : (
         rows.map((row) => {
           const sel = row.sessionId === selectedId;
-          // T50 — pin stale: transcript sparito, nessuna Session da mostrare.
-          // Riga navigabile e spinnabile (`p`), marcata, mai un crash. T133 D5 —
-          // compare nella sola vista `📌`, dove non ha accanto nessuna griglia da
+          // Pin stale: transcript sparito, nessuna Session da mostrare.
+          // Riga navigabile e spinnabile (`p`), marcata, mai un crash. Compare
+          // nella sola vista `📌`, dove non ha accanto nessuna griglia da
           // rispettare: resta testo libero.
           if (row.kind === 'stale') {
-            // T60 — anche qui la nota si taglia sul budget DERIVATO, non su un
+            // Anche qui la nota si taglia sul budget DERIVATO, non su un
             // 30 inchiodato: su un pane stretto quel valore fisso mandava la
             // riga oltre il bordo, e a ripararla arrivava `cli-truncate` (che
             // sfora di una colonna per emoji e mangia il bordo stesso).
@@ -430,7 +419,7 @@ export function SessionsPane({
                 <Text color="yellow">{WARN}</Text> pin stale{' '}
                 <Text dimColor>{row.sessionId.slice(0, SID_CHARS)}</Text>
                 {staleTask ? <Text color="green"> {staleTask}</Text> : null}
-                {/* T53 — su una riga stale la nota è l'UNICA cosa rimasta che
+                {/* Su una riga stale la nota è l'UNICA cosa rimasta che
                     dica cosa fosse quella conversazione: il transcript non c'è
                     più, quindi non esiste titolo né primo prompt da mostrare. */}
                 {staleNote ? <Text color="yellow"> {cut(staleNote, staleW)}</Text> : null}
@@ -439,10 +428,10 @@ export function SessionsPane({
           }
           const s = row.session;
           const isPinnedRow = row.pinned;
-          // T28 — un ramo eredita il titolo dell'origine: senza marcatore le due
+          // Un ramo eredita il titolo dell'origine: senza marcatore le due
           // righe sarebbero identiche a occhio.
           const forked = forkOf.has(s.sessionId);
-          // T59 D2 — nella vista "tutte" il marker è PER-SESSIONE (binding letto
+          // Nella vista "tutte" il marker è PER-SESSIONE (binding letto
           // dal sidecar) e non deciso dal parent: la lista mescola scoped e spot,
           // quindi un marker uniforme mentirebbe su metà delle righe. E il solo
           // glifo direbbe *che* la conversazione è legata senza dire *a cosa* —
@@ -451,21 +440,19 @@ export function SessionsPane({
           // task accanto, che esiste solo in questa vista.
           const bound = bindings.get(s.sessionId) ?? null;
           const linked = isAll ? Boolean(bound) : !isSpot;
-          // T62 — liveness e binding sono ORTOGONALI: la cella marker dice a chi
+          // Liveness e binding sono ORTOGONALI: la cella marker dice a chi
           // appartiene la conversazione (pin/task/spot), questa dice se è aperta
           // adesso. Farle condividere una cella perderebbe una delle due.
           const liveEntry = live.get(s.sessionId);
-          // T206 — un turno headless in corso ha la sua resa nella stessa
+          // Un turno headless in corso ha la sua resa nella stessa
           // colonna: `◐` magenta, id in grassetto come una viva.
           const cell = liveCell(liveEntry, headless.has(s.sessionId));
           const running = cell.color !== undefined;
-          // T133 D10 — la colonna vive nella sola vista "tutte". Il ramo sulle
-          // pinnate esisteva perché una pinnata stava in lista anche sotto un
-          // parent che non era il suo; ora ogni riga è figlia del parent
-          // selezionato, quindi l'header parla già per tutte e la cella
+          // La colonna vive nella sola vista "tutte": altrove ogni riga è figlia
+          // del parent selezionato, quindi l'header parla già per tutte e la cella
           // ripeterebbe N volte ciò che è scritto una riga sopra.
           const taskCell = isAll ? (bound ?? TASK_EMPTY) : '';
-          // T60 — colonne VERE: ogni cella fissa è larga esattamente quanto
+          // Colonne VERE: ogni cella fissa è larga esattamente quanto
           // dichiara, riempita di spazi con `pad` (che misura in colonne, non in
           // caratteri). Il marker va portato a 2 anche quando è `○`, largo 1:
           // era lui a far slittare a sinistra di una colonna tutta la riga di
@@ -486,21 +473,21 @@ export function SessionsPane({
               (2 /* caret */ +
                 2 /* marker */ +
                 1 /* gutter */ +
-                1 /* T62 · colonna liveness */ +
+                1 /* colonna liveness */ +
                 SID_CHARS +
                 1 /* gutter */ +
-                MODEL_W /* T110 · colonna modello */ +
+                MODEL_W /* colonna modello */ +
                 1 /* gutter */ +
                 (taskW > 0 ? taskW + 1 : 0) +
                 1 /* gutter prima della data */ +
                 ageW),
           );
-          // T28 — `⑂` sta DENTRO la cella titolo, non in una colonna sua: una
+          // `⑂` sta DENTRO la cella titolo, non in una colonna sua: una
           // colonna dedicata costerebbe 2 spazi vuoti su ogni riga non-fork, e
           // metterlo fuori cella sposterebbe il bordo del titolo solo sui rami —
           // cioè rimetterebbe lo slittamento che le colonne tolgono.
           const forkMark = forked ? '⑂ ' : '';
-          // T158 · P7 — 🚨 entra nella stessa cella e per la stessa ragione,
+          // 🚨 entra nella stessa cella e per la stessa ragione,
           // davanti al segno di fork. NON nella cella di appartenenza (📌/🔗/○):
           // lì un solo glifo ha diritto di stare, e la priorità coprirebbe il pin
           // sulle righe che sono pinnate e prioritarie insieme. La cella titolo
@@ -512,7 +499,7 @@ export function SessionsPane({
           const priorityMark = sessionPriority.has(s.sessionId) ? '🚨 ' : '';
           const marks = priorityMark + forkMark;
           const inner = Math.max(0, titleW - termWidth(marks));
-          // T60 — il testo arriva già ripulito di ciò che le colonne accanto
+          // Il testo arriva già ripulito di ciò che le colonne accanto
           // dicono già (progetto e task id): senza, la cella conterrebbe
           // `🧵 loom-works · T59` accanto a una colonna che dice `T59`.
           const label = rowLabel(
@@ -538,12 +525,12 @@ export function SessionsPane({
               <Text color={cell.color ?? 'cyan'} bold={running}>
                 {s.sessionId.slice(0, SID_CHARS)}
               </Text>{' '}
-              {/* T110 — sempre accesa, in ogni vista: il modello non è scritto
-                  da nessun'altra parte dello schermo, quindi non ha una vista
-                  in cui sarebbe ridondante (la colonna task invece si spegne
-                  dove l'header del pane dice già l'appartenenza). Larghezza
-                  costante e cella riempita anche quando vuota, o le righe senza
-                  valore sposterebbero a sinistra tutto ciò che segue. */}
+              {/* La colonna modello è sempre accesa, in ogni vista: il modello
+                  non è scritto da nessun'altra parte dello schermo, quindi non
+                  ha una vista in cui sarebbe ridondante (la colonna task invece
+                  si spegne dove l'header del pane dice già l'appartenenza).
+                  Larghezza costante e cella riempita anche quando vuota, o le
+                  righe senza valore sposterebbero a sinistra tutto ciò che segue. */}
               <Text dimColor={!s.model}>{pad(modelShort(s.model), MODEL_W)}</Text>{' '}
               {taskW > 0 ? (
                 <>

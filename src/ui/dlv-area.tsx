@@ -1,4 +1,4 @@
-// T189 — la lista dei DLV nel detail della task, al posto dell'area di
+// La lista dei DLV nel detail della task, al posto dell'area di
 // compilazione quando il modo DLV è attivo.
 import { Box, Text } from 'ink';
 import { cut, cutParts, pad } from '../width.js';
@@ -14,7 +14,6 @@ function plain(text: string): string {
   return parseMarkdown(text).text;
 }
 
-/** Un pezzo della riga di stato, con la propria resa. */
 interface Segment {
   text: string;
   color?: string;

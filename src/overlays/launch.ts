@@ -1,22 +1,22 @@
-// T168 — la PAGINA DELLE VOCI LAUNCH (`^L`) e il motore che le lancia:
+// La PAGINA DELLE VOCI LAUNCH (`^L`) e il motore che le lancia:
 // startup, scadenza, esito, guardia, notifica.
 //
 // Non è solo un overlay: lo stato che
 // tiene — quale voce gira, com'è finita l'ultima — si legge in testata a
-// schermata chiusa (🔄 / 🚨, P23), e la pagina è una delle sue superfici. Qui
+// schermata chiusa (🔄 / 🚨), e la pagina è una delle sue superfici. Qui
 // vivono anche startup e scadenza, perché è l'unico posto che conosce i record
 // di esito: un lancio automatico e uno da tasto passano dalla stessa funzione,
 // e un secondo motore in `hooks.ts` divergerebbe al primo attributo aggiunto.
 //
-// La pagina (P20): due righe per voce, tutte le voci del progetto, non solo
+// La pagina: due righe per voce, tutte le voci del progetto, non solo
 // quelle con esito. `⏎` lancia, `l` apre il log del giro che la riga mostra come
-// esito (T258: dopo un tentativo senza esito, `tab` nel log passa al tentativo),
+// esito (dopo un tentativo senza esito, `tab` nel log passa al tentativo),
 // `tab` scorre gli input della voce selezionata, spazio e `←→` alternano, `w`
-// scrive gli attributi nel file di progetto (P21). La BOZZA vive in memoria fino a `w`, come nella pagina di
+// scrive gli attributi nel file di progetto. La BOZZA vive in memoria fino a `w`, come nella pagina di
 // spawn: il file è committato, e scriverci a ogni tasto sporcherebbe il working
 // tree per una prova.
 //
-// T266 — fra le voci può esserci il giro della potatura, che il deck costruisce
+// Fra le voci può esserci il giro della potatura, che il deck costruisce
 // (`purge-round.ts`, `builtin: 'purge'`): passa da `launch` come le altre, con
 // una guardia davanti (`guard`). Un giro che la guardia salta non scrive niente
 // sul disco, e la pagina ne mostra il motivo accanto all'esito fino al giro dopo.
@@ -66,7 +66,7 @@ export const LAUNCH_FIELDS: readonly LaunchField[] = ['header', 'capture', 'star
 export type { LaunchIndicator };
 
 /** Il log aperto da `l`: il testo, il file da cui viene e il record del giro
- *  com'era all'apertura (T258). */
+ *  com'era all'apertura. */
 export interface LaunchLogView {
   entry: LaunchEntry;
   record: LaunchRecord | null;
@@ -89,12 +89,11 @@ export interface LaunchPageDeps {
   hasNote: boolean;
   setMode: (m: Mode) => void;
   setNote: (s: string) => void;
-  /** T266 — perché la voce adesso non parte, o `null`. Si consulta subito prima
+  /** Perché la voce adesso non parte, o `null`. Si consulta subito prima
    *  del lancio di una voce con esito o scadenza, da qualunque origine. */
   guard?: (entry: LaunchEntry) => string | null;
 }
 
-/** Un giro che la guardia ha saltato: quando e perché. */
 export interface LaunchSkip {
   at: number;
   reason: string;
@@ -128,7 +127,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
   // vedono dal disco, al tick.
   const children = useRef(new Map<string, ChildProcess>());
   // L'exit dell'ultimo giro VERO prima di questo, per la notifica al cambio di
-  // codice (`launchNotifies`): un giro senza esito in mezzo non lo sposta (T190).
+  // codice (`launchNotifies`): un giro senza esito in mezzo non lo sposta.
   const prevExit = useRef(new Map<string, number | null>());
   // Lo startup corre una volta per vita del deck, non a ogni ricarica delle
   // voci: dopo `w` l'effect riparte, e un secondo startup rilancerebbe il pull.
@@ -149,7 +148,6 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     setNote(`⚠ ${digits.warnings[0]}`);
   }, [digits, setNote]);
 
-  /** Rilegge da disco i record delle voci tracciate, fondendo gli exit arrivati. */
   const refresh = useCallback((): Map<string, LaunchRecord | null> => {
     const next = new Map<string, LaunchRecord | null>();
     for (const e of entries) {
@@ -163,7 +161,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     const exit = rec.exit ?? 1;
     const prev = prevExit.current.get(entry.slug ?? '') ?? null;
     if (!launchNotifies(prev, exit, origin)) return;
-    // T266 — il giro della potatura nomina le task rimaste: un exit 3 o 4 è una
+    // Il giro della potatura nomina le task rimaste: un exit 3 o 4 è una
     // decisione da prendere, non un comando fallito.
     const body =
       entry.builtin === 'purge' && entry.slug
@@ -175,9 +173,9 @@ export function useLaunchPage(deps: LaunchPageDeps) {
   }
 
   /**
-   * Il lancio, da qualunque origine. Una voce senza esito né scadenza resta il
-   * launcher di sempre (`runLaunch`); le altre passano dal record su disco, con
-   * la guardia davanti (P4).
+   * Il lancio, da qualunque origine. Una voce senza esito né scadenza è un
+   * launcher semplice (`runLaunch`); le altre passano dal record su disco, con
+   * la guardia davanti.
    */
   function launch(entry: LaunchEntry, origin: LaunchOrigin, keyLabel: string) {
     if (!launchEnabled(entry)) {
@@ -185,7 +183,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
       return;
     }
     if (refuse('launch', keyLabel, setNote)) return;
-    // T179 — la voce senza il comando di questa piattaforma: la cifra lo dice,
+    // La voce senza il comando di questa piattaforma: la cifra lo dice,
     // startup e scadenza la saltano in silenzio (la nota l'ha già data il
     // mount, una volta sola).
     const command = launchCommand(entry);
@@ -242,7 +240,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
       const settled = settleLaunchRecord(cwd, slug);
       setRecords((m) => new Map(m).set(slug, settled));
       if (!settled) return;
-      // T190 — un giro senza esito non notifica mai, nemmeno a tasto: l'unica
+      // Un giro senza esito non notifica mai, nemmeno a tasto: l'unica
       // traccia è la pagina `^L`, più questa nota quando l'ha chiesto l'utente.
       if (isNoOutcome(settled.exit, entry.noOutcome)) {
         if (origin === 'tasto') setNote(`${entry.label}: exit ${settled.exit}, nessun esito · ^L`);
@@ -270,8 +268,8 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     startedOnce.current = true;
     refresh();
     if (first) {
-      // T179 — le voci che startup o scadenza lancerebbero, ma che qui non
-      // hanno comando: una nota sola le nomina tutte, al mount (P4 preflight).
+      // Le voci che startup o scadenza lancerebbero, ma che qui non
+      // hanno comando: una nota sola le nomina tutte, al mount.
       const skipped = entries.filter((e) => launchEnabled(e) && (e.startup || e.intervalMs) && launchCommand(e) === null);
       if (skipped.length > 0) {
         setNote(`⚠ startup/every → ${skipped.map((e) => e.label).join(', ')} ${launchOffReason()}`);
@@ -283,24 +281,22 @@ export function useLaunchPage(deps: LaunchPageDeps) {
       const recs = refresh();
       for (const e of entries) {
         if (!launchEnabled(e) || !e.intervalMs || !e.slug) continue;
-        // Un giro senza esito non sposta la scadenza (T190): si misura
+        // Un giro senza esito non sposta la scadenza: si misura
         // dall'ultimo giro vero, e una voce già dovuta riparte al tick dopo.
         const truth = lastTrueRecord(recs.get(e.slug) ?? null, e.noOutcome);
         if (launchDue(truth, e.intervalMs, now)) launch(e, 'every', 'every');
       }
     };
-    // Una scadenza già passata al mount scatta adesso, non fra un tick: è il
-    // «primo momento utile» di P24.
+    // Una scadenza già passata al mount scatta adesso, non fra un tick.
     tick();
     const id = setInterval(tick, LAUNCH_TICK_MS);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, available]);
 
-  // ── La testata ────────────────────────────────────────────────────────────
   const indicator = useMemo<LaunchIndicator | null>(() => launchIndicatorOf(entries, records), [entries, records]);
 
-  // T266 — accanto all'esito, ciò che il record non dice: il giro saltato dalla
+  // Accanto all'esito, ciò che il record non dice: il giro saltato dalla
   // guardia, e le task che la potatura ha lasciato, lette dal log del giro.
   const asides = useMemo<ReadonlyMap<string, string>>(() => {
     const out = new Map<string, string>();
@@ -319,7 +315,6 @@ export function useLaunchPage(deps: LaunchPageDeps) {
     return out;
   }, [cwd, entries, records, skips]);
 
-  // ── La pagina ─────────────────────────────────────────────────────────────
   const open = draft !== null;
   const table = draft ?? entries;
   const capacity = launchListCapacity(rows, hasNote);
@@ -352,7 +347,7 @@ export function useLaunchPage(deps: LaunchPageDeps) {
   }
 
   function update(patch: Partial<LaunchEntry>) {
-    // T266 — la voce del giro non sta nel file: la regola `purgeDays`, e una
+    // La voce del giro non sta nel file: la regola `purgeDays`, e una
     // bozza cambiata qui non si potrebbe scrivere.
     const e = table[sel];
     if (e?.builtin) {

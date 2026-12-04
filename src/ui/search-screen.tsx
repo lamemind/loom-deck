@@ -1,4 +1,4 @@
-// Schermate SOSTITUTIVE della ricerca full-text (T52): lista delle occorrenze
+// Schermate SOSTITUTIVE della ricerca full-text: lista delle occorrenze
 // e reader del messaggio aperto. Prendono l'intero frame — il budget dei due
 // pane non viene nemmeno calcolato.
 import { Box, Text } from 'ink';
@@ -10,7 +10,7 @@ import { conversationLabel, searchExcerptWidth, searchTitleWidth } from '../layo
 import { CARET, CARET_OFF, WARN, fmtDateTime } from '../glyphs.js';
 import type { BodyKind } from '../sessions.js';
 
-// T52 — marcatore compatto del tipo di corpo sulla riga-occorrenza. Due
+// Marcatore compatto del tipo di corpo sulla riga-occorrenza. Due
 // caratteri ASCII e non un'emoji: con più toggle accesi la colonna deve
 // allinearsi, e i glifi BMP larghi 2 sono proprio la classe che Ink e il
 // terminale misurano diversamente (vedi width.ts).
@@ -19,10 +19,7 @@ export const KIND_TAG: Record<BodyKind, string> = { ai: 'ai', tool: 'tl', human:
 export const KIND_COLOR: Record<BodyKind, string> = { ai: 'cyan', tool: 'gray', human: 'green' };
 
 /**
- * Riga di toggle del modale ricerca.
- *
- * La mappa tasto→significato è SEMPRE a schermo: `^R` da solo è opaco quanto lo
- * era il range `1-9` delle launch prima di T43.
+ * La mappa tasto→significato è SEMPRE a schermo: `^R` da solo è opaco.
  *
  * Lo stato acceso/spento passa da `[x]`/`[ ]`, non dal solo colore — stessa
  * convenzione del modale filtri. Il colore è ridondanza, non l'informazione: su
@@ -95,15 +92,6 @@ export function SearchListHeader({
   );
 }
 
-/**
- * Schermata di ricerca full-text (T52).
- *
- * Due campi + toggle + lista di occorrenze. Con l'hash vuoto la lista è
- * raggruppata per conversazione: la riga-gruppo NON ripete il nome del progetto
- * (D3: sono tutte dello stesso progetto, sarebbe una colonna costante) e usa lo
- * spazio per ciò che distingue davvero una conversazione — hash, task legata,
- * titolo, data.
- */
 /** Anteprima dell'occorrenza selezionata, già finestrata dal chiamante. */
 export interface SearchPreview {
   hit: Hit;
@@ -115,6 +103,12 @@ export interface SearchPreview {
   ts: number;
 }
 
+/**
+ * Con l'hash vuoto la lista è raggruppata per conversazione: la riga-gruppo NON
+ * ripete il nome del progetto (sono tutte dello stesso progetto, sarebbe una
+ * colonna costante) e usa lo spazio per ciò che distingue davvero una
+ * conversazione — hash, task legata, titolo, data.
+ */
 export function SearchScreen({
   preview,
   hash,
@@ -152,7 +146,7 @@ export function SearchScreen({
   capacity: number;
   bindings: Map<string, string>;
   pinned: Map<string, number>;
-  /** T53 — sessionId → nota umana (solo le sessioni annotate). */
+  /** sessionId → nota umana (solo le sessioni annotate). */
   sessionNotes: Map<string, string>;
   /** `name` del progetto: prefisso da togliere ai titoli di tab. */
   projectCore: string | null;
@@ -191,10 +185,9 @@ export function SearchScreen({
             const bound = bindings.get(s.sessionId);
             const rowNote = sessionNotes.get(s.sessionId);
             const noteShown = rowNote ? cut(rowNote, 24) : '';
-            // `+1` = lo spazio che separa la nota dall'etichetta (T150 — niente
-            // più caporali « » a decorarla). Il pavimento non è cosmetico:
-            // senza, un terminale stretto manda l'argomento di `cut` sotto
-            // zero, cioè un budget negativo. La nota si misura con
+            // `+1` = lo spazio che separa la nota dall'etichetta. Il pavimento non
+            // è cosmetico: senza, un terminale stretto manda l'argomento di `cut`
+            // sotto zero, cioè un budget negativo. La nota si misura con
             // `termWidth`, non con `.length`: contiene testo umano, emoji
             // compresi.
             const restWidth = Math.max(
@@ -209,7 +202,7 @@ export function SearchScreen({
                 <Text dimColor> · </Text>
                 {bound ?? <Text dimColor>spot</Text>}
                 <Text dimColor> · </Text>
-                {/* T53 — la nota precede l'etichetta derivata: se l'hai scritta
+                {/* La nota precede l'etichetta derivata: se l'hai scritta
                     è perché è il nome con cui riconosci quella conversazione, e
                     non ritrovarla qui col nome che ha in lista sarebbe il
                     difetto peggiore proprio dentro la ricerca. */}
@@ -246,10 +239,8 @@ export function SearchScreen({
 }
 
 /**
- * Anteprima dell'occorrenza selezionata, sotto la lista.
- *
- * Riempie le righe che la lista non usa: con pochi risultati il terminale
- * resterebbe vuoto per tre quarti, e il contesto attorno al match è proprio
+ * L'anteprima riempie le righe che la lista non usa: con pochi risultati il
+ * terminale resterebbe vuoto per tre quarti, e il contesto attorno al match è proprio
  * ciò che serve per decidere se è l'occorrenza giusta. Nel caso comune evita
  * del tutto di aprire il reader.
  *
@@ -275,8 +266,6 @@ export function SearchPreviewPane({ p }: { p: SearchPreview }) {
 }
 
 /**
- * Reader fullscreen (T52 · D8).
- *
  * Mostra il messaggio INTERO che contiene l'occorrenza, aperto già posizionato
  * sul match e con il match evidenziato. È un `mode` a sé, catturato prima del
  * ramo `search`: il modale ricerca resta montato sotto e su `esc` si ritrova
@@ -323,11 +312,12 @@ export function ReaderScreen({
 }
 
 /** Una riga con le porzioni di match evidenziate. Gli offset sono quelli del
- *  testo sorgente, quindi un match a cavallo dell'a-capo si colora su entrambe
- *  le righe senza casi speciali — entrambe intersecano il suo intervallo.
+ *  testo intero, prima del wrap, quindi un match a cavallo dell'a-capo si
+ *  colora su entrambe le righe senza casi speciali — entrambe intersecano il
+ *  suo intervallo.
  *
- *  Regge N occorrenze perché il detail (T91) ne mostra tutte quelle visibili; il
- *  reader (T52) ne passa una sola, che è il caso degenere dello stesso taglio. */
+ *  Regge N occorrenze perché il detail ne mostra tutte quelle visibili; il
+ *  reader ne passa una sola, che è il caso degenere dello stesso taglio. */
 export function ReaderLine({
   line,
   occ,
