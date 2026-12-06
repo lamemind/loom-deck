@@ -22,7 +22,7 @@
 // su cartelle temporanee.
 import { readFileSync } from 'node:fs';
 import { configFilePath, docsRootName } from './config.js';
-import { planSpawnRequest, orchestratorRefusal } from './endpoint-spawn.js';
+import { planSpawnRequest, resolveOrchestrator } from './endpoint-spawn.js';
 import { claudeEnv } from './git-bash.js';
 import { modelAlias } from './glyphs.js';
 import {
@@ -51,7 +51,8 @@ import { bindSession, dropEnv, INHERITED_SESSION_ENV, type SessionBinding } from
 import { isHelpRequest, isUsageError, parseTabArgs } from './tab-args.js';
 import { composeTab, permissionMode, type TabPlan } from './tab-compose.js';
 import { appendNote, appendOrchestrator, appendSessionMeta, appendTaskBinding, loadSessionIndex } from './task-index.js';
-import { loadTaskFileText, loadTasks, resolveTasksDir, resolveTasksPath } from './tasks.js';
+import { perimeterRootAt, taskLookupAt } from './perimeter-root.js';
+import { resolveTasksDir, resolveTasksPath } from './tasks.js';
 
 /**
  * Tutto ciò che il turno NON eredita da chi lo lancia.
@@ -321,6 +322,7 @@ export async function openHeadless(
   const plan = planSpawnRequest(req, {
     ...taskLookup(ctx),
     defaults: (kind, id) => resolveSpawnId(kind, overrides, ctx.catalog, taskHoles(ctx.tasksDir, id)),
+    perimeterAt: (perimeterRoot) => perimeterRootAt(perimeterRoot, root),
   }, 'headless');
   if (!plan.ok) return plan;
   if (!plan.prompt) return { ok: false, reason: `l'azione ${plan.kind} non ha prompt (override di progetto?)` };
@@ -344,7 +346,9 @@ export async function openHeadless(
   // prima che il transcript ne nomini uno. Il sidecar riceve anche l'orchestrator
   // che apre il turno, come in uno spawn dall'endpoint.
   appendTaskBinding(root, sessionId, req.task);
-  if (plan.orchestrator) appendOrchestrator(root, sessionId, plan.orchestrator.orchestrator, plan.orchestrator.session);
+  if (plan.orchestrator) {
+    appendOrchestrator(root, sessionId, plan.orchestrator.orchestrator, plan.orchestrator.session, plan.orchestrator.root);
+  }
   if (plan.note) appendNote(root, sessionId, plan.note);
   appendSessionMeta(root, sessionId, { model: plan.model });
 
@@ -361,6 +365,7 @@ export async function openHeadless(
       turn: 1,
       prompt: clip(prompt),
       ...orchestratorField(tab),
+      ...(plan.orchestrator?.root ? { orchestratorRoot: plan.orchestrator.root } : {}),
     },
     headlessArgs(tab.claudeArgs, prompt),
     headlessEnv(io.env, { task: req.task, orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR ?? null }, io.platform),
@@ -372,16 +377,7 @@ export async function openHeadless(
 /** Le due letture della lista task che servono a un piano e a un orchestrator
  *  dichiarato: la riga in `tasks.md` e il task file. */
 function taskLookup(ctx: ProjectContext) {
-  return {
-    taskExists: (id: string) => {
-      try {
-        return loadTasks(ctx.tasksPath).some((t) => t.id === id);
-      } catch {
-        return false;
-      }
-    },
-    taskText: (id: string) => loadTaskFileText(ctx.tasksDir, id),
-  };
+  return taskLookupAt(ctx.tasksPath, ctx.tasksDir);
 }
 
 /** L'orchestrator del turno nello stato su disco, come `LOOM_ORCHESTRATOR` l'ha
@@ -423,7 +419,9 @@ function describeProcess(p: SessionProcess): string {
  * (`reply --orchestrator`): ogni turno è un processo nuovo, `SessionStart` scatta a
  * ogni `--resume`, e senza l'orchestrator il turno nascerebbe senza `LOOM_ORCHESTRATOR` —
  * senza la riga dell'organigramma. Non si rilegge dal sidecar,
- * e non si scrive nel sidecar: la provenienza è dello spawn.
+ * e non si scrive nel sidecar: la provenienza è dello spawn. Con
+ * `orchestratorRoot` l'orchestrator è di un altro repo, e il turno riceve
+ * l'identità `<id>·T<n>`, come all'apertura.
  */
 export async function replyHeadless(
   ref: string,
@@ -432,6 +430,7 @@ export async function replyHeadless(
   io: HeadlessIo,
   modelOverride?: ModelKind,
   orchestrator?: string,
+  orchestratorRoot?: string,
 ): Promise<TurnReply> {
   if (!message.trim()) return { ok: false, reason: 'messaggio vuoto' };
   const prefix = normalizeSession(ref) ?? '';
@@ -454,9 +453,14 @@ export async function replyHeadless(
   }
 
   const ctx = projectContext(root, io);
+  let identity: { orchestrator: string; root?: string } | null = null;
   if (orchestrator) {
-    const bad = orchestratorRefusal(orchestrator, taskLookup(ctx));
-    if (bad) return { ok: false, reason: bad };
+    const resolved = resolveOrchestrator(orchestrator, orchestratorRoot, {
+      ...taskLookup(ctx),
+      perimeterAt: (perimeterRoot) => perimeterRootAt(perimeterRoot, root),
+    });
+    if ('reason' in resolved) return { ok: false, reason: resolved.reason };
+    identity = resolved;
   }
   const index = loadSessionIndex(root);
   const task = index.bindings.get(sessionId) || null;
@@ -473,7 +477,7 @@ export async function replyHeadless(
     prev?.model ??
     MODEL_DEFAULT;
 
-  const tab = compose(resumeArgs(task, sessionId, model, note, orchestrator), ctx, io);
+  const tab = compose(resumeArgs(task, sessionId, model, note, identity?.orchestrator), ctx, io);
   const state = await launchTurn(
     root,
     io,
@@ -487,6 +491,7 @@ export async function replyHeadless(
       turn: (prev?.turn ?? 0) + 1,
       prompt: clip(message),
       ...orchestratorField(tab),
+      ...(identity?.root ? { orchestratorRoot: identity.root } : {}),
     },
     headlessArgs(tab.claudeArgs, message),
     headlessEnv(io.env, { task, orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR ?? null }, io.platform),

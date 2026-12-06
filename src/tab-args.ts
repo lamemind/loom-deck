@@ -20,6 +20,7 @@
 // i messaggi sono fissati parola per parola: il gate di parità
 // su Linux (`test/deck-run.test.ts`) li asserisce sullo stderr.
 import type { PromptKind } from './spawn-catalog.js';
+import { ORCHESTRATOR_RE } from './tasks.js';
 
 /** I kind accettati da `--prompt-kind`. Enum e non stringa libera: un kind è un
  *  simbolo interno del deck, e uno fuori elenco è un errore del chiamante. */
@@ -127,7 +128,8 @@ export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <k
   --new-window   apre una FINESTRA nuova invece di una tab nella finestra
                  attiva. Per chi chiama da fuori dalla finestra del progetto
 
-  --orchestrator id del perimetro orchestrabile dell'orchestrator che apre la conversazione (T<numero>):
+  --orchestrator id del perimetro orchestrabile dell'orchestrator che apre la conversazione (T<numero>,
+                 <id>·T<numero> per un perimetro di un altro repo):
                  esportato come LOOM_ORCHESTRATOR. Ignorato con --prompt-kind orchestrator,
                  perché la conversazione è a sua volta un orchestrator`;
 
@@ -233,11 +235,12 @@ export function parseTabArgs(argv: readonly string[]): TabRequest | UsageError |
       '--prompt-kind richiede una task: una sessione --no-task non ha prompt iniziale',
     );
   }
-  // L'orchestrator è un id di task: il valore entra nella riga in-tab e
-  // nell'env di ogni processo della sessione, e un testo libero lì sarebbe una
-  // riga dell'organigramma che nomina qualunque cosa.
-  if (req.orchestrator && !/^T\d+$/.test(req.orchestrator)) {
-    return usageError(`--orchestrator: perimetro orchestrabile non valido: '${req.orchestrator}' (forma T<numero>)`);
+  // L'orchestrator è un id di task, `<id>·T<n>` nel repo di un membro di un
+  // altro repo: il valore entra nella riga in-tab e nell'env di ogni processo
+  // della sessione, e un testo libero lì sarebbe una riga dell'organigramma che
+  // nomina qualunque cosa.
+  if (req.orchestrator && !ORCHESTRATOR_RE.test(req.orchestrator)) {
+    return usageError(`--orchestrator: perimetro orchestrabile non valido: '${req.orchestrator}' (forma T<numero> o <id>·T<numero>)`);
   }
   // Un orchestrator apre conversazioni sui membri del suo perimetro orchestrabile, cioè su task:
   // una sessione nuda dichiarata dall'orchestrator non ha un membro da portare avanti.

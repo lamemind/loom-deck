@@ -231,7 +231,7 @@ export function useDeckActions({
     // Subito dopo il binding e prima della tab.
     if (origin) appendOrigin(cwd, sid, origin);
     // Accanto al binding e prima della tab, come `origin`.
-    if (orchestrator) appendOrchestrator(cwd, sid, orchestrator.orchestrator, orchestrator.session);
+    if (orchestrator) appendOrchestrator(cwd, sid, orchestrator.orchestrator, orchestrator.session, orchestrator.root);
     if (note) appendNote(cwd, sid, note);
     // La marca si appende NELLO STESSO momento del binding, prima che la
     // tab esista: il `sessionId` è già noto (lo pinna `deck-run`), quindi il primo

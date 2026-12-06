@@ -35,6 +35,7 @@ import { SpawnQueue } from '../spawn-queue.js';
 import { awaitProjectFocus, checkProjectWindow } from '../window-check.js';
 import { awaitCompassBack, screenLockedSettled } from '../screen-lock.js';
 import { appendLive, appendOrigin, loadSessionIndex, ORIGIN_ENDPOINT, ORIGIN_ORCHESTRATOR } from '../task-index.js';
+import { perimeterRootAt } from '../perimeter-root.js';
 import { loadTaskFileText, loadTasks } from '../tasks.js';
 import type { DeckActions } from '../actions.js';
 import { POLL_MS } from '../model.js';
@@ -72,6 +73,7 @@ export function useSpawnEndpoint(deps: EndpointDeps) {
         },
         taskText: (id) => loadTaskFileText(d.tasksDir, id),
         defaults: (kind, taskId) => d.actions.spawnTaskDefaults(kind, taskId),
+        perimeterAt: (root) => perimeterRootAt(root, cwd),
       };
     };
     // La conversazione nasce marcata `origin: endpoint`: è ciò che la rende

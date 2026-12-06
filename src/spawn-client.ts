@@ -26,6 +26,7 @@
 // La logica sta qui e l'ingresso in `loom-deck-spawn.ts`, così il test esegue il
 // client intero contro un server vero senza lanciare un processo. Lo scambio sul
 // socket sta in `endpoint-client.ts`, condiviso con `loom-deck-close`.
+import { resolve } from 'node:path';
 import { exchange, REPLY_TIMEOUT_MS, type ClientIo } from './endpoint-client.js';
 import { isModelKind, MODELS } from './spawn-catalog.js';
 import {
@@ -41,7 +42,7 @@ import {
 import { PROMPT_KINDS } from './tab-args.js';
 import { findProjectRoot } from './tab-launch.js';
 
-export const CLIENT_USAGE = `uso: loom-deck-spawn <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--orchestrator <id del perimetro orchestrabile>] [--root <dir>]
+export const CLIENT_USAGE = `uso: loom-deck-spawn <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
 
 Chiede al deck acceso sul progetto di aprire una conversazione sulla task, come
 il tasto del deck: stesso binding, titolo e modello (override di progetto
@@ -60,6 +61,10 @@ compreso).
                (T<numero>, epica o lista custom): la conversazione nasce con
                LOOM_ORCHESTRATOR, e il sidecar registra perimetro orchestrabile e
                sessione dell'orchestrator
+  --orchestrator-root
+               la root del progetto del perimetro, quando il membro sta in un altro
+               repo: il deck verifica il perimetro nella sua lista task, e la
+               conversazione riceve l'identità <id>·T<numero>
   --root       root del progetto (assente = risalita dalla cartella corrente
                fino a .claude/loom-works.json)
 
@@ -88,17 +93,19 @@ export function parseClientArgs(
   let model: string | undefined;
   let note: string | undefined;
   let orchestrator: string | undefined;
+  let orchestratorRoot: string | undefined;
   let root: string | null = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === '-h' || a === '--help') return { help: true };
-    if (a === '--model' || a === '--note' || a === '--orchestrator' || a === '--root') {
+    if (a === '--model' || a === '--note' || a === '--orchestrator' || a === '--orchestrator-root' || a === '--root') {
       const v = argv[i + 1];
       if (v === undefined) return { usage: [`${a} senza valore`] };
       i++;
       if (a === '--model') model = v;
       else if (a === '--note') note = v;
       else if (a === '--orchestrator') orchestrator = v;
+      else if (a === '--orchestrator-root') orchestratorRoot = v;
       else root = v;
       continue;
     }
@@ -132,6 +139,12 @@ export function parseClientArgs(
     request.orchestrator = orchestrator;
     const session = orchestratorSessionOf(env);
     if (session) request.orchestratorSession = session;
+  }
+  // La root viaggia assoluta: il deck che la riceve dall'endpoint gira in
+  // un'altra cartella di lavoro.
+  if (orchestratorRoot !== undefined) {
+    if (orchestrator === undefined) return { usage: ['--orchestrator-root vale solo con --orchestrator'] };
+    request.orchestratorRoot = resolve(orchestratorRoot);
   }
   // L'orchestrator che passa le consegne è la conversazione che chiede: il
   // suo sessionId viene dall'ambiente, mai da un argomento, così una

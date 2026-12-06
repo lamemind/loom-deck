@@ -26,7 +26,8 @@ import {
   type SpawnRequest,
 } from './spawn-endpoint.js';
 import { memberOrchestrator } from './tab-args.js';
-import { taskIsCustom, taskIsPerimeter } from './tasks.js';
+import type { PerimeterRoot } from './perimeter-root.js';
+import { PROJECT_SEPARATOR, taskIsCustom, taskIsPerimeter } from './tasks.js';
 import type { QueueCause } from './spawn-queue.js';
 import type { WindowCheck } from './window-check.js';
 
@@ -45,6 +46,10 @@ export interface SpawnPlanDeps {
   taskText: (id: string) => string | null;
   /** La terna dell'azione di catalogo sulla task (default ← override). */
   defaults: (kind: PromptKind, taskId: string) => ResolvedSpawn;
+  /** Il progetto nella root di un perimetro di un altro repo
+   *  (`orchestratorRoot`), o `null` se la root non è un progetto loom-works.
+   *  Assente = una richiesta con `orchestratorRoot` si rifiuta. */
+  perimeterAt?: (root: string) => PerimeterRoot | null;
 }
 
 export interface SpawnRequestDeps extends SpawnPlanDeps {
@@ -83,6 +88,9 @@ export interface SpawnRequestDeps extends SpawnPlanDeps {
 export interface OrchestratorOrigin {
   orchestrator: string;
   session?: string;
+  /** La root del perimetro, per un orchestrator di un altro repo: accanto a
+   *  `orchestrator`, che allora è `<id>·T<n>`. */
+  root?: string;
 }
 
 /** Una richiesta risolta: il kind effettivo, la terna e il prompt col
@@ -203,9 +211,11 @@ export function planSpawnRequest(
   const text = deps.taskText(req.task);
   // Prima del resto della task chiesta: un orchestrator che non è un
   // perimetro orchestrabile è un errore di chi chiama, qualunque sia il membro.
+  let identity: { orchestrator: string; root?: string } | null = null;
   if (req.orchestrator) {
-    const bad = orchestratorRefusal(req.orchestrator, deps);
-    if (bad) return { ok: false, reason: bad };
+    const resolved = resolveOrchestrator(req.orchestrator, req.orchestratorRoot, deps);
+    if ('reason' in resolved) return { ok: false, reason: resolved.reason };
+    identity = resolved;
   }
 
   // Una lista custom non ha lavoro proprio: il run si rifiuta qui, senza
@@ -250,9 +260,13 @@ export function planSpawnRequest(
   // l'orchestrator che la chiede. Qui e non solo in `composeTab`: dal deck il prompt
   // arriva a `deck-run` come testo letterale, e la composizione non vede il
   // kind. Vale anche sull'endpoint, per il successore di un passaggio di consegne.
-  const orchestratorId = req.orchestrator ? memberOrchestrator(kind, req.orchestrator) : '';
+  const orchestratorId = identity ? memberOrchestrator(kind, identity.orchestrator) : '';
   const orchestrator: OrchestratorOrigin | null = orchestratorId
-    ? { orchestrator: orchestratorId, ...(req.orchestratorSession ? { session: req.orchestratorSession } : {}) }
+    ? {
+        orchestrator: orchestratorId,
+        ...(req.orchestratorSession ? { session: req.orchestratorSession } : {}),
+        ...(identity?.root ? { root: identity.root } : {}),
+      }
     : null;
   return { ok: true, kind, model, note, prompt, orchestrator, ...(kind === 'orchestrator' && req.from ? { handoff: req.from } : {}) };
 }
@@ -272,6 +286,35 @@ export function orchestratorRefusal(orchestrator: string, deps: Pick<SpawnPlanDe
   if (!deps.taskExists(orchestrator)) return `orchestrator ${orchestrator}: non è nella lista task del progetto`;
   if (!taskIsPerimeter(orchestrator, deps.taskText(orchestrator))) return `orchestrator ${orchestrator}: non è un'epica né una lista custom`;
   return null;
+}
+
+/**
+ * L'identità che la conversazione riceve, o il motivo del rifiuto. Senza
+ * `orchestratorRoot`, o con la root di questo stesso progetto, l'orchestrator è
+ * `T<n>` e si verifica nella lista task del progetto. Con la root di un altro
+ * progetto si verifica nella lista task di quella root, e l'identità diventa
+ * `<id>·T<n>` con l'`id` di quel progetto: nel repo del membro un `T276` nudo
+ * nominerebbe la T276 di questo progetto, che è un'altra task.
+ */
+export function resolveOrchestrator(
+  orchestrator: string,
+  orchestratorRoot: string | undefined,
+  deps: Pick<SpawnPlanDeps, 'taskExists' | 'taskText' | 'perimeterAt'>,
+): { orchestrator: string; root?: string } | { reason: string } {
+  if (orchestratorRoot) {
+    if (!deps.perimeterAt) return { reason: '--orchestrator-root: questo canale non apre membri di altri repo' };
+    const perimeter = deps.perimeterAt(orchestratorRoot);
+    if (!perimeter) {
+      return { reason: `--orchestrator-root ${orchestratorRoot}: nessun progetto loom-works con un id (.claude/loom-works.json)` };
+    }
+    if (!perimeter.own) {
+      const bad = orchestratorRefusal(orchestrator, perimeter);
+      if (bad) return { reason: `${bad.replace('del progetto', `di ${perimeter.projectId}`)} (${orchestratorRoot})` };
+      return { orchestrator: `${perimeter.projectId}${PROJECT_SEPARATOR}${orchestrator}`, root: perimeter.root };
+    }
+  }
+  const bad = orchestratorRefusal(orchestrator, deps);
+  return bad ? { reason: bad } : { orchestrator };
 }
 
 /** Il perimetro eseguibile chiesto contro i DLV del task file: un numero fuori lista o un

@@ -14,7 +14,7 @@
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { posix } from 'node:path';
+import { isAbsolute, posix } from 'node:path';
 import { loadProjectId } from './config.js';
 import { comparablePath, projectBaseName } from './project-path.js';
 import { isModelKind, type ModelKind, type PromptKind } from './spawn-catalog.js';
@@ -158,6 +158,10 @@ export interface SpawnRequest {
    *  proprio ambiente (`CLAUDE_CODE_SESSION_ID`): solo provenienza, nel campo
    *  `orchestratorSession` del sidecar. Assente se il client non lo trova. */
   orchestratorSession?: string;
+  /** La root assoluta del progetto del perimetro, quando il membro sta in un
+   *  altro repo: il deck verifica `orchestrator` nella lista task di quella root,
+   *  e la conversazione riceve l'identità `<id>·T<n>` col suo `id` di progetto. */
+  orchestratorRoot?: string;
   /** Il `sessionId` intero della conversazione che chiede, solo col
    *  kind `orchestrator`: è l'orchestrator che passa le consegne all'orchestrator che si apre, e
    *  il deck le scrive la marca `origin: orchestrator` allo spawn vero. Il client lo
@@ -412,6 +416,13 @@ function spawnFields(r: Record<string, unknown>): SpawnRequest | { error: string
       return { error: `sessione dell'orchestrator non valida: ${JSON.stringify(r.orchestratorSession)} (sessionId intero)` };
     }
     req.orchestratorSession = sid;
+  }
+  if (r.orchestratorRoot !== undefined) {
+    if (req.orchestrator === undefined) return { error: 'orchestratorRoot senza orchestrator' };
+    if (typeof r.orchestratorRoot !== 'string' || !isAbsolute(r.orchestratorRoot)) {
+      return { error: `root del perimetro non valida: ${JSON.stringify(r.orchestratorRoot)} (path assoluto)` };
+    }
+    req.orchestratorRoot = r.orchestratorRoot;
   }
   if (r.from !== undefined) {
     if (req.kind !== 'orchestrator') return { error: 'from ammesso solo con kind orchestrator' };

@@ -105,6 +105,10 @@ export interface HeadlessState {
   /** L'orchestrator di QUESTO turno, come `LOOM_ORCHESTRATOR`: dichiarato
    *  dall'`open` o dal `reply` che lo ha avviato. Assente se nessuno. */
   orchestrator?: string;
+  /** La root del progetto del perimetro, per un orchestrator di un altro repo
+   *  (`orchestrator` è allora `<id>·T<n>`): chi rilegge lo stato vi trova lo
+   *  stato dell'orchestrator. */
+  orchestratorRoot?: string;
 }
 
 /** Quanto testo del turno entra nello stato: lo legge un umano, non una

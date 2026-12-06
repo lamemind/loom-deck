@@ -378,6 +378,87 @@ test('reply: --resume sulla conversazione, task e nota dal sidecar, modello dal 
   assert.equal(st.prompt, 'D1: A');
 });
 
+// Un membro di un altro repo: il perimetro sta in un altro progetto, e il
+// flusso lo dichiara con la sua root. Il perimetro si verifica nella lista task
+// di quella root, e il turno nasce con l'identità `<id>·T<n>`: nel repo del
+// membro un T10 nudo nominerebbe la T10 di questo progetto.
+function perimeterProject(): string {
+  const root = project({ id: 'perimetro' });
+  writeFileSync(
+    join(root, 'docs', 'tasks.md'),
+    '# Tasks\n\n## Tasks Overview\n\n| ID | Pri | Prog | Task |\n| --- | --- | --- | --- |\n| T40 | ⚡ | 🟡 | Lista custom |\n| T9 | ⚡ | 🔵 | Demo |\n',
+  );
+  writeFileSync(join(root, 'docs', 'tasks', 'T40-lista-custom.md'), CUSTOM_TEXT);
+  return root;
+}
+
+test('open --orchestrator-root: perimetro verificato nell\'altra root, identità <id>·T<n> in env, sidecar e stato, con la root', async () => {
+  const root = project();
+  const perimeter = perimeterProject();
+  const io = fakeIo();
+  const r = await openHeadless(req('T9', 'run', { orchestrator: 'T40', orchestratorRoot: perimeter, orchestratorSession: ORCHESTRATOR_SID }), root, io);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(io.launches[0]!.opts.env.LOOM_ORCHESTRATOR, 'perimetro·T40');
+  const recs = io.launches[0]!.sidecar.trim().split('\n').map((x) => JSON.parse(x));
+  const mark = recs.find((x) => 'orchestrator' in x);
+  assert.deepEqual({ orchestrator: mark.orchestrator, orchestratorRoot: mark.orchestratorRoot }, {
+    orchestrator: 'perimetro·T40',
+    orchestratorRoot: perimeter,
+  });
+  const st = readState(root, SID)!;
+  assert.equal(st.orchestrator, 'perimetro·T40');
+  assert.equal(st.orchestratorRoot, perimeter);
+});
+
+test('open --orchestrator-root: rifiuti — perimetro assente nell\'altra root, root senza progetto', async () => {
+  const root = project();
+  const perimeter = perimeterProject();
+  const io = fakeIo();
+  const missing = await openHeadless(req('T9', 'preflight', { orchestrator: 'T10', orchestratorRoot: perimeter }), root, io);
+  assert.deepEqual(missing, { ok: false, reason: `orchestrator T10: non è nella lista task di perimetro (${perimeter})` });
+  const empty = mkdtempSync(join(tmpdir(), 'loom-hl-vuoto-'));
+  const none = await openHeadless(req('T9', 'preflight', { orchestrator: 'T40', orchestratorRoot: empty }), root, io);
+  assert.equal(none.ok, false);
+  assert.match((none as { reason: string }).reason, /--orchestrator-root .*: nessun progetto loom-works con un id/);
+  assert.equal(io.launches.length, 0);
+});
+
+test('open --orchestrator-root sulla root del progetto stesso: l\'orchestrator resta T<n>', async () => {
+  const root = project();
+  const io = fakeIo();
+  const r = await openHeadless(req('T9', 'preflight', { orchestrator: 'T10', orchestratorRoot: root }), root, io);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(io.launches[0]!.opts.env.LOOM_ORCHESTRATOR, 'T10');
+  assert.equal(readState(root, SID)!.orchestratorRoot, undefined);
+});
+
+test('reply --orchestrator-root: il turno porta l\'identità qualificata e la root', async () => {
+  const root = project();
+  const perimeter = perimeterProject();
+  const io = fakeIo();
+  await openHeadless(req('T9', 'preflight', { orchestrator: 'T40', orchestratorRoot: perimeter }), root, io);
+  transcript(root, SID);
+  const r = await replyHeadless(SID, 'D1: A', root, io, undefined, 'T40', perimeter);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(io.launches[1]!.opts.env.LOOM_ORCHESTRATOR, 'perimetro·T40');
+  assert.equal(readState(root, SID)!.orchestratorRoot, perimeter);
+  const nudo = await replyHeadless(SID, 'x', root, io, undefined, 'T40');
+  assert.deepEqual(nudo, { ok: false, reason: 'orchestrator T40: non è nella lista task del progetto' });
+});
+
+test('client headless: --orchestrator-root vale con --orchestrator, assoluta', () => {
+  const p = parseHeadlessArgs(['reply', '0a1b2c3d', 'x', '--orchestrator', 'T40', '--orchestrator-root', '/a/b']);
+  assert.ok('cmd' in p && p.cmd === 'reply');
+  assert.equal((p as { orchestratorRoot?: string }).orchestratorRoot, '/a/b');
+  assert.ok('usage' in parseHeadlessArgs(['reply', '0a1b2c3d', 'x', '--orchestrator-root', '/a/b']));
+  assert.ok('usage' in parseHeadlessArgs(['status', '0a1b2c3d', '--orchestrator-root', '/a/b']));
+  const open = parseClientArgs(['T9', 'run', '--orchestrator', 'T40', '--orchestrator-root', 'rel']);
+  assert.ok('request' in open);
+  assert.equal(open.request.orchestratorRoot, join(process.cwd(), 'rel'));
+  assert.ok('usage' in parseClientArgs(['T9', 'run', '--orchestrator-root', '/a']));
+  assert.match(HEADLESS_USAGE, /--orchestrator-root/);
+});
+
 // L'orchestrator si dichiara a ogni reply: un turno è un processo nuovo, e
 // la variabile non si rilegge dal sidecar.
 test('reply --orchestrator: LOOM_ORCHESTRATOR in quel turno; senza, il turno dopo non la porta', async () => {

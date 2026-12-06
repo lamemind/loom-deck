@@ -260,6 +260,24 @@ test('taskEpicOf: le cifre del token sono greedy — T74 non si legge T7', () =>
   assert.equal(taskEpicOf('T7', md), 'T74');
 });
 
+test("taskEpicOf: l'epica di un altro repo non è un cappello di questo progetto", () => {
+  const md = '# Task: Figlia\n\n- **ID**: T5\n- **Parent Task**: loom-works·T276 (epica in loom-works)\n';
+  assert.equal(taskEpicOf('T5', md), null);
+  assert.equal(taskEpicOf('T5', md, 'antfarm'), null);
+});
+
+test("taskEpicOf: con l'id di questo progetto il riferimento è locale", () => {
+  const md = '# Task: Figlia\n\n- **ID**: T5\n- **Parent Task**: loom-works·T276\n';
+  assert.equal(taskEpicOf('T5', md, 'loom-works'), 'T276');
+});
+
+test("parseCustomMembers: un membro scritto con l'id di questo progetto è locale", () => {
+  const md = '## Membri\n\n- loom-works·T5 (scritto qualificato)\n- T5 ripetuto\n- antfarm·T6 (altro repo)\n';
+  assert.deepEqual(parseCustomMembers('T1', md, 'loom-works'), ['T5']);
+  // Senza l'id del progetto la riga qualificata è di un altro repo, e la riga nuda resta.
+  assert.deepEqual(parseCustomMembers('T1', md), ['T5']);
+});
+
 test('parseTaskDetail strippa il cappello H1', () => {
   assert.equal(parseTaskDetail('T40', '# Task: Budget iniezione').title, 'Budget iniezione');
   assert.equal(parseTaskDetail('T01', '# Importare la doc').title, 'Importare la doc');
@@ -301,6 +319,9 @@ Testo fuori dalla lista con T71 dentro.
 - T52 ripetuto: conta alla prima riga
 - T230 la lista custom che elenca sé stessa
 - XT72 coda di una parola, poi T73 vero
+- pb·T80 membro di un altro repo: non è una task del progetto
+- \`pb·T82\` di un altro repo anche fra backtick, poi T83 che non conta
+- T81·T84 il punto fra due id di task: vale T81
 
 \`\`\`
 - T74 dentro un blocco di codice
@@ -350,7 +371,7 @@ test('taskIsPerimeter: vero su epica e lista custom, falso su una task qualunque
 });
 
 test('parseCustomMembers: i casi del contratto di perimeter-format.md', () => {
-  assert.deepEqual(parseCustomMembers('T230', CUSTOM_MD), ['T52', 'T61', 'T64', 'T73', 'T75']);
+  assert.deepEqual(parseCustomMembers('T230', CUSTOM_MD), ['T52', 'T61', 'T64', 'T73', 'T81', 'T75']);
 });
 
 test('parseCustomMembers: senza sezione o senza testo nessun membro', () => {
@@ -362,7 +383,7 @@ test('parseCustomMembers: senza sezione o senza testo nessun membro', () => {
 test('parseCustomMembers: un file con fine riga CRLF legge gli stessi membri', () => {
   assert.deepEqual(
     parseCustomMembers('T230', CUSTOM_MD.replace(/\n/g, '\r\n')),
-    ['T52', 'T61', 'T64', 'T73', 'T75'],
+    ['T52', 'T61', 'T64', 'T73', 'T81', 'T75'],
   );
 });
 
@@ -393,7 +414,7 @@ test('parità con lw_task_members del plugin sui casi del contratto', { skip: ME
     // Due membri senza task file: il lettore li marca MISSING, nello stesso
     // ordine degli altri — il deck li tiene nella lista allo stesso posto.
     for (const id of ['T52', 'T61', 'T73']) writeFileSync(join(dir, `${id}-membro.md`), `# Task: ${id}\n`);
-    const env: NodeJS.ProcessEnv = { ...process.env, PROJECT_ROOT: root };
+    const env: NodeJS.ProcessEnv = { ...process.env, PROJECT_ROOT: root, LOOM_PROJECTS_REGISTRY: join(root, 'nessun-registro.json') };
     delete env.LOOM_TASK;
     const out = execFileSync('bash', ['-c', 'source "$1" && lw_task_members T230', 'parity', PLUGIN_LIB], {
       cwd: root,

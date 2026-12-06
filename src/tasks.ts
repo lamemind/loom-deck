@@ -338,9 +338,35 @@ export function taskShape(id: string, text: string | null): TaskShape {
 const MEMBERS_HEADING_RE = /^##\s+Membri\s*$/;
 /** Heading di livello 1 o 2: chiude la sezione. `###` la divide in gruppi. */
 const SECTION_END_RE = /^#{1,2}\s/;
-/** Primo `T<numero>` della riga che non sia la coda di una parola: `**T52**`
- *  e `` `T52` `` valgono, `XT52` no. */
-const MEMBER_TOKEN_RE = /(?:^|[^A-Za-z0-9_])(T\d+)(?!\d)/;
+/** Il separatore fra l'`id` di un progetto e l'id di una sua task, `antfarm·T15`. */
+export const PROJECT_SEPARATOR = '·';
+
+/** L'identità di un orchestrator: `T<n>` nel repo del perimetro, `<id>·T<n>` nel
+ *  repo di un membro di un altro repo. */
+export const ORCHESTRATOR_RE = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*·)?T\d+$/;
+
+/** Primo riferimento a una task della riga che non sia la coda di una parola:
+ *  `**T52**` e `` `T52` `` valgono, `XT52` no. Il gruppo 1 è l'`id` del
+ *  progetto di un riferimento `<id>·T<n>`, una task di un altro repo. */
+const TASK_REF_RE = /(?:^|[^A-Za-z0-9_])(?:([A-Za-z0-9][A-Za-z0-9._-]*)·)?(T\d+)(?!\d)/;
+
+/**
+ * L'id locale del primo riferimento a una task in `text`, o `null`.
+ *
+ * Un `<id>·T<n>` nomina la T<n> di un altro progetto (contratto in
+ * `docs/perimeter-format.md` del plugin, §Task di un altro repo): letto come
+ * la T<n> di questo progetto, metterebbe la figlia sotto il cappello sbagliato.
+ * Vale come locale solo con l'`id` di questo progetto (`own`). In `T21·T22` la
+ * parola prima del `·` è un id di task, e il riferimento è T21.
+ */
+export function localTaskRef(text: string, own = ''): string | null {
+  const match = TASK_REF_RE.exec(text);
+  if (!match) return null;
+  const prefix = match[1];
+  if (!prefix) return match[2]!;
+  if (/^T\d+$/.test(prefix)) return prefix;
+  return prefix === own ? match[2]! : null;
+}
 
 /**
  * I membri dichiarati in `## Membri` di una lista custom, nell'ordine del file.
@@ -361,7 +387,7 @@ const MEMBER_TOKEN_RE = /(?:^|[^A-Za-z0-9_])(T\d+)(?!\d)/;
  * membro senza task file resta nella lista — il lettore del plugin lo marca
  * `TASK_MEMBER_MISSING`, il deck lo scarta dove conta le righe di `tasks.md`.
  */
-export function parseCustomMembers(id: string, text: string | null): string[] {
+export function parseCustomMembers(id: string, text: string | null, own = ''): string[] {
   if (!text) return [];
   const members: string[] = [];
   let inSection = false;
@@ -380,32 +406,30 @@ export function parseCustomMembers(id: string, text: string | null): string[] {
       continue;
     }
     if (inFence || !/^-\s/.test(line)) continue;
-    const member = MEMBER_TOKEN_RE.exec(line)?.[1];
+    const member = localTaskRef(line, own);
     if (!member || member === id || members.includes(member)) continue;
     members.push(member);
   }
   return members;
 }
 
-/** Primo token `T\d+` dentro `**Parent Task**` — stessa tolleranza di
- *  `lw_task_children` nel plugin, che ammette una maniglia dopo l'id
- *  (`T142 (epica sistema documentale)`) e la ignora. */
-const PARENT_TOKEN_RE = /T\d+/;
-
 /**
  * Il cappello dichiarato dalla FIGLIA via `**Parent Task**`, o `null` se il
  * campo è assente/vuoto — il caso comune del template, dove significa «nessun
- * cappello» e non un errore di lettura.
+ * cappello» e non un errore di lettura — o se nomina l'epica di un altro repo
+ * (`loom-works·T276`): nel deck di questo progetto la figlia resta senza
+ * cappello. Vale il primo riferimento del campo, con la maniglia dopo l'id
+ * ignorata (`T142 (epica sistema documentale)`), come in `lw_task_children`.
  *
  * Riusa `parseTaskDetail` come `taskIsEpic`: una grammatica sola per i bullet
  * header. La validità del cappello (esiste ancora? è nella vista? non è un
  * ciclo?) non è compito di questa funzione — la giudica il grouping, che ha la
  * lista intera sotto gli occhi e questa non ce l'ha.
  */
-export function taskEpicOf(id: string, text: string | null): string | null {
+export function taskEpicOf(id: string, text: string | null, own = ''): string | null {
   if (!text) return null;
   const field = parseTaskDetail(id, text).fields['Parent Task'] ?? '';
-  return PARENT_TOKEN_RE.exec(field)?.[0] ?? null;
+  return localTaskRef(field, own);
 }
 
 /**

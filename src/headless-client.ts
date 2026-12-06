@@ -13,6 +13,7 @@
 // La logica sta in `headless.ts`; qui argv, attesa e stampa. L'ingresso vero è
 // `loom-deck-headless.ts`, così il test esegue il client intero con un I/O
 // finto.
+import { resolve } from 'node:path';
 import {
   openHeadless,
   replyHeadless,
@@ -27,8 +28,8 @@ import { parseClientArgs } from './spawn-client.js';
 import { normalizeSession, requestKinds } from './spawn-endpoint.js';
 import { findProjectRoot } from './tab-launch.js';
 
-export const HEADLESS_USAGE = `uso: loom-deck-headless open <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--context <testo | ->] [--orchestrator <id del perimetro orchestrabile>] [--root <dir>]
-     loom-deck-headless reply <sessionId> <messaggio… | -> [--model <alias>] [--orchestrator <id del perimetro orchestrabile>] [--root <dir>]
+export const HEADLESS_USAGE = `uso: loom-deck-headless open <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--context <testo | ->] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
+     loom-deck-headless reply <sessionId> <messaggio… | -> [--model <alias>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
      loom-deck-headless status <sessionId> [--wait <secondi>] [--json] [--root <dir>]
 
 Un turno di conversazione su una task SENZA tab: un processo claude -p staccato,
@@ -59,6 +60,10 @@ status. Nessuna tab, nessun cambio di finestra o di focus.
               l'orchestrator che apre o risponde, con l'id del suo perimetro orchestrabile
               (T<numero>, epica o lista custom): il turno nasce con LOOM_ORCHESTRATOR.
               Vale per QUEL turno: un orchestrator lo dichiara a ogni reply
+  --orchestrator-root
+              la root del progetto del perimetro, quando il membro sta in un altro
+              repo: il perimetro si verifica nella sua lista task, e il turno nasce
+              con LOOM_ORCHESTRATOR=<id>·T<numero>, l'id del progetto del perimetro
   --root      root del progetto (assente = risalita fino a .claude/loom-works.json)
 
 Un turno in corso si ferma con kill <pid>: il pid lo stampa status.
@@ -88,7 +93,7 @@ export interface HeadlessClientIo {
   pollMs?: number;
 }
 
-type Common = { root: string | null; model?: ModelKind; orchestrator?: string };
+type Common = { root: string | null; model?: ModelKind; orchestrator?: string; orchestratorRoot?: string };
 type Parsed =
   | { help: true }
   | { usage: string[] }
@@ -142,6 +147,7 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
   let root: string | null = null;
   let model: ModelKind | undefined;
   let orchestrator: string | undefined;
+  let orchestratorRoot: string | undefined;
   let wait = 0;
   let json = false;
   for (let i = 0; i < rest.length; i++) {
@@ -151,7 +157,7 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
       positional.push(...rest.slice(i + 1));
       break;
     }
-    if (a === '--root' || a === '--model' || a === '--orchestrator' || (cmd === 'status' && a === '--wait')) {
+    if (a === '--root' || a === '--model' || a === '--orchestrator' || a === '--orchestrator-root' || (cmd === 'status' && a === '--wait')) {
       const v = rest[i + 1];
       if (v === undefined) return { usage: [`${a} senza valore`] };
       i++;
@@ -160,6 +166,9 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
         if (cmd !== 'reply') return { usage: ['--orchestrator vale con open e reply'] };
         if (!/^T\d+$/.test(v)) return { usage: [`--orchestrator: perimetro orchestrabile non valido: '${v}' (forma T<numero>)`] };
         orchestrator = v;
+      } else if (a === '--orchestrator-root') {
+        if (cmd !== 'reply') return { usage: ['--orchestrator-root vale con open e reply'] };
+        orchestratorRoot = resolve(v);
       } else if (a === '--model') {
         if (cmd !== 'reply') return { usage: ['--model vale con open e reply'] };
         if (!isModelKind(v)) return { usage: [`modello ignoto: '${v}' (usa ${MODELS.join('|')})`] };
@@ -187,7 +196,16 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
     return { cmd, session, wait, json, root };
   }
   if (!words.length) return { usage: ['reply: serve il messaggio (- per leggerlo da stdin)'] };
-  return { cmd, session, words, root, model, ...(orchestrator ? { orchestrator } : {}) };
+  if (orchestratorRoot && !orchestrator) return { usage: ['--orchestrator-root vale solo con --orchestrator'] };
+  return {
+    cmd,
+    session,
+    words,
+    root,
+    model,
+    ...(orchestrator ? { orchestrator } : {}),
+    ...(orchestratorRoot ? { orchestratorRoot } : {}),
+  };
 }
 
 export async function runHeadlessClient(argv: readonly string[], io: HeadlessClientIo): Promise<number> {
@@ -219,7 +237,11 @@ export async function runHeadlessClient(argv: readonly string[], io: HeadlessCli
   const root = rootOf(p.root, io);
   if (p.cmd === 'reply') {
     const message = p.words.length === 1 && p.words[0] === '-' ? await io.readStdin() : p.words.join(' ');
-    return reportStart(io, await replyHeadless(p.session, message, root, io.headless, p.model, p.orchestrator), 'reply');
+    return reportStart(
+      io,
+      await replyHeadless(p.session, message, root, io.headless, p.model, p.orchestrator, p.orchestratorRoot),
+      'reply',
+    );
   }
 
   const prefix = normalizeSession(p.session)!;

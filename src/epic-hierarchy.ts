@@ -9,7 +9,7 @@
 // alla nascita di una riga: un trigger sulla sola firma degli id (come
 // `useArchivable`) lascerebbe quell'edit stale fino al prossimo giro largo.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseCustomMembers, taskEpicOf, taskIsEpic, taskIsCustom } from './tasks.js';
 
 // Stesso pattern di `TASK_FILE_RE` in commit-times.ts: il basename del task
@@ -92,6 +92,7 @@ export function scanEpicHierarchy(tasksDir: string): EpicHierarchy {
   const epics = new Set<string>();
   const customLists = new Set<string>();
   const membersOf = new Map<string, readonly string[]>();
+  const own = projectIdOf(dirname(dirname(tasksDir)));
   for (const file of files) {
     const id = TASK_FILE_RE.exec(file)![1]!;
     let content: string;
@@ -103,12 +104,23 @@ export function scanEpicHierarchy(tasksDir: string): EpicHierarchy {
     if (taskIsEpic(id, content)) epics.add(id);
     if (taskIsCustom(id, content)) {
       customLists.add(id);
-      membersOf.set(id, parseCustomMembers(id, content));
+      membersOf.set(id, parseCustomMembers(id, content, own));
     }
-    const parent = taskEpicOf(id, content);
+    const parent = taskEpicOf(id, content, own);
     if (parent) epicOf.set(id, parent);
   }
   const hierarchy = { epicOf, epics, customLists, membersOf };
   cache = { key: tasksDir, maxMtime, hierarchy };
   return hierarchy;
+}
+
+/** L'`id` del `.claude/loom-works.json` del progetto, vuoto se non si legge:
+ *  un riferimento `<id>·T<n>` con questo `id` nomina una task del progetto. */
+function projectIdOf(root: string): string {
+  try {
+    const id = (JSON.parse(readFileSync(join(root, '.claude', 'loom-works.json'), 'utf8')) as { id?: unknown }).id;
+    return typeof id === 'string' ? id : '';
+  } catch {
+    return '';
+  }
 }

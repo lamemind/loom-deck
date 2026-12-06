@@ -121,6 +121,16 @@ test('richiesta con l’orchestrator: perimetro orchestrabile e sessione dell’
   });
 });
 
+test('parseSpawnRequest: orchestratorRoot assoluta e solo con orchestrator', () => {
+  const root = process.platform === 'win32' ? 'C:\\lavoro\\perimetro' : '/lavoro/perimetro';
+  assert.deepEqual(
+    parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', orchestrator: 'T197', orchestratorRoot: root })),
+    { verb: 'spawn', task: 'T7', kind: 'run', orchestrator: 'T197', orchestratorRoot: root },
+  );
+  assert.ok('error' in (parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', orchestratorRoot: root })) as object));
+  assert.ok('error' in (parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', orchestrator: 'T197', orchestratorRoot: 'relativa' })) as object));
+});
+
 test('richiesta di orchestrator: chi passa le consegne, in minuscolo', () => {
   assert.deepEqual(
     parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T197', kind: 'orchestrator', from: ORCHESTRATOR_SID.toUpperCase() })),

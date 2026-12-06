@@ -137,6 +137,9 @@ export interface SessionRecord {
   /** Il `sessionId` dell'orchestrator che ha chiesto lo spawn; assente se il
    *  client non lo conosceva. */
   orchestratorSession?: string;
+  /** La root del progetto del perimetro, per un orchestrator di un altro repo:
+   *  accanto a `orchestrator`, che allora è `<id>·T<n>`. */
+  orchestratorRoot?: string;
 }
 
 export const ORIGIN_ENDPOINT = 'endpoint';
@@ -241,8 +244,19 @@ export function appendOrigin(projectRoot: string, sessionId: string, origin: str
  * al binding della task, prima della tab. I nomi dei campi sono un contratto di
  * formato come `origin`.
  */
-export function appendOrchestrator(projectRoot: string, sessionId: string, orchestrator: string, orchestratorSession?: string): void {
-  appendSessionRecord(projectRoot, { sessionId, orchestrator, ...(orchestratorSession ? { orchestratorSession } : {}) });
+export function appendOrchestrator(
+  projectRoot: string,
+  sessionId: string,
+  orchestrator: string,
+  orchestratorSession?: string,
+  orchestratorRoot?: string,
+): void {
+  appendSessionRecord(projectRoot, {
+    sessionId,
+    orchestrator,
+    ...(orchestratorSession ? { orchestratorSession } : {}),
+    ...(orchestratorRoot ? { orchestratorRoot } : {}),
+  });
 }
 
 export interface SessionIndex {

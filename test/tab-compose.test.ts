@@ -132,6 +132,15 @@ test('orchestrator: --orchestrator diventa LOOM_ORCHESTRATOR, anche su una ripre
   assert.equal(composeTab(req(['T1']), ctx()).sessionEnv.LOOM_ORCHESTRATOR, undefined);
 });
 
+test('orchestrator di un altro repo: <id>·T<n> diventa LOOM_ORCHESTRATOR', () => {
+  assert.deepEqual(composeTab(req(['T1', '--orchestrator', 'loom-works·T276']), ctx()).sessionEnv, {
+    LOOM_TASK: 'T1',
+    LOOM_ORCHESTRATOR: 'loom-works·T276',
+  });
+  assert.match(usage(['T1', '--orchestrator', 'loom works·T276'])[0]!, /^--orchestrator: perimetro orchestrabile non valido/);
+  assert.match(usage(['T1', '--orchestrator', 'loom-works·T'])[0]!, /^--orchestrator: perimetro orchestrabile non valido/);
+});
+
 test('orchestrator: id del perimetro orchestrabile fuori forma e sessione nuda sono errori d’uso', () => {
   assert.match(usage(['T1', '--orchestrator', 'foo'])[0]!, /^--orchestrator: perimetro orchestrabile non valido: 'foo'/);
   assert.equal(req(['T1', '--orchestrator', '']).orchestrator, '', 'vuoto = flag non passato, come gli altri valori');
