@@ -3,6 +3,7 @@
 // La logica sta in `escalation.ts`; qui argv, attesa e stampa. L'ingresso vero è
 // `loom-deck-escalate.ts`.
 import { resolve } from 'node:path';
+import { deliver, markDelivered } from './escalation-delivery.js';
 import { followRequest, requestEscalation, runQueue, sourceName, type EscalationIo } from './escalation.js';
 import { isRequestId, readDelivery, readRequest, type EscalationPhase, type EscalationRequest } from './escalation-state.js';
 import { findProjectRoot } from './tab-launch.js';
@@ -10,6 +11,8 @@ import { findProjectRoot } from './tab-launch.js';
 export const ESCALATE_USAGE = `uso: loom-deck-escalate request <TaskID dell'antenato> --root <dir> --from-task <TaskID> --from-root <dir> --from-session <sessionId> --skill <nome> --directive <id>...
      loom-deck-escalate status <richiesta> [--wait <secondi>] [--json] [--root <dir>]
      loom-deck-escalate show <richiesta> [--root <dir>]
+     loom-deck-escalate deliver <richiesta> [--wait <secondi>] [--root <dir>]
+     loom-deck-escalate delivered <richiesta> [--root <dir>]
 
 Le segnalazioni del report di una task, decise dalla session di un suo antenato.
 Le richieste stanno in coda nel repo dell'antenato, e un processo staccato lancia
@@ -27,11 +30,22 @@ una session headless alla volta per antenato. Il deck non deve essere acceso.
              --wait <s>      aspetta la fine fino a <s> secondi
              --json          la richiesta come JSON
   show     la richiesta per chi la decide: la task, la session, le segnalazioni
+  deliver  consegna la risposta, letta da stdin, alla session della task: un
+           turno headless se è ferma, un messaggio alla tab se è aperta
+             --wait <s>      aspetta fino a <s> secondi che il turno in corso
+                             della session finisca
+  delivered
+           registra che il messaggio alla tab è partito
 
   --root   il repo dell'antenato (assente = risalita fino a .claude/loom-works.json)
 
 Uscite  request  0 in coda · 1 rifiuto, le segnalazioni restano all'umano
         status   0 chiusa · 1 fallita · 3 in coda o in corso
+        deliver  0 consegnata · 1 rifiuto · 3 la session della task lavora
+                 ancora · 4 la session è in una tab: mandale il messaggio al nome
+                 stampato, poi delivered
+        delivered
+                 0 registrata · 1 rifiuto
         tutti    2 errore d'uso, o richiesta ignota`;
 
 /** Tetto di `--wait`: oltre le due ore è un errore di battitura. */
@@ -55,13 +69,15 @@ export interface EscalationClientIo {
   pollMs?: number;
 }
 
-const COMMANDS = ['request', 'status', 'show', 'worker'] as const;
+const COMMANDS = ['request', 'status', 'show', 'deliver', 'delivered', 'worker'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const VALUED: Readonly<Record<Command, readonly string[]>> = {
   request: ['--root', '--from-task', '--from-root', '--from-session', '--skill', '--directive'],
   status: ['--root', '--wait'],
   show: ['--root'],
+  deliver: ['--root', '--wait'],
+  delivered: ['--root'],
   worker: ['--root'],
 };
 
@@ -143,10 +159,7 @@ export async function runEscalationClient(argv: readonly string[], io: Escalatio
       },
       io.escalation,
     );
-    if (!reply.ok) {
-      io.stderr(`loom-deck-escalate: richiesta rifiutata: ${reply.reason}\n`);
-      return 1;
-    }
+    if (!reply.ok) return refuse(io, `richiesta rifiutata: ${reply.reason}`);
     io.stdout(`richiesta: ${reply.request.id}\ncoda:      ${reply.ahead} prima di questa\n`);
     return 0;
   }
@@ -160,10 +173,37 @@ export async function runEscalationClient(argv: readonly string[], io: Escalatio
     io.stdout(showText(request));
     return 0;
   }
+  if (p.command === 'deliver') return runDeliver(root, request, Number(value('--wait') || 0), io);
+  if (p.command === 'delivered') {
+    const refusal = markDelivered(root, request, io.escalation);
+    return refusal ? refuse(io, refusal) : 0;
+  }
   const current = await waitRequest(root, request, Number(value('--wait') || 0), io);
   const delivery = readDelivery(root, current.id);
   io.stdout(p.json ? `${JSON.stringify({ ...current, delivery }, null, 2)}\n` : statusText(current, delivery !== null));
   return PHASE_EXIT[current.phase];
+}
+
+function refuse(io: EscalationClientIo, reason: string): number {
+  io.stderr(`loom-deck-escalate: ${reason}\n`);
+  return 1;
+}
+
+async function runDeliver(root: string, request: EscalationRequest, seconds: number, io: EscalationClientIo): Promise<number> {
+  const reply = await deliver(root, request, await io.readStdin(), seconds * 1000, io.escalation);
+  switch (reply.result) {
+    case 'delivered':
+      io.stdout('consegnata: la session della task ha un turno nuovo\n');
+      return 0;
+    case 'busy':
+      io.stdout('la session della task lavora ancora: la risposta non è partita\n');
+      return 3;
+    case 'message':
+      io.stdout(`la session della task è aperta in una tab: la risposta non è partita\nnome: ${reply.name}\n`);
+      return 4;
+    case 'refused':
+      return refuse(io, `risposta non consegnata: ${reply.reason}`);
+  }
 }
 
 async function waitRequest(root: string, first: EscalationRequest, seconds: number, io: EscalationClientIo): Promise<EscalationRequest> {
