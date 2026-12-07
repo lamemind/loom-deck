@@ -508,10 +508,10 @@ test('reply: --model vince sul transcript', async () => {
 test('reply: rifiutata con un processo vivo, in una tab o headless, e con un turno in corso', async () => {
   const root = project();
   transcript(root, SID);
-  const tab = fakeIo({ processes: () => [{ pid: 9, entrypoint: 'cli', kind: 'interactive', state: 'idle' }] });
+  const tab = fakeIo({ processes: () => [{ pid: 9, entrypoint: 'cli', kind: 'interactive', state: 'idle', name: '' }] });
   const r1 = await replyHeadless(SID, 'x', root, tab);
   assert.ok(!r1.ok && /pid 9, tab/.test(r1.reason));
-  const hl = fakeIo({ processes: () => [{ pid: 8, entrypoint: 'sdk-cli', kind: 'interactive', state: 'busy' }] });
+  const hl = fakeIo({ processes: () => [{ pid: 8, entrypoint: 'sdk-cli', kind: 'interactive', state: 'busy', name: '' }] });
   const r2 = await replyHeadless(SID, 'x', root, hl);
   assert.ok(!r2.ok && /pid 8, turno headless/.test(r2.reason));
 
@@ -850,7 +850,7 @@ test('sessionProcesses: ogni forma di processo vivo della conversazione, parseLi
       join(reg, `${pid}.json`),
       JSON.stringify({ pid, sessionId, procStart: String(pid), cwd: '/p', status: 'idle', ...extra }),
     );
-  entry(11, SID, { entrypoint: 'cli', kind: 'interactive' });
+  entry(11, SID, { entrypoint: 'cli', kind: 'interactive', name: 'demo T9' });
   entry(12, SID, { entrypoint: 'sdk-cli', kind: 'interactive', status: 'busy' });
   entry(13, SID, { entrypoint: 'cli', kind: 'bg' });
   entry(14, 'altra', { entrypoint: 'cli', kind: 'interactive' });
@@ -858,9 +858,9 @@ test('sessionProcesses: ogni forma di processo vivo della conversazione, parseLi
   const alive = (pairs: readonly { pid: number }[]) => pairs.map((p) => p.pid !== 15);
   const got = sessionProcesses(SID, reg, alive).sort((a, b) => a.pid - b.pid);
   assert.deepEqual(got, [
-    { pid: 11, entrypoint: 'cli', kind: 'interactive', state: 'idle' },
-    { pid: 12, entrypoint: 'sdk-cli', kind: 'interactive', state: 'busy' },
-    { pid: 13, entrypoint: 'cli', kind: 'bg', state: 'idle' },
+    { pid: 11, entrypoint: 'cli', kind: 'interactive', state: 'idle', name: 'demo T9' },
+    { pid: 12, entrypoint: 'sdk-cli', kind: 'interactive', state: 'busy', name: '' },
+    { pid: 13, entrypoint: 'cli', kind: 'bg', state: 'idle', name: '' },
   ]);
   const raw = (extra: Record<string, unknown>) =>
     JSON.stringify({ sessionId: SID, procStart: '1', cwd: '/p', ...extra });

@@ -7,7 +7,8 @@
     "loom-deck": "dist/cli.js",
     "loom-deck-spawn": "dist/loom-deck-spawn.js",
     "loom-deck-close": "dist/loom-deck-close.js",
-    "loom-deck-headless": "dist/loom-deck-headless.js"
+    "loom-deck-headless": "dist/loom-deck-headless.js",
+    "loom-deck-escalate": "dist/loom-deck-escalate.js"
   },
   "files": [
     "dist",

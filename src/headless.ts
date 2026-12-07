@@ -22,7 +22,7 @@
 // su cartelle temporanee.
 import { readFileSync } from 'node:fs';
 import { configFilePath, docsRootName } from './config.js';
-import { planSpawnRequest, resolveOrchestrator } from './endpoint-spawn.js';
+import { planSpawnRequest, resolveOrchestrator, type OrchestratorOrigin } from './endpoint-spawn.js';
 import { claudeEnv } from './git-bash.js';
 import { modelAlias } from './glyphs.js';
 import {
@@ -327,8 +327,7 @@ export async function openHeadless(
   if (!plan.ok) return plan;
   if (!plan.prompt) return { ok: false, reason: `l'azione ${plan.kind} non ha prompt (override di progetto?)` };
 
-  const warnings: string[] = [];
-  const mode = permissionMode({ env: io.env, config: ctx.config }, warnings);
+  const mode = permissionMode({ env: io.env, config: ctx.config }, []);
   if (mode === 'manual' && (plan.kind === 'run' || plan.kind === 'checkpoint')) {
     return {
       ok: false,
@@ -336,42 +335,71 @@ export async function openHeadless(
     };
   }
 
-  const prompt = withContext(plan.prompt, context);
-  const sessionId = io.newId();
-  const tab = compose(deckArgs(req.task, sessionId, plan.model, plan.note, '', plan.orchestrator?.orchestrator), ctx, io);
-  warnings.push(...tab.warnings);
+  return openTaskTurn(
+    {
+      sessionId: io.newId(),
+      task: req.task,
+      kind: plan.kind,
+      model: plan.model,
+      note: plan.note,
+      prompt: withContext(plan.prompt, context),
+      orchestrator: plan.orchestrator,
+    },
+    root,
+    io,
+  );
+}
+
+/** Il primo turno di una conversazione nuova su una task, già deciso. */
+export interface TaskTurn {
+  sessionId: string;
+  task: string;
+  kind: string;
+  model: ModelKind;
+  note: string;
+  prompt: string;
+  orchestrator: OrchestratorOrigin | null;
+}
+
+/**
+ * Scrive il binding nel sidecar e lancia il turno. I rifiuti spettano a chi
+ * chiama: un'azione del catalogo (`openHeadless`), una richiesta di escalation
+ * (`escalation.ts`).
+ */
+export async function openTaskTurn(turn: TaskTurn, root: string, io: HeadlessIo): Promise<TurnReply> {
+  const { sessionId, task, kind, model, note, prompt, orchestrator } = turn;
+  const ctx = projectContext(root, io);
+  const tab = compose(deckArgs(task, sessionId, model, note, '', orchestrator?.orchestrator), ctx, io);
 
   // Il binding prima del processo, con gli stessi campi del tasto del deck
   // (`spawnForTask`), più l'alias del modello: una risposta lo ritrova anche
   // prima che il transcript ne nomini uno. Il sidecar riceve anche l'orchestrator
   // che apre il turno, come in uno spawn dall'endpoint.
-  appendTaskBinding(root, sessionId, req.task);
-  if (plan.orchestrator) {
-    appendOrchestrator(root, sessionId, plan.orchestrator.orchestrator, plan.orchestrator.session, plan.orchestrator.root);
-  }
-  if (plan.note) appendNote(root, sessionId, plan.note);
-  appendSessionMeta(root, sessionId, { model: plan.model });
+  appendTaskBinding(root, sessionId, task);
+  if (orchestrator) appendOrchestrator(root, sessionId, orchestrator.orchestrator, orchestrator.session, orchestrator.root);
+  if (note) appendNote(root, sessionId, note);
+  appendSessionMeta(root, sessionId, { model });
 
   const state = await launchTurn(
     root,
     io,
     {
       sessionId,
-      task: req.task,
-      kind: plan.kind,
-      model: plan.model,
+      task,
+      kind,
+      model,
       title: tab.title,
-      permissionMode: mode,
+      permissionMode: permissionMode({ env: io.env, config: ctx.config }, []),
       turn: 1,
       prompt: clip(prompt),
       ...orchestratorField(tab),
-      ...(plan.orchestrator?.root ? { orchestratorRoot: plan.orchestrator.root } : {}),
+      ...(orchestrator?.root ? { orchestratorRoot: orchestrator.root } : {}),
     },
     headlessArgs(tab.claudeArgs, prompt),
-    headlessEnv(io.env, { task: req.task, orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR ?? null }, io.platform),
+    headlessEnv(io.env, { task, orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR ?? null }, io.platform),
   );
   if (state.launchError) return { ok: false, reason: state.launchError };
-  return { ok: true, state, warnings };
+  return { ok: true, state, warnings: tab.warnings };
 }
 
 /** Le due letture della lista task che servono a un piano e a un orchestrator
