@@ -10,6 +10,7 @@
 // L'I/O verso l'esterno passa da `EscalationIo`; il disco del progetto no.
 import { readFileSync } from 'node:fs';
 import { configFilePath } from './config.js';
+import { reserveSlot } from './escalation-ledger.js';
 import {
   acquireLock,
   isOver,
@@ -43,9 +44,15 @@ const SKILL = '/loom-works:decide-signals';
 export const TURN_MAX_MS = 30 * 60 * 1000;
 export const TURN_POLL_MS = 2000;
 
+/** Oltre, una richiesta ancora in coda non si serve più: il processo della coda
+ *  è rimasto fermo, e l'utente ha già avuto modo di decidere. */
+export const QUEUED_MAX_MS = 24 * 60 * 60 * 1000;
+
 export interface EscalationIo {
   headless: HeadlessIo;
   sleep: (ms: number) => Promise<void>;
+  /** La cartella del conto giornaliero (`escalation-ledger.ts`). */
+  ledger: string;
   /** Il processo che esegue questo codice. */
   self: ProcessMark;
   /** Avvia il processo della coda; il motivo se non parte. */
@@ -90,7 +97,8 @@ export function unattendedProblem(root: string, io: HeadlessIo): string | null {
  * Mette in coda la richiesta e si assicura che il processo della coda sia vivo.
  *
  * I rifiuti sono i casi in cui la session dell'antenato non si può lanciare nel
- * suo repo: chi chiede li riporta all'umano, e non cerca un antenato più lontano.
+ * suo repo, e il limite giornaliero: chi chiede li riporta all'umano, e non cerca
+ * un antenato più lontano.
  */
 export async function requestEscalation(input: EscalationInput, io: EscalationIo): Promise<RequestReply> {
   const { root, ancestor } = input;
@@ -118,6 +126,8 @@ export async function requestEscalation(input: EscalationInput, io: EscalationIo
     report: input.report,
     phase: 'queued',
   };
+  const limit = reserveSlot(io.ledger, request.id, now);
+  if (limit) return { ok: false, reason: limit };
   const ahead = listRequests(root, ancestor).filter((r) => !isOver(r)).length;
   writeRequest(root, request);
   const problem = await ensureQueue(root, ancestor, io);
@@ -159,6 +169,10 @@ async function serve(root: string, request: EscalationRequest, io: EscalationIo)
 }
 
 async function launch(root: string, request: EscalationRequest, io: EscalationIo): Promise<EscalationRequest | null> {
+  if (io.headless.now().getTime() - Date.parse(request.createdAt) > QUEUED_MAX_MS) {
+    fail(root, request, 'la richiesta è rimasta in coda più di un giorno', io);
+    return null;
+  }
   const sessionId = io.headless.newId();
   const running: EscalationRequest = {
     ...request,

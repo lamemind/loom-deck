@@ -282,6 +282,23 @@ Il turno gira con `--permission-prompts none`: un permesso che chiederebbe appro
 
 Lo stato sta in `.claude/loom/headless/`, accanto al sidecar: per conversazione lo stato dell'ultimo turno (`<sessionId>.json`, col pid), l'evento `result` scritto da `claude` (`<sessionId>.out.json`) e il suo stderr (`<sessionId>.err`), riscritti a ogni turno. Un turno in corso si ferma con `kill <pid>`; `status` lo riporta come errore. Uscite di `open` e `reply`: `0` turno avviato, `1` rifiuto, `2` errore d'uso.
 
+### `loom-deck-escalate` — le segnalazioni di una task decise da un antenato
+
+Il quinto comando del pacchetto mette in coda le segnalazioni del report di una task e lancia una session headless di un suo antenato, che le decide al posto dell'utente. L'antenato può stare in un altro repo. Il comando non passa dall'endpoint: il deck deve essere installato, non acceso. Lo invocano le skill del plugin, e il contratto è `docs/escalation-format.md` del plugin.
+
+```bash
+loom-deck-escalate request T12 --root ~/work/factory --from-task T9 --from-root . \
+  --from-session <sessionId> --skill run-task --directive <id> < segnalazioni.md
+loom-deck-escalate status <richiesta> --root ~/work/factory --wait 600
+```
+
+- **`request`** scrive la richiesta in `.claude/loom/escalation/` del repo dell'antenato e torna subito. Rifiuta dove la session non potrebbe lavorare: l'antenato senza una riga in `tasks.md`, o un progetto con un `permissionMode` diverso da `auto` e `bypassPermissions`. Rifiuta anche oltre le 10 session al giorno, contate per tutta la macchina in `~/.local/state/loom-works/escalations/`.
+- **La coda** è un processo staccato, uno per antenato, che serve le richieste in ordine di arrivo e finisce quando sono finite: una session viva alla volta per antenato, una session nuova per richiesta, sempre con opus. Una session che non parte, finisce in errore, riceve un permesso negato, non consegna la risposta o supera i 30 minuti chiude la richiesta come fallita, con una notifica desktop e senza un secondo tentativo. Lo stesso vale per una richiesta rimasta in coda più di un giorno.
+- **`status`** dice a che punto è la richiesta, e riavvia il processo della coda se è morto. **`show`** la stampa per chi decide.
+- **`deliver`** consegna la risposta alla session della task: un turno headless se la session è ferma, l'attesa se un suo turno è in corso. Se la session è aperta in una tab il comando ne stampa il nome ed esce `4`: il messaggio lo manda la session dell'antenato, che poi lo registra con **`delivered`**.
+
+Uscite: `request` `0` in coda, `1` rifiuto; `status` `0` chiusa, `1` fallita, `3` in coda o in corso; `deliver` `0` consegnata, `1` rifiuto, `3` la session lavora ancora, `4` la session è in una tab; `2` errore d'uso o richiesta ignota.
+
 ### `f` — forkare una conversazione
 
 Il fork rama la sessione selezionata: `claude --resume <origine> --fork-session` apre un **sessionId nuovo** con il transcript copiato, lasciando l'origine intatta. Serve quando vuoi ripartire da un certo stato senza perdere il ramo originale — e siccome i due id sono distinti, non esistono mai due processi che scrivono lo stesso file (il vincolo *single-writer* dello store di Claude Code).
@@ -429,7 +446,7 @@ Sessions · tutte (317) · ●2 vive · 📌4 · +213 più vecchie · ↑7 · �
 ## Installazione
 
 ```bash
-npm install -g @lamemind/loom-deck   # comandi globali `loom-deck`, `loom-deck-spawn`, `loom-deck-close`, `loom-deck-headless`
+npm install -g @lamemind/loom-deck   # comandi globali `loom-deck`, `loom-deck-spawn`, `loom-deck-close`, `loom-deck-headless`, `loom-deck-escalate`
 # oppure senza install permanente:
 npx @lamemind/loom-deck
 ```

@@ -66,7 +66,7 @@ const RESULT = (extra: Record<string, unknown> = {}) =>
  * Un `claude` finto: la session resta viva per tre giri d'attesa, poi finisce
  * nel modo che `endings` dice, nell'ordine dei lanci.
  */
-export function fakeIo(endings: Ending[] = [], over: { headless?: Partial<HeadlessIo>; self?: ProcessMark; queueProblem?: string } = {}): FakeIo {
+export function fakeIo(endings: Ending[] = [], over: { headless?: Partial<HeadlessIo>; self?: ProcessMark; queueProblem?: string; ledger?: string } = {}): FakeIo {
   const clock = { now: START };
   const pending: { pid: number; root: string; request: string; ending: Ending; left: number; opts: LaunchOptions }[] = [];
   let nextPid = 5000;
@@ -80,6 +80,7 @@ export function fakeIo(endings: Ending[] = [], over: { headless?: Partial<Headle
     live: new Set(),
     maxLive: 0,
     clock,
+    ledger: over.ledger ?? mkdtempSync(join(tmpdir(), 'loom-esc-ledger-')),
     self: over.self ?? { pid: 100, procStart: 'q' },
     headless: {
       env: { PATH: '/usr/bin', LOOM_TASK: 'T9', LOOM_ORCHESTRATOR: 'T5', CLAUDE_CODE_SESSION_ID: SOURCE_SID },

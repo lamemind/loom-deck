@@ -3,6 +3,7 @@
 // La logica sta in `escalation.ts`; qui argv, attesa e stampa. L'ingresso vero è
 // `loom-deck-escalate.ts`.
 import { resolve } from 'node:path';
+import { DAILY_LIMIT } from './escalation-ledger.js';
 import { deliver, markDelivered } from './escalation-delivery.js';
 import { followRequest, requestEscalation, runQueue, sourceName, type EscalationIo } from './escalation.js';
 import { isRequestId, readDelivery, readRequest, type EscalationPhase, type EscalationRequest } from './escalation-state.js';
@@ -16,7 +17,8 @@ export const ESCALATE_USAGE = `uso: loom-deck-escalate request <TaskID dell'ante
 
 Le segnalazioni del report di una task, decise dalla session di un suo antenato.
 Le richieste stanno in coda nel repo dell'antenato, e un processo staccato lancia
-una session headless alla volta per antenato. Il deck non deve essere acceso.
+una session headless alla volta per antenato, al massimo ${DAILY_LIMIT} al giorno in tutto.
+Il deck non deve essere acceso.
 
   request  mette in coda la richiesta e torna subito; la sezione delle
            segnalazioni arriva da stdin

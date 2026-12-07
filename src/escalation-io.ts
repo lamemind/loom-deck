@@ -1,6 +1,7 @@
 // L'I/O vero dell'escalation: il processo della coda, la notifica, la fine
 // forzata di una session. Il test usa un `EscalationIo` proprio.
 import { fileURLToPath } from 'node:url';
+import { ledgerDir } from './escalation-ledger.js';
 import { queueLog } from './escalation-state.js';
 import type { EscalationIo } from './escalation.js';
 import { HEADLESS_DROP_ENV } from './headless.js';
@@ -26,6 +27,7 @@ export function realEscalationIo(): EscalationIo {
   return {
     headless,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    ledger: ledgerDir(),
     self: { pid: process.pid, procStart: headless.procStartOf(process.pid) },
     startQueue: async (root, ancestor) => {
       const env = dropEnv(process.env, HEADLESS_DROP_ENV) as NodeJS.ProcessEnv;
