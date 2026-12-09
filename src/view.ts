@@ -281,7 +281,6 @@ export function isVisible(task: Task, view: ViewState): boolean {
 // figlie di ognuno con la STESSA chain, poi si appiattisce in preordine. Una
 // chiave gerarchica dentro `compareTasks` produrrebbe un ordine corretto solo
 // per la chain di default e sbagliato per tutte le altre.
-// Meccanica: runtime/reference/loom-deck/taskpane/loom-deck-taskpane-hierarchy.md
 
 /** Glifo della spina di blocco: assente = task normale, che
  *  NON riserva le 2 colonne davanti alla descrizione. */

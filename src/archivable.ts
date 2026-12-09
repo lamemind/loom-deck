@@ -78,10 +78,8 @@ export interface ScanOptions {
 /**
  * Cascata a tre gradini + skip finale. `cleanup-done-tasks.sh` ne ha solo due:
  * il gradino ② (`Last tracked commit`) è uscito dallo schema del task file, sui
- * task file nuovi è vuoto e la cascata converge a quella dello script. La
- * divergenza e il motivo per cui il gradino ② resta sono descritti in
- * `runtime/reference/loom-deck/taskpane/loom-deck-taskpane-header.md`
- * §Contatore task archiviabili. Un contatore fermo al primo gradino
+ * task file nuovi è vuoto e la cascata converge a quella dello script. Il
+ * gradino ② resta perché un contatore fermo al primo gradino
  * sottostimerebbe senza dirlo: una parte delle Done non porta `Done at`.
  *
  * Il gradino ③ è un'approssimazione già accettata dallo script: `git log -1`

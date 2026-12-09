@@ -1,6 +1,5 @@
 // Data dell'ultimo commit che ha toccato ogni task file, in UNA
-// passata di `git log` invece di uno spawn per file
-// (runtime/reference/loom-deck/loom-deck-commit-times.md).
+// passata di `git log` invece di uno spawn per file.
 //
 // `--format=#%ct` mette un prefisso che nessun path porta: la riga vuota
 // compare anche FRA il timestamp e i path (non solo a fine blocco), quindi non

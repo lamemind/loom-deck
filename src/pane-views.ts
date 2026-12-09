@@ -19,8 +19,6 @@
 //    navigando, e il catalogo tornerebbe dinamico per la via di dietro.
 //  - `↑N`/`↓N` non stanno qui: contano elementi fuori finestra per altezza del
 //    terminale, cioè una POSIZIONE, non un insieme.
-//
-// Meccanica e alternative scartate: runtime/reference/loom-deck/input/loom-deck-header-selector.md
 
 import type { Task } from './tasks.js';
 import type { AssembledList, SessionRow } from './session-list.js';
