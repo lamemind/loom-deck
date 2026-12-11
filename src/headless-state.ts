@@ -19,7 +19,7 @@
 //
 // L'esito ha tre classi meccaniche più «in corso»: se un turno
 // chiuso sia una domanda o una fine lo giudica chi legge il testo finale, non
-// un pattern su `D{N}` o 🚦 che sbaglierebbe in silenzio alla prima skill che
+// un pattern sul testo che sbaglierebbe in silenzio alla prima skill che
 // cambia forma.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

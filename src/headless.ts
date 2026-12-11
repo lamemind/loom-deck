@@ -351,7 +351,7 @@ export async function openHeadless(
 }
 
 /** Il primo turno di una conversazione nuova su una task, già deciso. */
-export interface TaskTurn {
+interface TaskTurn {
   sessionId: string;
   task: string;
   kind: string;
@@ -361,12 +361,9 @@ export interface TaskTurn {
   orchestrator: OrchestratorOrigin | null;
 }
 
-/**
- * Scrive il binding nel sidecar e lancia il turno. I rifiuti spettano a chi
- * chiama: un'azione del catalogo (`openHeadless`), una richiesta di escalation
- * (`escalation.ts`).
- */
-export async function openTaskTurn(turn: TaskTurn, root: string, io: HeadlessIo): Promise<TurnReply> {
+/** Scrive il binding nel sidecar e lancia il turno. I rifiuti spettano a chi
+ *  chiama. */
+async function openTaskTurn(turn: TaskTurn, root: string, io: HeadlessIo): Promise<TurnReply> {
   const { sessionId, task, kind, model, note, prompt, orchestrator } = turn;
   const ctx = projectContext(root, io);
   const tab = compose(deckArgs(task, sessionId, model, note, '', orchestrator?.orchestrator), ctx, io);

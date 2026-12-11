@@ -449,9 +449,6 @@ export interface SessionProcess {
   kind: string;
   /** Lo `status` del registro com'è scritto (`busy`, `idle`, …). */
   state: string;
-  /** Il nome della conversazione: l'indirizzo a cui un'altra conversazione le
-   *  manda un messaggio. */
-  name: string;
 }
 
 /**
@@ -473,6 +470,5 @@ export function sessionProcesses(
     entrypoint: r.entrypoint,
     kind: r.kind,
     state: r.entry.state,
-    name: r.entry.name,
   }));
 }
