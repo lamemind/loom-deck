@@ -9,7 +9,6 @@
 //
 // Non è un file di test (`*.test.ts`): il runner non lo esegue, lo importano.
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 
 /** Il motivo per cui un test che dipende da `why` non gira qui, o `false`. */
 export function unixOnly(why: string): string | false {
@@ -58,12 +57,4 @@ export function ptyDriverGate(): string | false {
     unixOnly('pty-frame.py usa pty, termios e TIOCSWINSZ') ||
     (hasPython() ? false : 'python3 assente')
   );
-}
-
-/**
- * Il gate dei test che avviano il deck vero sotto `test/pty-frame.py` sul
- * progetto loom che contiene il deck: il driver, poi il progetto.
- */
-export function ptyGate(tasksPath: string): string | false {
-  return ptyDriverGate() || (existsSync(tasksPath) ? false : `progetto loom assente (${tasksPath})`);
 }

@@ -3,14 +3,15 @@
 // leggono il frame come testo senza sequenze, su un terminale di 120×44 sempre
 // uguale. La larghezza la misura `frame-width*.test.ts`, coi suoi strumenti in
 // `frame-kit.ts`.
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CAN_RUN, PROJECT, TASKS, runDeck, stripAnsi } from './pty-harness.js';
+import { hatTaskList } from './hat-fixture.js';
+import { runDeck, stripAnsi } from './pty-harness.js';
 
 export function capture(
   keys: string,
-  cwd: string = PROJECT,
+  cwd?: string,
   extraEnv: NodeJS.ProcessEnv = {},
 ): string {
   return stripAnsi(captureRaw(keys, cwd, extraEnv));
@@ -21,7 +22,7 @@ export function capture(
  *  `stripAnsi` cancellerebbe insieme al resto. */
 export function captureRaw(
   keys: string,
-  cwd: string = PROJECT,
+  cwd?: string,
   extraEnv: NodeJS.ProcessEnv = {},
 ): string {
   return runDeck({ cols: 120, rows: 44, keys, cwd, env: extraEnv });
@@ -73,9 +74,9 @@ export const LIST_FRAME = /\d+×\d+ · v\d/;
 export function singleSessionProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const root = mkdtempSync(join(tmpdir(), 'loom-deck-onesession-'));
   const proj = join(root, 'proj');
-  mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(proj, 'docs', 'tasks'), { recursive: true });
   writeFileSync(
-    join(proj, 'runtime', 'tasks.md'),
+    join(proj, 'docs', 'tasks.md'),
     ['# Tasks', '', '## Tasks Overview', '', '| ID | Pri | Prog | Task |', '| --- | --- | --- | --- |'].join(
       '\n',
     ) + '\n',
@@ -110,9 +111,9 @@ export function singleSessionProject(): { proj: string; env: NodeJS.ProcessEnv }
  */
 export function configProject(): string {
   const root = mkdtempSync(join(tmpdir(), 'loom-deck-spawncfg-'));
-  mkdirSync(join(root, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(root, 'docs', 'tasks'), { recursive: true });
   mkdirSync(join(root, '.claude'), { recursive: true });
-  if (CAN_RUN) copyFileSync(TASKS, join(root, 'runtime', 'tasks.md'));
+  writeFileSync(join(root, 'docs', 'tasks.md'), hatTaskList());
   writeFileSync(
     join(root, '.claude', 'loom-works.json'),
     JSON.stringify({ id: 'prova', emoji: '🧵', name: 'prova' }, null, 2) + '\n',

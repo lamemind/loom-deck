@@ -35,7 +35,7 @@ export const DETAIL_RUN_TITLE = 'collaudo dlv';
 export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const root = mkdtempSync(join(tmpdir(), 'deck-detail-'));
   const proj = join(root, 'proj');
-  mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(proj, 'docs', 'tasks'), { recursive: true });
   mkdirSync(join(proj, '.claude', 'loom'), { recursive: true });
   mkdirSync(join(root, 'home'), { recursive: true });
   writeFileSync(
@@ -56,7 +56,7 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
     ['T6', '⚡', '🔵', 'epica del collaudo'],
   ];
   writeFileSync(
-    join(proj, 'runtime', 'tasks.md'),
+    join(proj, 'docs', 'tasks.md'),
     ['# Tasks', '', '## Tasks Overview', '', '| ID | Pri | Prog | Task |', '| --- | --- | --- | --- |']
       .concat(rows.map((r) => `| ${r.join(' | ')} |`))
       .join('\n') + '\n',
@@ -95,7 +95,7 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
     return `- ${box} **DLV${n}** — voce di collaudo con \`codice\` e un 🧵 glifo largo, ${'testo lungo '.repeat(12)}`;
   });
   const preflight = ['### Preflight 2026-10-26 11:56', '', '- nessuna ambiguità'];
-  const tasks = join(proj, 'runtime', 'tasks');
+  const tasks = join(proj, 'docs', 'tasks');
   writeFileSync(join(tasks, 'T1-eseguibile.md'), file('T1', 'M', many, preflight));
   writeFileSync(join(tasks, 'T2-chiusa.md'), file('T2', 'M', ['- [x] primo', '- [x] secondo'], preflight));
   writeFileSync(join(tasks, 'T3-size-l.md'), file('T3', 'L', ['- [ ] primo', '- [ ] secondo'], []));

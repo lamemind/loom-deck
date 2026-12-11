@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ESC, PROJECT, SKIP } from './pty-harness.js';
+import { ESC, SKIP } from './pty-harness.js';
 import { LIST_FRAME, capture, lastFrame } from './modes-kit.js';
 import { detailProject } from './detail-fixture.js';
 
@@ -107,7 +107,7 @@ test('riga due: il click su un indicatore rientra dalla sua combo', { skip: SKIP
   // click preme `^U`. Lo script è uno stub coi membri allineati: il bump rifiuta
   // e lo dice, e nessun commit tocca il cappello. `WW` aspetta la prima misura.
   const frame = lastFrame(
-    capture('WW@116,3;', PROJECT, { LOOM_DECK_PLUGIN_CACHE_ROOT: alignedGitlinkCache() }),
+    capture('WW@116,3;', undefined, { LOOM_DECK_PLUGIN_CACHE_ROOT: alignedGitlinkCache() }),
   );
   assert.match(frame, /\^U → gitlink già allineato/, `il click non ha premuto ^U: ${frame}`);
 });

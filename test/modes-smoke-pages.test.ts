@@ -3,10 +3,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CANC, CAN_RUN, CTRL_L, CTRL_S, ESC, SKIP, TASKS } from './pty-harness.js';
+import { hatTaskList } from './hat-fixture.js';
+import { CANC, CTRL_L, CTRL_S, ESC, SKIP } from './pty-harness.js';
 import { LIST_FRAME, capture, configProject, lastFrame } from './modes-kit.js';
 import { MODELS, MODEL_DEFAULT, spawnAction } from '../src/spawn-catalog.js';
 
@@ -51,8 +52,8 @@ test('pagina azioni: senza un file di progetto `w` rifiuta e lo dice', { skip: S
   // deck: quel file regge identità, label e registry di compass, e il deck non
   // li conosce nemmeno tutti.
   const naked = mkdtempSync(join(tmpdir(), 'loom-deck-noconfig-'));
-  mkdirSync(join(naked, 'runtime', 'tasks'), { recursive: true });
-  if (CAN_RUN) copyFileSync(TASKS, join(naked, 'runtime', 'tasks.md'));
+  mkdirSync(join(naked, 'docs', 'tasks'), { recursive: true });
+  writeFileSync(join(naked, 'docs', 'tasks.md'), hatTaskList());
   const frame = capture(`${CTRL_S}\rDR\rw`, naked);
   assert.match(frame, /⚠|ENOENT|no such file/i, frame);
 });

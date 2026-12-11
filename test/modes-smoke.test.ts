@@ -18,17 +18,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CANC, CTRL_F, CTRL_L, CTRL_S, ESC, PROJECT, SKIP } from './pty-harness.js';
+import { CANC, CTRL_F, CTRL_L, CTRL_S, ESC, SKIP } from './pty-harness.js';
 import { LIST_FRAME, capture, lastFrame } from './modes-kit.js';
 import { detailProject } from './detail-fixture.js';
+import { hatProject } from './hat-fixture.js';
 
 type Project = { proj: string; env: NodeJS.ProcessEnv };
 
-const realProject = (): Project => ({ proj: PROJECT, env: {} });
-
 // Ogni voce: i tasti da battere e un frammento che DEVE comparire nel frame
 // finale. Il frammento è scelto fra ciò che solo quel modo disegna. `project`
-// assente = il cappello vero; `last` legge l'attesa sull'ultimo frame invece
+// assente = il cappello di prova; `last` legge l'attesa sull'ultimo frame invece
 // che sull'intero buffer della cattura, per un frammento che anche la lista
 // disegnata prima dei tasti potrebbe portare.
 const MODES: Array<{
@@ -75,7 +74,7 @@ const MODES: Array<{
 
 for (const m of MODES) {
   test(`modo ${m.name}: si apre`, { skip: SKIP }, () => {
-    const { proj, env } = (m.project ?? realProject)();
+    const { proj, env } = (m.project ?? hatProject)();
     const captured = capture(m.keys, proj, env);
     const frame = m.last ? lastFrame(captured) : captured;
     assert.match(frame, m.expect, `il modo ${m.name} non ha disegnato il proprio frame`);
@@ -126,7 +125,7 @@ test('^K dentro il detail non spawna', { skip: SKIP }, () => {
 
 for (const m of MODES.filter((x) => x.name !== 'normal')) {
   test(`modo ${m.name}: esc riporta alla lista`, { skip: SKIP }, () => {
-    const { proj, env } = (m.project ?? realProject)();
+    const { proj, env } = (m.project ?? hatProject)();
     const frame = lastFrame(capture(`${m.keys}${ESC}`, proj, env));
     // La riga delle surface built-in esiste SOLO in modalità normale
     // (`launchLine`): è il marcatore che dice «siamo tornati alla lista».

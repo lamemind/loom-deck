@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROJECT, SKIP } from './pty-harness.js';
+import { hatProject } from './hat-fixture.js';
+import { SKIP } from './pty-harness.js';
 import { alive, capture, lastFrame } from './modes-kit.js';
 import { detailProject } from './detail-fixture.js';
 import { loadLaunch } from '../src/config.js';
@@ -22,7 +23,7 @@ import { launchRow } from '../src/frame.js';
 const clickLaunch = (col: number) => `@${col},4;`;
 
 // 120 colonne: la stessa dimensione fissa con cui `captureRaw` apre il pty.
-const projectLaunchRow = () => launchRow(loadLaunch(PROJECT), 120);
+const projectLaunchRow = () => launchRow(loadLaunch(hatProject().proj), 120);
 
 test('click su `t 💻` apre il terminale, come il tasto t', { skip: SKIP }, () => {
   const captured = capture(clickLaunch(4));

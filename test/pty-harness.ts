@@ -17,14 +17,11 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ptyGate } from './platform-gates.js';
+import { hatProject } from './hat-fixture.js';
+import { ptyDriverGate } from './platform-gates.js';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const PKG = dirname(HERE);
-/** Progetto su cui girare: il cappello che contiene il deck come submodule. */
-export const PROJECT = dirname(PKG);
-export const TASKS = join(PROJECT, 'runtime', 'tasks.md');
-
 /**
  * Il deck che i gate avviano è la BUILD, non i sorgenti: `tsx src/cli.tsx`
  * transpilerebbe il deck a ogni cattura, e le catture sono centinaia per suite.
@@ -38,17 +35,17 @@ export const TASKS = join(PROJECT, 'runtime', 'tasks.md');
 export const DECK_CLI = join(PKG, 'dist', 'cli.js');
 const DECK_CMD = [process.execPath, DECK_CLI];
 
-// Il motivo del salto lo dà `ptyGate`, e nomina la dipendenza vera: su
+// Il motivo del salto lo dà `ptyDriverGate`, e nomina la dipendenza vera: su
 // Windows il gate non parte nemmeno con Python installato. Nella suite
 // rapida (`npm test`) non parte nessun gate pty, e senza build non c'è il deck
 // da avviare.
-export const SKIP = ptyGate(TASKS) || (existsSync(DECK_CLI) ? false : 'build assente: npm run build');
-export const CAN_RUN = SKIP === false;
+export const SKIP = ptyDriverGate() || (existsSync(DECK_CLI) ? false : 'build assente: npm run build');
 
 export interface DeckRun {
   cols: number;
   rows: number;
   keys: string;
+  /** Assente = il cappello di prova, con la sua `HOME`. */
   cwd?: string;
   env?: NodeJS.ProcessEnv;
 }
@@ -58,10 +55,11 @@ export interface DeckRun {
  * `pty-frame.py`, poi SIGKILL: torna il buffer grezzo del pty seguito dalla riga
  * `<<PROC alive|exit=N>>`.
  */
-export function runDeck({ cols, rows, keys, cwd = PROJECT, env = {} }: DeckRun): string {
+export function runDeck({ cols, rows, keys, cwd, env = {} }: DeckRun): string {
+  const hat = cwd === undefined ? hatProject() : null;
   return execFileSync(
     'python3',
-    [join(HERE, 'pty-frame.py'), String(cols), String(rows), cwd, ...DECK_CMD, '--keys', keys],
+    [join(HERE, 'pty-frame.py'), String(cols), String(rows), hat?.proj ?? cwd!, ...DECK_CMD, '--keys', keys],
     {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -71,16 +69,12 @@ export function runDeck({ cols, rows, keys, cwd = PROJECT, env = {} }: DeckRun):
         // un'azione — `⏎` apre una tab Ptyxis, `t` un terminale, `⏎` nel modale
         // edit committa. Senza freno ogni run dei test aprirebbe finestre reali.
         LOOM_DECK_NO_SPAWN: '1',
-        // La docs-root del progetto arriva da qui: `docsRootName` legge
-        // `LOOM_DECK_DOCS_ROOT` prima del file config, e i progetti sintetici dei gate
-        // non dichiarano `docsRoot`. Senza, il deck cerca `docs/tasks.md`, la lista
-        // task è vuota e i modi che richiedono una task selezionata non si aprono affatto.
-        LOOM_DECK_DOCS_ROOT: 'runtime',
         // Un endpoint per deck: i deck degli scenari girano anche in
         // parallelo sullo stesso progetto, e con una cartella dei socket in
         // comune quello che resta aperto subentrerebbe a quello che muore, e la
         // nota del subentro coprirebbe la nota che lo scenario guarda.
         XDG_RUNTIME_DIR: mkdtempSync(join(tmpdir(), 'rt-')),
+        ...hat?.env,
         ...env,
       },
     },

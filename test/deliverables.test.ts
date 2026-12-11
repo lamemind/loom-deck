@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -20,7 +21,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** Il cappello che contiene il deck come submodule: task file veri e sorgente
  *  del plugin, cioè le due metà del confronto. */
 const PROJECT = dirname(dirname(HERE));
-const TASKS_DIR = join(PROJECT, 'runtime', 'tasks');
+/** La sede dei task file del cappello, qualunque sia: lo script li cerca altrove,
+ *  nella copia di `parityProject`. */
+const TASKS_DIR = ['tasks', 'docs/tasks', 'runtime/tasks']
+  .map((dir) => join(PROJECT, dir))
+  .find((dir) => existsSync(dir));
 const SCRIPT = join(PROJECT, 'loom-works-plugin', 'scripts', 'task', 'task-deliverables.sh');
 
 const summary = (dlvs: readonly Deliverable[]) => dlvs.map((d) => `${d.n}:${d.done ? 'x' : ' '}`);
@@ -172,7 +177,16 @@ test('su una task chiusa vince «chiusa», anche con una premessa decaduta o Siz
 const PARITY_SKIP =
   unixOnly('task-deliverables.sh è uno script bash') ||
   (existsSync(SCRIPT) ? false : `sorgente del plugin assente (${SCRIPT})`) ||
-  (existsSync(TASKS_DIR) ? false : `task file del cappello assenti (${TASKS_DIR})`);
+  (TASKS_DIR ? false : `task file del cappello assenti (${PROJECT})`);
+
+/** Una copia dei task file in `docs/tasks/`, la sede che lo script legge senza un
+ *  file di progetto: così il confronto non dipende dalla sede del cappello. */
+function parityProject(files: readonly string[]): string {
+  const root = mkdtempSync(join(tmpdir(), 'deck-parity-'));
+  mkdirSync(join(root, 'docs', 'tasks'), { recursive: true });
+  for (const f of files) copyFileSync(join(TASKS_DIR!, f), join(root, 'docs', 'tasks', f));
+  return root;
+}
 
 /**
  * Lo script su tutti i task file in UNA bash: uno spawn per file costerebbe
@@ -184,14 +198,15 @@ function scriptRuns(files: readonly string[]): Map<string, { exit: number; out: 
     'S="$1"; shift',
     'for f in "$@"; do',
     '  printf "@@@ %s\\n" "$f"',
-    '  bash "$S" --docs-root runtime "${f%%-*}" 2>&1',
+    '  bash "$S" "${f%%-*}" 2>&1',
     '  printf "@@@ exit %d\\n" "$?"',
     'done',
   ].join('\n');
-  const env: NodeJS.ProcessEnv = { ...process.env, PROJECT_ROOT: PROJECT };
+  const root = parityProject(files);
+  const env: NodeJS.ProcessEnv = { ...process.env, PROJECT_ROOT: root };
   delete env.LOOM_TASK;
   const raw = execFileSync('bash', ['-c', loop, 'parity', SCRIPT, ...files], {
-    cwd: PROJECT,
+    cwd: root,
     env,
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
@@ -228,7 +243,7 @@ function expected(file: string, run: { exit: number; out: string }): Deliverable
 }
 
 test('parità con task-deliverables.sh su ogni task file del cappello', { skip: PARITY_SKIP }, () => {
-  const files = readdirSync(TASKS_DIR)
+  const files = readdirSync(TASKS_DIR!)
     .filter((f) => /^T\d+-.*\.md$/.test(f))
     .sort();
   assert.ok(files.length > 0, 'nessun task file da confrontare');
@@ -238,7 +253,7 @@ test('parità con task-deliverables.sh su ogni task file del cappello', { skip: 
     const run = runs.get(file);
     assert.ok(run, `${file}: lo script non ha prodotto un blocco`);
     const want = expected(file, run);
-    const raw = readFileSync(join(TASKS_DIR, file), 'utf8');
+    const raw = readFileSync(join(TASKS_DIR!, file), 'utf8');
     for (const [label, text] of [['grezzo', raw], ['sanificato', sanitize(raw)]] as const) {
       const got = parseDeliverables(text);
       assert.deepEqual(summary(got), summary(want), `${file} (${label}): numero o stato dei DLV diversi`);

@@ -11,8 +11,7 @@
 //
 // Il deck ha bisogno di un TTY vero (Ink non renderizza altrimenti) e di una
 // geometria imposta: da qui l'helper Python con `pty.openpty` + `TIOCSWINSZ`.
-// Senza python3, o senza un progetto loom su cui girare, il gate si salta
-// invece di fallire: è uno smoke-test d'ambiente, non un unit.
+// Senza python3 il gate si salta invece di fallire: è uno smoke-test d'ambiente, non un unit.
 //
 // I gate di larghezza stanno in più file `frame-width*.test.ts`, uno per
 // gruppo di schermate: il runner esegue i file in parallelo e le catture di un

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CANC, CTRL_C, ESC, PROJECT, SKIP } from './pty-harness.js';
+import { CANC, CTRL_C, ESC, SKIP } from './pty-harness.js';
 import { alive, capture, configProject, lastFrame, singleSessionProject } from './modes-kit.js';
 
 // Sul pane sessioni il bersaglio di `CANC` lo decide il FOCUS, come per `⏎`:
@@ -55,7 +55,7 @@ test('CANC su una riga meta della vista archiviabili prende l\'insieme', {
   // bulk. Con soglia a 1 giorno l'insieme non è vuoto su un progetto giovane, e
   // il bersaglio è quello che la vista MOSTRA — la conferma parla di N
   // task, non di una.
-  const frame = lastFrame(capture(`TT${CANC}`, PROJECT, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
+  const frame = lastFrame(capture(`TT${CANC}`, undefined, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
   assert.match(frame, /eliminare \d+ task\?/i, `bulk non riconosciuto: ${frame}`);
 });
 
@@ -66,7 +66,7 @@ test('con una task selezionata CANC resta sulla singola, anche su archiviabili',
   // vista), il tasto tocca quella task e basta. È la regola che tiene l'azione
   // di massa lontana un movimento dalle righe task, invece che a zero tasti di
   // distanza — nessuno preme guardando `T91` evidenziata e ne pota altre 25.
-  const frame = lastFrame(capture(`TTDD${CANC}`, PROJECT, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
+  const frame = lastFrame(capture(`TTDD${CANC}`, undefined, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
   assert.match(frame, /eliminare T\d+\?/i, `il bulk ha scavalcato la selezione: ${frame}`);
   assert.doesNotMatch(frame, /eliminare \d+ task\?/i, `bersaglio di massa su riga task: ${frame}`);
 });
@@ -77,7 +77,7 @@ test('la conferma dice che una task con 💎 o file non tracciati resta', { skip
   // l'esito la nomina. Promettere 7 e farne 5 senza averlo detto sarebbe una
   // bugia che non compare da nessuna parte: la conferma lo annuncia, e la riga
   // di stato a potatura finita nomina quali.
-  const frame = lastFrame(capture(`TT${CANC}`, PROJECT, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
+  const frame = lastFrame(capture(`TT${CANC}`, undefined, { LOOM_DECK_ARCHIVABLE_DAYS: '1' }));
   assert.match(frame, /resta una task con 💎 o file non tracciati/i, `la conferma non dice chi resta: ${frame}`);
 });
 

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import stringWidth from 'string-width';
-import { PROJECT, runDeck } from './pty-harness.js';
+import { runDeck } from './pty-harness.js';
 import { termWidth } from '../src/width.js';
 import { SPAWN_ACTIONS } from '../src/spawn-catalog.js';
 
@@ -25,7 +25,7 @@ export function capture(
   rows: number,
   keys: string,
   extraEnv: NodeJS.ProcessEnv = {},
-  cwd: string = PROJECT,
+  cwd?: string,
 ): string {
   return runDeck({ cols, rows, keys, cwd, env: extraEnv }).replace(PROC_VERDICT, '');
 }
@@ -226,7 +226,7 @@ export const ARCHIVABLE_ON = { LOOM_DECK_ARCHIVABLE_DAYS: '1' };
 export function mixedIdProject(): string {
   const root = mkdtempSync(join(tmpdir(), 'deck-mixed-'));
   const proj = join(root, 'proj');
-  mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(proj, 'docs', 'tasks'), { recursive: true });
   mkdirSync(join(proj, '.claude', 'loom'), { recursive: true });
 
   // Un `name` più largo del budget della testata: è l'unico pezzo di
@@ -252,7 +252,7 @@ export function mixedIdProject(): string {
     ['T1024', '⚡', '🔵', 'la task con l’id più largo della lista'],
   ];
   writeFileSync(
-    join(proj, 'runtime', 'tasks.md'),
+    join(proj, 'docs', 'tasks.md'),
     ['# Tasks', '', '## Tasks Overview', '', '| ID | Pri | Prog | Task |', '| --- | --- | --- | --- |']
       .concat(rows.map((r) => `| ${r.join(' | ')} |`))
       .join('\n') + '\n',

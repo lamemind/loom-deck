@@ -47,10 +47,10 @@ import { detailProject } from './detail-fixture.js';
 function rowOnlyProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const root = mkdtempSync(join(tmpdir(), 'loom-deck-smoke-'));
   const proj = join(root, 'proj');
-  mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(proj, 'docs', 'tasks'), { recursive: true });
   mkdirSync(join(root, 'home'), { recursive: true });
   writeFileSync(
-    join(proj, 'runtime', 'tasks.md'),
+    join(proj, 'docs', 'tasks.md'),
     [
       '# Tasks',
       '',

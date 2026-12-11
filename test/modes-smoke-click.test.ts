@@ -139,9 +139,9 @@ test('secondo click sulla task già selezionata apre il detail, come ⏎', { ski
 function clickSessionsProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const root = mkdtempSync(join(tmpdir(), 'loom-deck-clicksessions-'));
   const proj = join(root, 'proj');
-  mkdirSync(join(proj, 'runtime', 'tasks'), { recursive: true });
+  mkdirSync(join(proj, 'docs', 'tasks'), { recursive: true });
   writeFileSync(
-    join(proj, 'runtime', 'tasks.md'),
+    join(proj, 'docs', 'tasks.md'),
     ['# Tasks', '', '## Tasks Overview', '', '| ID | Pri | Prog | Task |', '| --- | --- | --- | --- |'].join(
       '\n',
     ) + '\n',
