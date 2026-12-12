@@ -31,10 +31,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { docsRootName, loadPurgeDays, type LaunchEntry } from './config.js';
+import { loadPurgeDays, type LaunchEntry } from './config.js';
 import { pluginScript } from './plugin-cache.js';
 import { parsePurgeLines, purgeLinesText } from './purge.js';
 import { shellQuote } from './spawn.js';
+import { resolveTasksHome } from './tasks.js';
 
 export const PURGE_SCRIPT = 'scripts/task/cleanup-done-tasks.sh';
 
@@ -245,7 +246,7 @@ export function purgeBlocker(projectRoot: string, sessions: readonly SessionStat
   if (bySession) return bySession;
   const byGit = gitStateBlocker(readGitHead(projectRoot));
   if (byGit) return byGit;
-  const tasksRel = `${docsRootName(projectRoot)}/tasks.md`;
+  const tasksRel = resolveTasksHome(projectRoot).listRel;
   const dirty = tasksMdDirty(projectRoot, tasksRel);
   if (dirty === null) return `stato di ${tasksRel} non leggibile da git`;
   if (dirty) return `${tasksRel} ha modifiche non committate`;

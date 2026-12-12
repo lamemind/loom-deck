@@ -9,7 +9,6 @@ import { join } from 'node:path';
 const HOME = mkdtempSync(join(tmpdir(), 'loom-hl-home-'));
 process.env.HOME = HOME;
 process.env.USERPROFILE = HOME;
-delete process.env.LOOM_DECK_DOCS_ROOT;
 
 import {
   HEADLESS_DROP_ENV,
@@ -75,7 +74,7 @@ function project(cfg: Record<string, unknown> = {}): string {
   mkdirSync(join(root, '.claude'), { recursive: true });
   writeFileSync(
     join(root, '.claude', 'loom-works.json'),
-    JSON.stringify({ id: 'demo', emoji: '🧪', owner: 'LOCAL', name: 'demo', docsRoot: 'docs', permissionMode: 'auto', ...cfg }),
+    JSON.stringify({ id: 'demo', emoji: '🧪', owner: 'LOCAL', name: 'demo', permissionMode: 'auto', ...cfg }),
   );
   mkdirSync(join(root, 'docs', 'tasks'), { recursive: true });
   writeFileSync(

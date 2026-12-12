@@ -463,51 +463,6 @@ export function loadPurgeDays(projectRoot: string): number | null {
   }
 }
 
-/** La docs-root di un progetto che non la dichiara: la stessa di `lw_docs_root`
- *  nel plugin. */
-export const DEFAULT_DOCS_ROOT = 'docs';
-
-/** Stringa non vuota, presa così com'è: è il valore che il plugin legge con
- *  `jq -r '.docsRoot'`, e due letture che normalizzassero in modo diverso
- *  manderebbero deck e skill in due cartelle. */
-export function parseDocsRoot(raw: unknown): string | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const v = (raw as { docsRoot?: unknown }).docsRoot;
-  return typeof v === 'string' && v.trim() ? v : null;
-}
-
-/**
- * Nome della cartella doc del progetto (`docs`, `runtime`, …): `tasks.md` e
- * `tasks/` stanno lì sotto.
- *
- * Precedenza `env → file → default`. L'env la imposta solo compass, che la
- * antepone al comando: un deck avviato a mano da una shell — su Linux, e su
- * Windows sempre, perché lì compass non esiste — senza il file cercherebbe
- * `docs/` e mostrerebbe una lista vuota invece di un errore. Il
- * campo `docsRoot` del file è la fonte unica della famiglia (lo legge anche il
- * plugin): il deck lo legge da sé.
- *
- * L'env resta IN TESTA, e non solo per i test: è il canale con cui compass
- * passa il valore del registry, e una env impostata è una scelta esplicita di
- * chi avvia, che batte il file come `LOOM_DECK_ARCHIVABLE_DAYS` batte
- * `archivableDays`.
- *
- * Si risolve UNA volta per vita del deck, in `cli.tsx`, e il valore scende a
- * chi lo usa: i path di `tasks.md` e dei task file devono vedere la stessa
- * cartella.
- */
-export function docsRootName(projectRoot: string): string {
-  const env = process.env.LOOM_DECK_DOCS_ROOT;
-  if (env) return env;
-  try {
-    const fromFile = parseDocsRoot(JSON.parse(readFileSync(configFilePath(projectRoot), 'utf8')));
-    if (fromFile !== null) return fromFile;
-  } catch {
-    // file assente o malformato → default, come loadLaunch/loadIdentity
-  }
-  return DEFAULT_DOCS_ROOT;
-}
-
 // Serve a titolare le tab spawnate dal deck in modo
 // matchabile: compass riconosce la finestra cercando nel titolo della tab ATTIVA
 // un prefisso `<emoji-di-surface> <name>`. Senza titolo la finestra esce dal

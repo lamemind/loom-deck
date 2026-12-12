@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const FORMAT_RE = /^#(\d+)$/;
-// Il basename del task file, non il path intero (che cambia con la docs-root)
+// Il basename del task file, non il path intero (che cambia con la sede delle task)
 // e non `TASK_ID_RE` di tasks.ts (ancorata all'id nudo, non matcha `T136-x.md`).
 const TASK_FILE_RE = /^(T\d+)-.*\.md$/;
 

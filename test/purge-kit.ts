@@ -60,7 +60,7 @@ export function fakeProject(tasks: readonly FakeTask[], extra: Record<string, un
   git(root, 'config', 'commit.gpgsign', 'false');
   writeFileSync(
     join(root, '.claude', 'loom-works.json'),
-    JSON.stringify({ id: 'bench', emoji: '🧪', name: 'bench', docsRoot: 'docs', ...extra }) + '\n',
+    JSON.stringify({ id: 'bench', emoji: '🧪', name: 'bench', ...extra }) + '\n',
   );
   let md = '# Tasks\n\n## Tasks Overview\n\n| ID  | Pri | Prog | Task |\n| --- | --- | ---- | ---- |\n';
   for (const t of tasks) {

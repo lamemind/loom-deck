@@ -497,7 +497,7 @@ npm test         # node:test sul core vista (src/view.ts), senza Ink né termina
 
 Il core di filtri e ordinamenti (`src/view.ts`) è **puro**: nessun import da Ink o React, nessun I/O. È il motivo per cui è testabile con `node:test` su array fixture, mentre la TUI resta un guscio sottile che lo consuma.
 
-Il deck cerca `tasks.md` in `$PWD/<docs-root>/tasks.md`. La docs-root si risolve in quest'ordine: la variabile `LOOM_DECK_DOCS_ROOT`, se impostata; il campo `docsRoot` di `$PWD/.claude/loom-works.json`; `docs`. Un progetto con docs-root non-standard la dichiara nel file, e il deck la trova anche avviato a mano.
+Il deck legge la lista delle task in `$PWD/tasks/0-tasks.md`, con i task file in `$PWD/tasks/`, quando quel file esiste; altrimenti in `$PWD/docs/tasks.md`, con i task file in `$PWD/docs/tasks/`. È la stessa cascata del plugin, e la sede non si configura. Il deck risolve la sede all'avvio: un deck aperto prima dello spostamento delle task in `tasks/` resta sulla sede vecchia fino al riavvio.
 
 La lista si **auto-aggiorna** quando `tasks.md` cambia sotto (poll su `mtime`, ~1.5s):
 crei/checkpoint una task da un'altra sessione → il deck la riflette senza riavvio.

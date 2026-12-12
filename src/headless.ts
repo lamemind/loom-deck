@@ -21,7 +21,7 @@
 // con un `claude` finto. Il disco del progetto no: si legge e si scrive davvero,
 // su cartelle temporanee.
 import { readFileSync } from 'node:fs';
-import { configFilePath, docsRootName } from './config.js';
+import { configFilePath } from './config.js';
 import { planSpawnRequest, resolveOrchestrator, type OrchestratorOrigin } from './endpoint-spawn.js';
 import { claudeEnv } from './git-bash.js';
 import { modelAlias } from './glyphs.js';
@@ -52,7 +52,7 @@ import { isHelpRequest, isUsageError, parseTabArgs } from './tab-args.js';
 import { composeTab, permissionMode, type TabPlan } from './tab-compose.js';
 import { appendNote, appendOrchestrator, appendSessionMeta, appendTaskBinding, loadSessionIndex } from './task-index.js';
 import { perimeterRootAt, taskLookupAt } from './perimeter-root.js';
-import { resolveTasksDir, resolveTasksPath } from './tasks.js';
+import { resolveTasksHome } from './tasks.js';
 
 /**
  * Tutto ciò che il turno NON eredita da chi lo lancia.
@@ -202,7 +202,7 @@ interface ProjectContext {
 }
 
 function projectContext(root: string, io: HeadlessIo): ProjectContext {
-  const docsRoot = docsRootName(root);
+  const { tasksPath, tasksDir } = resolveTasksHome(root);
   const catalogPath = io.env.LOOM_DECK_PROMPT_CATALOG || PROMPT_CATALOG;
   let config: unknown = null;
   try {
@@ -211,8 +211,8 @@ function projectContext(root: string, io: HeadlessIo): ProjectContext {
     // senza file di progetto: titolo `cc`, permission mode `manual`
   }
   return {
-    tasksPath: resolveTasksPath(root, docsRoot),
-    tasksDir: resolveTasksDir(root, docsRoot),
+    tasksPath,
+    tasksDir,
     config,
     catalog: loadPromptCatalog(catalogPath),
     catalogPath,

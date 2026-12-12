@@ -32,7 +32,7 @@ const SKIP = ptyDriverGate() || (existsSync(CLIENT) ? false : 'build assente: np
 // client, come sulla macchina vera, dove tutti i deck dell'utente ne condividono
 // una.
 const RUN = mkdtempSync(join(tmpdir(), 'loom-epd-run-'));
-const ENV = { ...process.env, XDG_RUNTIME_DIR: RUN, LOOM_DECK_NO_SPAWN: '1', LOOM_DECK_DOCS_ROOT: '' };
+const ENV = { ...process.env, XDG_RUNTIME_DIR: RUN, LOOM_DECK_NO_SPAWN: '1' };
 
 function project(id: string): string {
   const root = join(mkdtempSync(join(tmpdir(), 'loom-epd-')), id);

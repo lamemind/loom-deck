@@ -9,9 +9,9 @@
 // nel plugin (registro dei progetti): il deck non risolve id di progetto, legge
 // solo la cartella che gli viene data.
 import { readFileSync, realpathSync } from 'node:fs';
-import { configFilePath, docsRootName } from './config.js';
+import { configFilePath } from './config.js';
 import { comparablePath } from './project-path.js';
-import { loadTaskFileText, loadTasks, resolveTasksDir, resolveTasksPath } from './tasks.js';
+import { loadTaskFileText, loadTasks, resolveTasksHome } from './tasks.js';
 
 /** Le letture della lista task che verificano un orchestrator dichiarato. */
 export interface TaskLookup {
@@ -63,11 +63,11 @@ export function perimeterRootAt(root: string, ownRoot: string): PerimeterRoot | 
     return null;
   }
   if (typeof id !== 'string' || !id) return null;
-  const docsRoot = docsRootName(root);
+  const { tasksPath, tasksDir } = resolveTasksHome(root);
   return {
     projectId: id,
     root,
     own: comparablePath(realOrSelf(root)) === comparablePath(realOrSelf(ownRoot)),
-    ...taskLookupAt(resolveTasksPath(root, docsRoot), resolveTasksDir(root, docsRoot)),
+    ...taskLookupAt(tasksPath, tasksDir),
   };
 }

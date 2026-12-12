@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { sanitize } from './width.js';
 
 /**
@@ -31,17 +31,31 @@ export interface TaskDetail {
   description: string;
 }
 
-// La docs-root arriva dal chiamante, già risolta: la cascata che la sceglie
-// (`docsRootName` in `config.ts`) gira una volta per vita del deck, e i due path
-// qui sotto devono nascere dallo stesso valore.
-export function resolveTasksPath(cwd: string, docsRoot: string): string {
-  return join(cwd, docsRoot, 'tasks.md');
+/** La lista delle task e la cartella dei task file di un progetto. `listRel` è
+ *  il path della lista relativo alla root, con `/`, nella forma che git accetta
+ *  come pathspec anche su Windows. */
+export interface TasksHome {
+  tasksPath: string;
+  tasksDir: string;
+  listRel: string;
 }
 
-// I task file vivono in `<docsRoot>/tasks/` — sibling di tasks.md. Derivo la
-// dir dallo stesso path, così le due non possono puntare a docs-root diverse.
-export function resolveTasksDir(cwd: string, docsRoot: string): string {
-  return join(dirname(resolveTasksPath(cwd, docsRoot)), 'tasks');
+/**
+ * La sede delle task, letta a cascata: `tasks/`, con la lista
+ * `tasks/0-tasks.md`, quando quel file esiste; altrimenti `docs/tasks.md`, con i
+ * task file in `docs/tasks/`. È la regola di `_lw_tasks_dir_of` nel plugin
+ * (`scripts/utils/lib-projects.sh`): una cartella `tasks/` senza la lista non
+ * basta, perché può essere una cartella di codice del progetto.
+ *
+ * Il chiamante la risolve una volta e passa i due path insieme: una lista e una
+ * cartella risolte in due momenti diversi possono cadere in due sedi, se le
+ * task vengono spostate fra le due letture.
+ */
+export function resolveTasksHome(root: string): TasksHome {
+  if (existsSync(join(root, 'tasks', '0-tasks.md'))) {
+    return { tasksPath: join(root, 'tasks', '0-tasks.md'), tasksDir: join(root, 'tasks'), listRel: 'tasks/0-tasks.md' };
+  }
+  return { tasksPath: join(root, 'docs', 'tasks.md'), tasksDir: join(root, 'docs', 'tasks'), listRel: 'docs/tasks.md' };
 }
 
 /** Posizione delle celle dentro `line.split('|')`, presa dall'header. */

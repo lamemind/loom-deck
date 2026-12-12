@@ -14,8 +14,8 @@
 // all'arrivo dell'evento, cioè dopo la fine del render.
 import { render, Box, Text } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resolveTasksPath, resolveTasksDir } from './tasks.js';
-import { LAUNCH_SEP, docsRootName, launchDigitsOf } from './config.js';
+import { resolveTasksHome } from './tasks.js';
+import { LAUNCH_SEP, launchDigitsOf } from './config.js';
 import { anchorFrame, enableMouse } from './mouse.js';
 import { sanitize } from './width.js';
 import { MODEL_SHORT_LIST, modelAlias } from './glyphs.js';
@@ -563,10 +563,10 @@ function Deck({
 }
 
 const cwd = process.cwd();
-// La docs-root si risolve QUI, una volta: i path di `tasks.md` e dei
-// task file devono nascere dalla stessa cartella, e due risoluzioni potrebbero
-// non vederla.
-const docsRoot = docsRootName(cwd);
+// La sede delle task si risolve QUI, una volta per vita del deck: un deck
+// aperto prima dello spostamento delle task in `tasks/` resta sulla sede vecchia
+// fino al riavvio.
+const tasksHome = resolveTasksHome(cwd);
 // `exitOnCtrlC: false` toglie a Ink l'uscita immediata su `^C`: senza,
 // il tasto non arriverebbe mai a `useInput` e il doppio colpo non sarebbe
 // osservabile. In raw mode `^C` non è un SIGINT — è il byte `\x03` nello
@@ -582,8 +582,8 @@ enableMouse();
 render(
   <Deck
     cwd={cwd}
-    tasksPath={resolveTasksPath(cwd, docsRoot)}
-    tasksDir={resolveTasksDir(cwd, docsRoot)}
+    tasksPath={tasksHome.tasksPath}
+    tasksDir={tasksHome.tasksDir}
   />,
   { exitOnCtrlC: false },
 );
