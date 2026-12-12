@@ -179,7 +179,7 @@ test('recap su un’epica: la sotto-skill dell’epica, come il detail', async (
   await handleSpawnRequest(req({ kind: 'recap' }), deps({ taskText: () => '- **Size**: Epic\n' }, calls));
   assert.deepEqual(calls.defaults, ['recap-epic']);
   await handleSpawnRequest(req({ kind: 'recap' }), deps({ taskText: () => null }, calls));
-  assert.equal(calls.defaults[1], 'recap', 'senza task file resta il dispatcher');
+  assert.equal(calls.defaults[1], 'recap', 'senza task file resta il kind recap');
 });
 
 const CUSTOM_TEXT = `# Task: lista custom

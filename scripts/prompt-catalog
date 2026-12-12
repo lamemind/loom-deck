@@ -32,12 +32,12 @@
 # fable. Cambiare una parola qui cambia il costo di OGNI sessione aperta su
 # quel kind, da ogni superficie del deck — non è una preferenza di questo
 # progetto, è il default di famiglia.
-# `recap` è il DISPATCHER: risolve la task, ne legge il Size e passa da sé alla
-# sotto-skill. Lo usa chi non sa se la task è un cappello — gli acceleratori
-# della lista, dove il deck ha in mano solo tasks.md, che il Size non ce l'ha.
-# Le due voci `recap-task`/`recap-epic` saltano quel giro: le sceglie il DETAIL,
-# che il task file l'ha già aperto e quindi il Size lo conosce.
-recap	/loom-works:recap-status {TASK}	opus
+# `recap` è il kind di chi non sa se la task è un perimetro orchestrabile:
+# `deck-run` senza --prompt-kind e una richiesta di spawn senza task file. Apre
+# il recap della task, che su un'epica o una lista custom rimanda al recap
+# dell'epica. Il deck sceglie `recap-task` o `recap-epic` ovunque conosce il
+# Size: nel detail, negli acceleratori della lista e nell'endpoint.
+recap	/loom-works:recap-status-task {TASK}	opus
 recap-task	/loom-works:recap-status-task {TASK}	opus
 recap-epic	/loom-works:recap-status-epic {TASK}	opus
 preflight	/loom-works:preflight-task {TASK}	fable

@@ -34,7 +34,7 @@ const MARK_W = 2;
 const MODEL_W = 7;
 
 /** Tetto della colonna funzione: le label più lunghe del catalogo
- *  (`stato · dispatcher`, `orchestra i membri`) stanno esattamente dentro. Un
+ *  (`stato · senza Size`, `orchestra i membri`) stanno esattamente dentro. Un
  *  tetto più alto le celle le toglierebbe al prompt, che è l'unico dei quattro
  *  valori senza una forma breve; più basso troncherebbe le label più lunghe già
  *  a piena larghezza. */

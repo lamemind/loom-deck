@@ -179,7 +179,7 @@ Sulla task selezionata (focus sul pane Tasks) si apre una sessione **bound**: `L
 | Azione (detail) | Tasto diretto | Prompt di default |
 |---|---|---|
 | `open` | — | nessuno — il contesto lo carica l'hook `SessionStart`, il primo messaggio lo scrivi tu |
-| `status` | `^K` | `/loom-works:recap-status <id>`, che dal detail si specializza in `-task` o `-epic` |
+| `status` | `^K` | `/loom-works:recap-status-epic <id>` su un'epica o una lista custom, `/loom-works:recap-status-task <id>` sulle altre task |
 | `preflight` | `^P` | `/loom-works:preflight-task <id>` |
 | `run` | `^R` | `/loom-works:run-task <id>` |
 | `checkpoint` | — | `/loom-works:checkpoint-task <id>` |

@@ -105,7 +105,7 @@ export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <k
 
   --prompt-kind  prompt iniziale della sessione bound (default: recap)
        none          nessun prompt — sessione aperta sulla task, a mani nude
-       recap         /loom-works:recap-status <TaskID>       (dispatcher)
+       recap         /loom-works:recap-status-task <TaskID>  (Size ignoto)
        recap-task    /loom-works:recap-status-task <TaskID>  (task non cappello)
        recap-epic    /loom-works:recap-status-epic <TaskID>  (Size: Epic)
        preflight     /loom-works:preflight-task <TaskID>

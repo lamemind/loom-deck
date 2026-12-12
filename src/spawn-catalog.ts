@@ -31,15 +31,12 @@ export type PromptKind =
 /**
  * `recap` → la sotto-skill giusta, quando chi spawna SA se la task è un cappello.
  *
- * `recap` resta il kind onesto per chi non lo sa: punta al dispatcher, che
- * risolve la task e classifica da sé. È il caso degli acceleratori della lista,
- * dove il deck ha in mano solo `tasks.md` — e lì il `Size` non c'è. Il DETAIL
- * invece il task file l'ha già letto, quindi può saltare il giro e pagare un
- * turno di modello in meno.
- *
- * Non è una classificazione duplicata: il criterio resta uno solo
- * e sta in `taskIsPerimeter`, che legge lo stesso campo `Size` che leggerebbe il
- * dispatcher. Quello che si evita è il RITARDO, non il giudizio.
+ * Il plugin non ha una skill che smista fra i due recap: il detail legge il
+ * `Size` dal task file, gli acceleratori della lista lo ricavano dallo scan
+ * delle epiche e delle liste custom, e l'endpoint dal task file della
+ * richiesta. `recap` resta il kind di chi non lo sa, cioè di `deck-run` e di
+ * una richiesta senza task file, e il catalogo dati lo manda al recap della
+ * task, che su un perimetro orchestrabile rimanda al recap dell'epica.
  *
  * La stessa funzione è anche il ponte dal detail al catalogo: gli id
  * delle azioni su task SONO i kind, quindi specializzare un kind
@@ -251,8 +248,8 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
   },
   {
     id: 'recap',
-    label: 'stato · dispatcher',
-    surface: 'lista ^K',
+    label: 'stato · senza Size',
+    surface: 'spawn senza task file',
     kind: 'recap',
     // Le tre varianti di recap condividono il prefisso: la
     // specializzazione sceglie quale skill parte, non cosa si sta chiedendo.
@@ -265,7 +262,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
   {
     id: 'recap-task',
     label: 'stato task',
-    surface: 'detail s',
+    surface: 'detail s · lista ^K',
     kind: 'recap-task',
     title: '📊 {slug}',
     model: null,
@@ -276,7 +273,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
   {
     id: 'recap-epic',
     label: 'stato epica',
-    surface: 'detail s · cappello',
+    surface: 'detail s · lista ^K · cappello',
     kind: 'recap-epic',
     title: '📊 {slug}',
     model: null,

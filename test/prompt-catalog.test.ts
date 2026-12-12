@@ -44,8 +44,8 @@ test('i recap specializzati hanno un testo, e nomina la sotto-skill giusta', () 
   const catalog = loadPromptCatalog();
   assert.equal(promptFor(catalog, 'recap-task', 'T42'), '/loom-works:recap-status-task T42');
   assert.equal(promptFor(catalog, 'recap-epic', 'T42'), '/loom-works:recap-status-epic T42');
-  // Il dispatcher resta: è la voce di chi non sa se la task è un cappello.
-  assert.equal(promptFor(catalog, 'recap', 'T42'), '/loom-works:recap-status T42');
+  // Chi non sa se la task è un perimetro orchestrabile riceve il recap della task.
+  assert.equal(promptFor(catalog, 'recap', 'T42'), '/loom-works:recap-status-task T42');
 });
 
 test('parse: commenti e righe vuote non entrano nella mappa', () => {

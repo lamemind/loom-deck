@@ -93,6 +93,8 @@ export const ESC = '\x1b';
 export const CTRL_A = '\x01';
 export const CTRL_C = '\x03';
 export const CTRL_F = '\x06';
+/** `^K` apre il recap della task selezionata nella lista. */
+export const CTRL_K = '\x0b';
 /** `^L` apre la pagina delle voci launch. */
 export const CTRL_L = '\x0c';
 export const CTRL_R = '\x12';

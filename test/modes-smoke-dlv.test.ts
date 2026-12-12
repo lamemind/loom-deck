@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CTRL_R, ESC, SKIP } from './pty-harness.js';
+import { CTRL_K, CTRL_R, ESC, SKIP } from './pty-harness.js';
 import { capture, lastFrame } from './modes-kit.js';
 import { DETAIL_RUN_MODEL, DETAIL_RUN_TITLE, detailProject } from './detail-fixture.js';
 
@@ -92,6 +92,18 @@ test('lista custom: nel detail `r` non seleziona niente, ⏎ resta su open', { s
 test('lista custom: `s` nel detail apre il recap del perimetro orchestrabile', { skip: SKIP }, () => {
   const frame = captureDetail('DDDDDD\rs\r');
   assert.match(frame, /recap-status-epic T5/, `non è il recap della lista custom: ${frame}`);
+});
+
+// `^K` dalla lista sceglie il recap come il detail, senza aprire il task file:
+// le righe dei perimetri orchestrabili le conosce lo scan delle epiche.
+test('lista custom: ^K dalla lista apre il recap del perimetro orchestrabile', { skip: SKIP }, () => {
+  const frame = captureDetail(`DDDDDD${CTRL_K}`);
+  assert.match(frame, /recap-status-epic T5/, `non è il recap della lista custom: ${frame}`);
+});
+
+test('task semplice: ^K dalla lista apre il recap della task', { skip: SKIP }, () => {
+  const frame = captureDetail(`DDDDD${CTRL_K}`);
+  assert.match(frame, /recap-status-task T4/, `non è il recap della task: ${frame}`);
 });
 
 // `d` seleziona `direct` sui soli perimetri orchestrabili: T6 (epica, `DDDDDDD`) e T5

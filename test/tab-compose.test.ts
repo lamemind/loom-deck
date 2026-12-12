@@ -15,7 +15,7 @@ import { unixOnly } from './platform-gates.js';
 const SID = '11111111-2222-3333-4444-555555555555';
 
 const CATALOG = new Map<string, CatalogEntry>([
-  ['recap', { template: '/loom-works:recap-status {TASK}', model: 'opus' }],
+  ['recap', { template: '/loom-works:recap-status-task {TASK}', model: 'opus' }],
   ['preflight', { template: '/loom-works:preflight-task {TASK}', model: 'fable' }],
   ['run', { template: '/loom-works:run-task {TASK}', model: 'opus' }],
 ]);
@@ -166,7 +166,7 @@ test('continuità: la ripresa non porta prompt, il fork aggiunge --fork-session'
 test('prompt: kind dal catalogo, letterale, none, nuda muta, ENTER_PROMPT', () => {
   const last = (argv: string[], over: Partial<ComposeContext> = {}) => composeTab(req(argv), ctx(over)).claudeArgs.at(-1);
   assert.equal(last(['T5', '--prompt-kind', 'run']), '/loom-works:run-task T5');
-  assert.equal(last(['T5']), '/loom-works:recap-status T5');
+  assert.equal(last(['T5']), '/loom-works:recap-status-task T5');
   assert.equal(last(['T5', '--prompt', 'testo mio']), 'testo mio');
   // Senza prompt l'ultimo argomento è il modello: `none` non ha riga di catalogo.
   assert.equal(last(['T5', '--prompt-kind', 'none']), 'fable');

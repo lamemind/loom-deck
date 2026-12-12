@@ -245,8 +245,8 @@ export function planSpawnRequest(
     if (bad) return { ok: false, reason: bad };
   }
 
-  // `recap` → la sotto-skill giusta, come fa il detail: il task file è già
-  // letto, quindi il dispatcher non serve. Senza task file resta il dispatcher.
+  // `recap` → la sotto-skill giusta, come fa il detail, dal task file già letto.
+  // Senza task file resta `recap`, che il catalogo dati manda al recap della task.
   // Una lista custom va a `recap-epic` come un'epica: è il recap del perimetro orchestrabile.
   const kind = text === null ? req.kind : specializeRecap(req.kind, taskIsPerimeter(req.task, text));
   const d = deps.defaults(kind, req.task);

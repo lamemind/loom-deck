@@ -52,7 +52,7 @@ import {
   DECK_RUN,
   type Spawned,
 } from './spawn.js';
-import { MODEL_DEFAULT, type ModelKind, type PromptKind, type SpawnActionId } from './spawn-catalog.js';
+import { MODEL_DEFAULT, specializeRecap, type ModelKind, type PromptKind, type SpawnActionId } from './spawn-catalog.js';
 import { modelAlias } from './glyphs.js';
 import { resolveSpawnId, taskHoles as taskHolesOf, type ResolvedSpawn, type SpawnOverrides } from './spawn-config.js';
 import { useTaskOps } from './task-ops.js';
@@ -263,19 +263,18 @@ export function useDeckActions({
     if (!task) return;
     // Su una lista custom `run-task` rifiuta per costruzione: la nota lo
     // dice subito, senza una tab e un turno di modello per un rifiuto certo. La
-    // lista delle task le conosce dallo stesso scan che le dà le epiche. Gli altri
-    // kind passano: `^K` resta sul dispatcher, che riconosce già `Size: Custom`.
+    // lista delle task le conosce dallo stesso scan che le dà le epiche.
     if (kind === 'run' && model.taskRowData.customLists.has(task.id)) {
       setNote(`${keyLabel}: ${task.id} è una lista custom — niente run`);
       return;
     }
     // Stessa risoluzione del detail, sullo stesso id di catalogo: senza,
     // `^R` e l'azione `run` del detail partirebbero su due terne diverse per lo
-    // stesso comando. Il kind NON si specializza qui: gli acceleratori leggono
-    // solo `tasks.md`, dove il `Size` non c'è, quindi `recap` resta il
-    // dispatcher — che è la riga di catalogo giusta per chi non sa se la task è
-    // un cappello.
-    const d = spawnDefaults(kind, taskHoles(task.id));
+    // stesso comando. `tasks.md` non porta il `Size`, ma lo scan delle epiche e
+    // delle liste custom sa già quali righe sono perimetri orchestrabili, quindi
+    // `^K` sceglie lo stesso recap del detail.
+    const { epics, customLists } = model.taskRowData;
+    const d = spawnDefaults(specializeRecap(kind, epics.has(task.id) || customLists.has(task.id)), taskHoles(task.id));
     spawnForTask(task.id, d.model, d.title ?? '', d.prompt ?? '');
   }
 

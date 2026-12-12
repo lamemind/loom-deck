@@ -90,7 +90,7 @@ function inTabCmd(args: string[], env: Record<string, string | undefined> = {}):
 
 const PROMPTS: Array<[string, string | null]> = [
   ['none', null],
-  ['recap', '/loom-works:recap-status T56'],
+  ['recap', '/loom-works:recap-status-task T56'],
   ['recap-task', '/loom-works:recap-status-task T56'],
   ['recap-epic', '/loom-works:recap-status-epic T56'],
   ['preflight', '/loom-works:preflight-task T56'],
@@ -122,7 +122,7 @@ for (const [kind, prompt] of PROMPTS) {
 
 test('ogni kind interpola l’id senza dispacciare', () => {
   assert.ok(
-    inTabCmd(['T02', '--prompt-kind', 'recap']).endsWith("'/loom-works:recap-status T02'"),
+    inTabCmd(['T02', '--prompt-kind', 'recap']).endsWith("'/loom-works:recap-status-task T02'"),
   );
   assert.ok(inTabCmd(['T02', '--prompt-kind', 'run']).endsWith("'/loom-works:run-task T02'"));
   assert.ok(
@@ -140,7 +140,7 @@ test('senza flag il prompt è quello del kind recap', () => {
   const nudo = inTabCmd(['T56', '--session-id', SID]);
   const esplicito = inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'recap']);
   assert.equal(nudo, esplicito);
-  assert.ok(nudo.endsWith("'/loom-works:recap-status T56'"));
+  assert.ok(nudo.endsWith("'/loom-works:recap-status-task T56'"));
 });
 
 test('LOOM_DECK_ENTER_PROMPT vince sul kind, ma non su none', () => {
@@ -203,7 +203,7 @@ test('--prompt con --no-task: ammesso, e il prompt arriva alla sessione', () => 
 
 test('--no-task senza --prompt: sessione nuda e MUTA, nessun default di catalogo', () => {
   // Regressione: aprendo il prompt letterale anche al ramo nudo, il
-  // default `recap` è arrivato fino alla tab come `/loom-works:recap-status `
+  // default `recap` è arrivato fino alla tab come `/loom-works:recap-status-task `
   // con l'id vuoto.
   // È lo spawn della sessione vuota del deck (`c`), che deve entrare a mani nude.
   const cmd = inTabCmd(['--no-task']);
