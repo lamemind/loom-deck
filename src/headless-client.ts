@@ -59,7 +59,11 @@ status. Nessuna tab, nessun cambio di finestra o di focus.
   --orchestrator
               l'orchestrator che apre o risponde, con l'id del suo perimetro orchestrabile
               (T<numero>, epica o lista custom): il turno nasce con LOOM_ORCHESTRATOR.
-              Vale per QUEL turno: un orchestrator lo dichiara a ogni reply
+              Vale per QUEL turno: un orchestrator lo dichiara a ogni reply.
+              open e reply registrano nel sidecar la conversazione che li lancia
+              (CLAUDE_CODE_SESSION_ID), e cockpit mostra chi gestisce quella aperta.
+              reply rifiuta una conversazione passata all'utente, cioè una in cui
+              l'utente ha scritto da cockpit
   --orchestrator-root
               la root del progetto del perimetro, quando il membro sta in un altro
               repo: il perimetro si verifica nella sua lista task, e il turno nasce

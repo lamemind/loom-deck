@@ -46,6 +46,7 @@ import { transcriptIds, transcriptModel } from './sessions.js';
 import { isModelKind, MODEL_DEFAULT, type ModelKind } from './spawn-catalog.js';
 import { loadSpawnOverrides, resolveSpawnId, taskHoles } from './spawn-config.js';
 import { normalizeSession, type SpawnRequest } from './spawn-endpoint.js';
+import { orchestratorSessionOf } from './spawn-client.js';
 import { deckArgs, resumeArgs } from './spawn.js';
 import { bindSession, dropEnv, INHERITED_SESSION_ENV, type SessionBinding } from './session-env.js';
 import { isHelpRequest, isUsageError, parseTabArgs } from './tab-args.js';
@@ -440,13 +441,14 @@ function describeProcess(p: SessionProcess): string {
  * una tab: il binding e la nota dal sidecar, il modello dal transcript,
  * poi dal sidecar, poi il default.
  *
- * `orchestrator` è l'orchestrator che risponde, dichiarato a ogni turno
- * (`reply --orchestrator`): ogni turno è un processo nuovo, `SessionStart` scatta a
- * ogni `--resume`, e senza l'orchestrator il turno nascerebbe senza `LOOM_ORCHESTRATOR` —
- * senza la riga dell'organigramma. Non si rilegge dal sidecar,
- * e non si scrive nel sidecar: la provenienza è dello spawn. Con
- * `orchestratorRoot` l'orchestrator è di un altro repo, e il turno riceve
- * l'identità `<id>·T<n>`, come all'apertura.
+ * `orchestrator` is the orchestrator that answers, which every turn declares
+ * (`reply --orchestrator`): a turn is a new process, `SessionStart` fires at every
+ * `--resume`, and without it the turn would have no `LOOM_ORCHESTRATOR`, so no line of
+ * the organigram. It is not read from the sidecar, and the reply records it there before
+ * the process starts, as `open` does: from then on cockpit shows the conversation under
+ * the one that has answered. A conversation that the user has taken by answering in
+ * cockpit refuses every orchestrator. With `orchestratorRoot` the orchestrator is of
+ * another repo, and the turn receives the identity `<id>·T<n>`, as `open` gives it.
  */
 export async function replyHeadless(
   ref: string,
@@ -493,6 +495,9 @@ export async function replyHeadless(
   // membro di nessun perimetro orchestrabile, e il rifiuto qui dice perché invece del guasto
   // della composizione.
   if (orchestrator && !task) return { ok: false, reason: `${short} non è legata a una task: --orchestrator vale solo su un membro` };
+  if (orchestrator && index.takenByUser.has(sessionId)) {
+    return { ok: false, reason: `${short} è passata all'utente, che vi ha scritto da cockpit: le risposte spettano a lui` };
+  }
   const note = index.notes.get(sessionId);
   const sidecarModel = index.models.get(sessionId);
   const model: ModelKind =
@@ -503,6 +508,9 @@ export async function replyHeadless(
     MODEL_DEFAULT;
 
   const tab = compose(resumeArgs(task, sessionId, model, note, identity?.orchestrator), ctx, io);
+  if (identity) {
+    appendOrchestrator(root, sessionId, identity.orchestrator, orchestratorSessionOf(io.env) ?? undefined, identity.root);
+  }
   const state = await launchTurn(
     root,
     io,

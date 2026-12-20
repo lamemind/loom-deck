@@ -216,6 +216,7 @@ export function useSessions(projectRoot: string, core: string | null) {
           liveMarks: new Map(),
           endpointBorn: new Set(),
           orchestratorHanded: new Set(),
+          takenByUser: new Set(),
         };
       }
       // Le vive stanno sullo STESSO tick delle altre fonti, non su una

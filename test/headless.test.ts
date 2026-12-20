@@ -44,7 +44,7 @@ import { launchDetached } from '../src/headless-io.js';
 import { parseClientArgs } from '../src/spawn-client.js';
 import { parseLiveEntry, parseRegistryEntry, procRunning, procStartOf, sessionProcesses } from '../src/live-sessions.js';
 import { projectDirName } from '../src/sessions.js';
-import { loadSessionIndex, taskIndexPath } from '../src/task-index.js';
+import { appendSessionRecord, loadSessionIndex, taskIndexPath } from '../src/task-index.js';
 import { unixOnly } from './platform-gates.js';
 
 const SID = '0a1b2c3d-1111-4222-8333-444455556666';
@@ -473,8 +473,55 @@ test('reply --orchestrator: LOOM_ORCHESTRATOR in quel turno; senza, il turno dop
   assert.ok(without.ok);
   assert.equal(io.launches[2]!.opts.env.LOOM_ORCHESTRATOR, undefined, 'il sidecar dice T10, ma la variabile segue la richiesta');
   assert.equal(readState(root, SID)!.orchestrator, undefined);
-  const orchestratorRecs = readFileSync(taskIndexPath(root), 'utf8').split('\n').filter((x) => x.includes('"orchestrator"'));
-  assert.equal(orchestratorRecs.length, 1);
+});
+
+/** The records of the sidecar that name an orchestrator, without their dates. */
+const orchestratorRecords = (root: string) =>
+  readFileSync(taskIndexPath(root), 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('"orchestrator'))
+    .map((line) => {
+      const { ts: _ts, ...fields } = JSON.parse(line);
+      return fields;
+    });
+
+test('reply --orchestrator: records who answers before the process starts, also from another repo', async () => {
+  const root = project();
+  const perimeter = perimeterProject();
+  const successor = '0a1b2c3d-9999-2222-3333-444455556666';
+  const io = fakeIo({ env: { ...ORCHESTRATOR_ENV, CLAUDE_CODE_SESSION_ID: successor } });
+  await openHeadless(req('T9', 'preflight'), root, io);
+  transcript(root, SID);
+  await replyHeadless(SID, 'D1: A', root, io, undefined, 'T10');
+  const first = { sessionId: SID, orchestrator: 'T10', orchestratorSession: successor };
+  assert.deepEqual(orchestratorRecords(root), [first]);
+  assert.match(io.launches[1]!.sidecar, /"orchestratorSession"/, 'the record is there when the process starts');
+  await replyHeadless(SID, 'D2: B', root, io, undefined, 'T40', perimeter);
+  const second = { sessionId: SID, orchestrator: 'perimetro·T40', orchestratorSession: successor, orchestratorRoot: perimeter };
+  assert.deepEqual(orchestratorRecords(root), [first, second]);
+  await replyHeadless(SID, 'continua', root, io);
+  assert.equal(orchestratorRecords(root).length, 2, 'a reply without an orchestrator records nothing');
+  await replyHeadless(SID, 'x', root, io, undefined, 'T9');
+  assert.equal(orchestratorRecords(root).length, 2, 'nor does a refused one');
+});
+
+test('reply --orchestrator: refused on a conversation that the user has taken, until an orchestrator is recorded again', async () => {
+  const root = project();
+  const io = fakeIo({ env: { ...ORCHESTRATOR_ENV, CLAUDE_CODE_SESSION_ID: ORCHESTRATOR_SID } });
+  await openHeadless(req('T9', 'preflight', { orchestrator: 'T10', orchestratorSession: ORCHESTRATOR_SID }), root, io);
+  transcript(root, SID);
+  // the line that cockpit writes
+  appendSessionRecord(root, { sessionId: SID, orchestratorSession: '' });
+  const refused = await replyHeadless(SID, 'D1: A', root, io, undefined, 'T10');
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.match(refused.reason, /^0a1b2c3d è passata all'utente/);
+  assert.equal(io.launches.length, 1, 'no turn starts');
+  assert.equal(orchestratorRecords(root).length, 2, 'the refusal leaves the conversation to the user');
+
+  const own = await replyHeadless(SID, 'continua', root, io);
+  assert.ok(own.ok, 'a reply without an orchestrator is not of an orchestrator');
+  appendSessionRecord(root, { sessionId: SID, orchestrator: 'T10', orchestratorSession: ORCHESTRATOR_SID });
+  assert.ok((await replyHeadless(SID, 'D1: A', root, io, undefined, 'T10')).ok);
 });
 
 test('reply --orchestrator: rifiutata su un orchestrator che non è un perimetro orchestrabile e su una conversazione senza task', async () => {

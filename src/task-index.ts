@@ -89,13 +89,15 @@ import { sanitize } from './width.js';
 // se è un orchestrator che ha passato le consegne davvero — il consenso l'utente lo
 // ha dato lanciandola —, e una conversazione può marcare solo sé stessa.
 //
-// `orchestrator` e `orchestratorSession` dicono quale orchestrator ha aperto la
-// conversazione: il perimetro orchestrabile e il `sessionId` della conversazione che
-// faceva da orchestrator. Scritti in un record solo, allo spawn chiesto da un orchestrator
-// (`--orchestrator`), e mai riscritti. Sono PROVENIENZA, non sorgente:
-// nessuno li rilegge per decidere l'ambiente di un processo — `LOOM_ORCHESTRATOR` segue
-// la richiesta, quindi una conversazione ripresa dall'utente nasce senza, anche
-// se il sidecar dice che l'ha aperta un orchestrator.
+// `orchestrator` and `orchestratorSession` say which orchestrator manages the
+// conversation now: its perimeter, and the `sessionId` of the conversation that acts as
+// orchestrator. The spawn of an orchestrator writes them (`--orchestrator`), and so does
+// every headless reply of one, so a successor takes its place. The last record that names
+// `orchestratorSession` wins. cockpit reads the field to show who manages a conversation,
+// and writes it EMPTY when the user answers there: the conversation is of the user from
+// then on, and `replyHeadless` refuses an orchestrator. Nobody reads the fields to decide
+// the environment of a process: `LOOM_ORCHESTRATOR` follows the request, so a conversation
+// that the user resumes is born without it.
 
 export interface SessionRecord {
   sessionId: string;
@@ -131,11 +133,11 @@ export interface SessionRecord {
    *  `orchestrator` = un orchestrator che ha passato le consegne: scritto
    *  sull'orchestrator vecchio allo spawn del successore. */
   origin?: string;
-  /** Il perimetro orchestrabile dell'orchestrator che ha aperto la conversazione. Scritto
-   *  una volta, allo spawn, insieme a `orchestratorSession`. */
+  /** The perimeter of the orchestrator that has opened the conversation or answered it
+   *  last. Written together with `orchestratorSession`. */
   orchestrator?: string;
-  /** Il `sessionId` dell'orchestrator che ha chiesto lo spawn; assente se il
-   *  client non lo conosceva. */
+  /** The `sessionId` of that orchestrator; absent when the client did not know it. Empty
+   *  when the user has taken the conversation. */
   orchestratorSession?: string;
   /** La root del progetto del perimetro, per un orchestrator di un altro repo:
    *  accanto a `orchestrator`, che allora è `<id>·T<n>`. */
@@ -238,11 +240,11 @@ export function appendOrigin(projectRoot: string, sessionId: string, origin: str
 }
 
 /**
- * L'orchestrator che ha aperto la conversazione: perimetro orchestrabile e, se noto, il
- * `sessionId` dell'orchestrator, in UN record (`appendSessionMeta` spiega perché due
- * campi scritti insieme non vanno in due righe). Allo spawn si appende accanto
- * al binding della task, prima della tab. I nomi dei campi sono un contratto di
- * formato come `origin`.
+ * The orchestrator that manages the conversation: its perimeter and, when known, its
+ * `sessionId`, in ONE record (`appendSessionMeta` explains why two fields written together
+ * do not go in two lines). A spawn appends it beside the binding of the task, before the
+ * tab; a headless reply appends it before the process. cockpit reads the names of the
+ * fields, which are a contract of format like `origin`.
  */
 export function appendOrchestrator(
   projectRoot: string,
@@ -298,6 +300,9 @@ export interface SessionIndex {
   /** Gli orchestrator che hanno passato le consegne (`origin: orchestrator`,
    *  last-wins): chiudibili dal verbo `close` come le nate dall'endpoint. */
   orchestratorHanded: Set<string>;
+  /** The conversations that the user has taken from their orchestrator: the last record
+   *  that names `orchestratorSession` has it empty. */
+  takenByUser: Set<string>;
 }
 
 // Una sola lettura del JSONL per tutte le mappe: il deck poll-a l'indice a
@@ -316,11 +321,12 @@ export function loadSessionIndex(projectRoot: string): SessionIndex {
   const liveMarks = new Map<string, number>();
   const endpointBorn = new Set<string>();
   const orchestratorHanded = new Set<string>();
+  const takenByUser = new Set<string>();
   let content: string;
   try {
     content = readFileSync(taskIndexPath(projectRoot), 'utf8');
   } catch {
-    return { bindings, forkOf, pinned, notes, priority, titles, models, liveMarks, endpointBorn, orchestratorHanded };
+    return { bindings, forkOf, pinned, notes, priority, titles, models, liveMarks, endpointBorn, orchestratorHanded, takenByUser };
   }
   let order = 0; // posizione crescente dei record pinned → rango di pin
   let liveOrder = 0; // idem per i record live:true → rango di entrata
@@ -338,6 +344,7 @@ export function loadSessionIndex(projectRoot: string): SessionIndex {
         model?: unknown;
         live?: unknown;
         origin?: unknown;
+        orchestratorSession?: unknown;
       };
       if (typeof d.sessionId !== 'string') continue;
       // Last-wins con la stringa vuota come CANCELLAZIONE: `taskId:''`
@@ -412,9 +419,13 @@ export function loadSessionIndex(projectRoot: string): SessionIndex {
         if (d.origin === ORIGIN_ORCHESTRATOR) orchestratorHanded.add(d.sessionId);
         else orchestratorHanded.delete(d.sessionId);
       }
+      if (typeof d.orchestratorSession === 'string') {
+        if (d.orchestratorSession) takenByUser.delete(d.sessionId);
+        else takenByUser.add(d.sessionId);
+      }
     } catch {
       // riga corrotta → skip
     }
   }
-  return { bindings, forkOf, pinned, notes, priority, titles, models, liveMarks, endpointBorn, orchestratorHanded };
+  return { bindings, forkOf, pinned, notes, priority, titles, models, liveMarks, endpointBorn, orchestratorHanded, takenByUser };
 }

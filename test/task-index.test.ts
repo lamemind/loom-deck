@@ -517,7 +517,18 @@ test('appendOrchestrator: un record con perimetro orchestrabile e sessione, la s
       { sessionId: 'sid-b', orchestrator: 'T197' },
     ],
   );
-  // Provenienza: non tocca nessun campo che il deck legge.
   const idx = loadSessionIndex(r);
   assert.equal(idx.bindings.size, 0);
+  assert.equal(idx.takenByUser.size, 0);
+});
+
+test('takenByUser: an empty orchestratorSession, last-wins, and a record without the field changes nothing', () => {
+  const r = root();
+  appendOrchestrator(r, 'sid', 'T197', '0a1b2c3d-1111-2222-3333-444455556666');
+  appendSessionRecord(r, { sessionId: 'sid', orchestratorSession: '' });
+  appendTaskBinding(r, 'sid', 'T9');
+  appendOrchestrator(r, 'sid', 'T197');
+  assert.deepEqual([...loadSessionIndex(r).takenByUser], ['sid']);
+  appendOrchestrator(r, 'sid', 'T197', '0a1b2c3d-1111-2222-3333-444455556666');
+  assert.equal(loadSessionIndex(r).takenByUser.size, 0);
 });

@@ -82,9 +82,9 @@ export interface SpawnRequestDeps extends SpawnPlanDeps {
   announceTimeoutMs?: number;
 }
 
-/** L'orchestrator che chiede uno spawn: l'id del perimetro orchestrabile, che diventa
- *  `LOOM_ORCHESTRATOR`, e il `sessionId` dell'orchestrator quando il client lo conosce. I
- *  due finiscono nel sidecar (`appendOrchestrator`) come provenienza. */
+/** The orchestrator that asks for a spawn: the id of its perimeter, which becomes
+ *  `LOOM_ORCHESTRATOR`, and its `sessionId` when the client knows it. Both go into the
+ *  sidecar (`appendOrchestrator`), where cockpit reads who manages the conversation. */
 export interface OrchestratorOrigin {
   orchestrator: string;
   session?: string;
