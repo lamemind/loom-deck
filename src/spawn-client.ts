@@ -124,7 +124,8 @@ export function parseClientArgs(
     if (kind !== 'run') return { usage: ['il perimetro eseguibile vale solo con kind run'] };
     const scope = parseScope(scopeSpec);
     if ('error' in scope) return { usage: [scope.error] };
-    request.scope = scope;
+    request.scope = scope.scope;
+    if (scope.scopeFromRanges.length) request.scopeFromRanges = scope.scopeFromRanges;
   }
   if (model !== undefined) {
     if (!isModelKind(model)) return { usage: [`modello ignoto: '${model}' (usa ${MODELS.join('|')})`] };

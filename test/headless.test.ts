@@ -56,8 +56,8 @@ const TASK_TEXT = `# Task: demo
 
 ## Deliverables Checklist
 
-- [x] primo
-- [ ] secondo
+- [x] DLV1 · primo
+- [ ] DLV2 · secondo
 `;
 
 const CUSTOM_TEXT = `# Task: lista custom

@@ -1,71 +1,119 @@
-// I DELIVERABLE di un task file, e le due regole del plugin che il deck
-// replica per offrirli nel detail.
+// The DELIVERABLES of a task file, and the two rules of the plugin that the deck repeats to offer them in the detail.
 //
-// Il deck non esegue niente qui: legge i DLV per mostrarli e per comporre il
-// perimetro eseguibile di `run-task`. Ma il perimetro eseguibile è un INDIRIZZO
-// — `run-task T189 2,4` esegue il secondo e il quarto DLV come li conta il
-// plugin, non come li conta chi ha composto il prompt. Se i due conteggi
-// divergono l'umano seleziona DLV3 e `run-task` esegue un altro DLV, senza
-// errore. Per questo le due regole sono copie esatte, e la prima ha un test di
-// parità contro lo script vero.
+// The deck executes nothing here: it reads the deliverables to show them and to compose the scope of `run-task`. But a
+// scope is an ADDRESS: `run-task T189 2,4` executes the deliverables with the ids DLV2 and DLV4 as the plugin reads
+// them, not as the author of the prompt does. If the two readings diverge, the human selects DLV3 and `run-task`
+// executes another deliverable, without an error. So the two rules are exact copies, and a test compares the first one
+// with the real script.
 //
-//  ① NUMERAZIONE — `loom-works-plugin/scripts/task/task-deliverables.sh`:
-//     posizionale 1-based sulle sole checkbox a COLONNA ZERO dentro
-//     `## Deliverables Checklist`; le righe indentate sono prosa della voce.
-//  ② GATE DI ESEGUIBILITÀ — `run-task` SKILL.md §3: Size L vuole un
-//     `### Preflight` in `## Decisions`, S e M no, Size assente = M; un ultimo
-//     `### Preflight` con `— premessa decaduta` blocca a ogni Size. Questa regola
-//     vive nella prosa di una skill e non ha un presidio eseguibile: se cambia
-//     lì, va cambiata qui a mano.
+//  1. IDS AND SCOPE, `loom-works-plugin/scripts/task/task-deliverables.sh`: a deliverable is a checkbox at column zero
+//     of `## Deliverables Checklist`, and its number is the one written in its id, `- [ ] DLV<n> · <text>`.
+//  2. GATE OF THE RUN, §3 of the skill `run-task`: Size L wants a `### Preflight` in `## Decisions`, S and M do not, a
+//     missing Size is M, and a last `### Preflight` with `— premessa decaduta` blocks every Size. The rule lives in the
+//     prose of a skill and nothing executable guards it: a change there is repeated here by hand.
 //
-// Parser TypeScript e non lo script del plugin lanciato dal deck: il detail si
-// apre a ogni `⏎`, e uno spawn di bash lì dentro sarebbe un costo per tasto,
-// più alto su Windows, dove un `.sh` del plugin passa dal bash di Git. La
-// parità la garantisce il test, non la fonte comune.
+// A TypeScript parser and not the script of the plugin: the detail opens at every `⏎`, and a bash process for each key
+// would be a cost, higher on Windows, where a `.sh` of the plugin goes through the bash of Git.
 import { taskIsCustom, taskSizeWord } from './tasks.js';
 
 export interface Deliverable {
-  /** Posizione 1-based fra le checkbox a colonna zero: l'indirizzo che
-   *  `run-task` capisce (`--scope 1,3-5`). Si conta, non è scritta nel file. */
-  n: number;
+  /** The number of the id `DLV<n>`, the one that `run-task` understands (`--scope 1,3-5`). Null for an item without an
+   *  id: `run-task` refuses a task that has an open one. */
+  n: number | null;
   done: boolean;
-  /** Il testo della voce dopo la checkbox, markdown grezzo. */
+  /** The numbers after `req`: the deliverables of the task that this one depends on. */
+  requires: number[];
+  /** The text after the id, raw markdown, `req` included; the whole text for an item without an id. */
   text: string;
 }
 
 const SECTION_RE = /^## /;
 const DLV_SECTION_RE = /^## Deliverables Checklist/;
 const CHECKBOX_RE = /^- \[[ xX]\]/;
+const DLV_ID_RE = /^- \[[ xX]\] DLV([1-9]\d*) · /;
+const REQUIRES_RE = /^req (DLV[1-9]\d*(?:, DLV[1-9]\d*)*) · /;
+const RETIRED_RE = /^Retired:/;
+
+const idNumbers = (text: string): number[] => [...text.matchAll(/DLV(\d+)/g)].map((match) => Number(match[1]));
+
+/** The lines of `## Deliverables Checklist`. A fence does not suspend the section, as in `task-deliverables.sh`. */
+function checklistLines(text: string | null): string[] {
+  const sectionLines: string[] = [];
+  let inSection = false;
+  for (const line of (text ?? '').split(/\r?\n/)) {
+    if (SECTION_RE.test(line)) inSection = DLV_SECTION_RE.test(line);
+    else if (inSection) sectionLines.push(line);
+  }
+  return sectionLines;
+}
+
+/** The deliverables of the task file, in the order of the file, in which `run-task` executes them. */
+export function parseDeliverables(text: string | null): Deliverable[] {
+  return checklistLines(text)
+    .filter((line) => CHECKBOX_RE.test(line))
+    .map((line) => {
+      const identifier = DLV_ID_RE.exec(line);
+      const itemText = identifier ? line.slice(identifier[0].length) : line.slice(6).replace(/^[ \t]+/, '');
+      return {
+        n: identifier ? Number(identifier[1]) : null,
+        done: line[3] !== ' ',
+        requires: identifier ? idNumbers(REQUIRES_RE.exec(itemText)?.[1] ?? '') : [],
+        text: itemText,
+      };
+    });
+}
+
+/** The ids of the line `Retired:`, which no new deliverable can use. */
+export function retiredIds(text: string | null): number[] {
+  return checklistLines(text).filter((line) => RETIRED_RE.test(line)).flatMap(idNumbers);
+}
+
+const missesId = (dlv: Deliverable): boolean => dlv.n === null && !dlv.done;
+
+/** A scope that `run-task` can execute, or the reason why it would refuse it. */
+export type ScopeCheck = { scope: number[]; skipped: number[] } | { problem: string };
 
 /**
- * I DLV del task file, nell'ordine del file.
+ * The scope of a request against the deliverables of the task, with the rules of `task-deliverables.sh`: the session
+ * would refuse the same scope after a turn of the model. Without a scope the check is on every open deliverable.
  *
- * Copia riga per riga dell'`awk` di `task-deliverables.sh`, comprese le sue
- * tolleranze: la sezione si riconosce per prefisso (`## Deliverables Checklist
- * (…)` vale), un fence non sospende niente, e il testo è ciò che segue i sei
- * caratteri della checkbox, spazi in testa tolti. Una «correzione» qui — saltare
- * le checkbox dentro un fence, per dire — darebbe numeri diversi da quelli dello
- * script sul primo task file che ne ha una.
- *
- * Testo assente (task file non trovato) → nessun DLV.
+ * `fromRanges` are the numbers of `scope` that only a range contains: a range skips the ids that do not exist, up to
+ * the highest id of the task.
  */
-export function parseDeliverables(text: string | null): Deliverable[] {
-  if (!text) return [];
-  const out: Deliverable[] = [];
-  let inSection = false;
-  for (const line of text.split('\n')) {
-    if (SECTION_RE.test(line)) {
-      inSection = DLV_SECTION_RE.test(line);
-      continue;
-    }
-    if (!inSection || !CHECKBOX_RE.test(line)) continue;
-    out.push({
-      n: out.length + 1,
-      done: line[3] !== ' ',
-      text: line.slice(6).replace(/^[ \t]+/, ''),
-    });
+export function checkScope(
+  task: string,
+  text: string | null,
+  scope: readonly number[] | undefined,
+  fromRanges: readonly number[] = [],
+): ScopeCheck {
+  if (text === null) {
+    return scope ? { problem: `task file di ${task} non trovato: perimetro eseguibile non verificabile` } : { scope: [], skipped: [] };
   }
-  return out;
+  const dlvs = parseDeliverables(text);
+  if (dlvs.some(missesId)) return { problem: `${task} ha DLV aperti senza id: ${MIGRATION_HINT}` };
+  const known = new Map(dlvs.flatMap((dlv) => (dlv.n === null ? [] : [[dlv.n, dlv] as const])));
+  if (scope && known.size === 0) return { problem: `${task} non ha DLV` };
+
+  const retired = retiredIds(text);
+  const highestId = Math.max(0, ...known.keys(), ...retired);
+  const missing = (scope ?? []).filter((n) => !known.has(n));
+  const skipped = missing.filter((n) => fromRanges.includes(n) && n <= highestId);
+  const unknown = missing.filter((n) => !skipped.includes(n));
+  if (unknown.length) return { problem: `DLV inesistenti o ritirati in ${task}: ${unknown.join(',')}` };
+  const closed = (scope ?? []).filter((n) => known.get(n)?.done);
+  if (closed.length) return { problem: `DLV già chiusi in ${task}: ${closed.join(',')}` };
+
+  const selected = dlvs.filter((dlv) => (scope ? scope.includes(dlv.n ?? 0) : !dlv.done));
+  if (scope && selected.length === 0) return { problem: `il perimetro eseguibile non contiene DLV di ${task}` };
+  const executed = new Set<number>();
+  for (const dlv of selected) {
+    const blocker = dlv.requires.find((n) => !known.get(n)?.done && !executed.has(n));
+    if (blocker !== undefined) {
+      return { problem: `DLV${dlv.n} di ${task} dipende da DLV${blocker}, che è aperto e non viene eseguito prima` };
+    }
+    executed.add(dlv.n ?? 0);
+  }
+  return { scope: selected.map((dlv) => dlv.n ?? 0), skipped };
 }
 
 /**
@@ -129,11 +177,14 @@ export function taskSize(id: string, text: string | null): string {
   return taskSizeWord(id, text).toUpperCase() || 'M';
 }
 
+const MIGRATION_HINT = 'gli id si scrivono con migrate-deliverable-ids.sh';
+
 export const DLV_REASON = {
   custom: 'lista custom: il lavoro sta nei membri',
   closed: 'task chiusa',
   empty: 'nessun deliverable in ## Deliverables Checklist',
   allDone: 'tutti i deliverable sono chiusi',
+  missingIds: `DLV aperti senza id, ${MIGRATION_HINT}`,
   decayed: 'premessa decaduta, run-task può rifiutare',
   sizeL: 'Size L senza preflight, run-task può rifiutare',
 } as const;
@@ -169,6 +220,7 @@ export function dlvGate(
   if (done) return { kind: 'off', reason: DLV_REASON.closed };
   if (dlvs.length === 0) return { kind: 'off', reason: DLV_REASON.empty };
   if (!dlvs.some((d) => !d.done)) return { kind: 'off', reason: DLV_REASON.allDone };
+  if (dlvs.some(missesId)) return { kind: 'off', reason: DLV_REASON.missingIds };
   const preflight = preflightState(text);
   if (preflight === 'decayed') return { kind: 'warn', reason: DLV_REASON.decayed };
   if (taskSize(id, text) === 'L' && preflight === 'none') {

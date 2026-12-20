@@ -92,13 +92,13 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const many = Array.from({ length: 14 }, (_, i) => {
     const n = i + 1;
     const box = n === 1 || n === 3 || n === 8 ? '[x]' : '[ ]';
-    return `- ${box} **DLV${n}** — voce di collaudo con \`codice\` e un 🧵 glifo largo, ${'testo lungo '.repeat(12)}`;
+    return `- ${box} DLV${n} · **voce ${n}** di collaudo con \`codice\` e un 🧵 glifo largo, ${'testo lungo '.repeat(12)}`;
   });
   const preflight = ['### Preflight 2026-10-26 11:56', '', '- nessuna ambiguità'];
   const tasks = join(proj, 'docs', 'tasks');
   writeFileSync(join(tasks, 'T1-eseguibile.md'), file('T1', 'M', many, preflight));
-  writeFileSync(join(tasks, 'T2-chiusa.md'), file('T2', 'M', ['- [x] primo', '- [x] secondo'], preflight));
-  writeFileSync(join(tasks, 'T3-size-l.md'), file('T3', 'L', ['- [ ] primo', '- [ ] secondo'], []));
+  writeFileSync(join(tasks, 'T2-chiusa.md'), file('T2', 'M', ['- [x] DLV1 · primo', '- [x] DLV2 · secondo'], preflight));
+  writeFileSync(join(tasks, 'T3-size-l.md'), file('T3', 'L', ['- [ ] DLV1 · primo', '- [ ] DLV2 · secondo'], []));
   writeFileSync(join(tasks, 'T4-senza-dlv.md'), file('T4', 'M', [], preflight));
   // La lista custom: T2 è l'unico membro chiuso, T9 non ha riga in tasks.md e
   // resta fuori dal conteggio. La checklist c'è apposta: il modo DLV resta spento
@@ -106,7 +106,7 @@ export function detailProject(): { proj: string; env: NodeJS.ProcessEnv } {
   const members = ['## Membri', '', '- T1 (eseguibile)', '- T2 (chiusa)', '- T3 (Size L)', '- T9 (purgata)', ''];
   writeFileSync(
     join(tasks, 'T5-lista-custom.md'),
-    file('T5', 'Custom', ['- [ ] una voce che la lista custom non esegue'], preflight, members),
+    file('T5', 'Custom', ['- [ ] DLV1 · una voce che la lista custom non esegue'], preflight, members),
   );
   // L'epica: nessun DLV, così il detail si apre sui campi come sulla
   // lista custom, e la riga azioni porta `direct` in coda.

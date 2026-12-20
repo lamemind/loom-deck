@@ -145,6 +145,8 @@ export interface SpawnRequest {
   kind: PromptKind;
   /** I DLV del perimetro eseguibile, solo con `kind: 'run'`. Assente = tutti gli aperti. */
   scope?: number[];
+  /** The numbers of `scope` that only a range contains: the deck skips the ones that the task does not have. */
+  scopeFromRanges?: number[];
   /** Assente = il modello che il deck userebbe col tasto (catalogo ← override
    *  di progetto). */
   model?: ModelKind;
@@ -389,6 +391,10 @@ function spawnFields(r: Record<string, unknown>): SpawnRequest | { error: string
       return { error: 'perimetro eseguibile non valido: lista non vuota di numeri di DLV ≥ 1' };
     }
     req.scope = [...new Set(r.scope as number[])].sort((a, b) => a - b);
+    if (Array.isArray(r.scopeFromRanges)) {
+      const rangeNumbers = new Set(r.scopeFromRanges);
+      req.scopeFromRanges = req.scope.filter((n) => rangeNumbers.has(n));
+    }
   }
   if (r.model !== undefined) {
     if (!isModelKind(r.model)) return { error: `modello ignoto: ${JSON.stringify(r.model)}` };
@@ -444,9 +450,10 @@ const SCOPE_MAX = 999;
  * `1,2,6`, range `3-8`, combinabili `1,3-5,9`. Un `DLV` in testa si accetta,
  * perché è la forma con cui il deck stesso lo scrive nel prompt.
  */
-export function parseScope(spec: string): number[] | { error: string } {
+export function parseScope(spec: string): Required<Pick<SpawnRequest, 'scope' | 'scopeFromRanges'>> | { error: string } {
   const body = spec.trim().replace(/^DLV\s*/i, '');
   if (!body) return { error: 'perimetro eseguibile vuoto' };
+  const named = new Set<number>();
   const out = new Set<number>();
   for (const part of body.split(',')) {
     const m = /^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$/.exec(part);
@@ -454,7 +461,9 @@ export function parseScope(spec: string): number[] | { error: string } {
     const a = Number(m[1]);
     const b = m[2] === undefined ? a : Number(m[2]);
     if (a < 1 || b < a || b > SCOPE_MAX) return { error: `range non valido: '${part.trim()}'` };
+    if (m[2] === undefined) named.add(a);
     for (let n = a; n <= b; n++) out.add(n);
   }
-  return [...out].sort((x, y) => x - y);
+  const scope = [...out].sort((x, y) => x - y);
+  return { scope, scopeFromRanges: scope.filter((n) => !named.has(n)) };
 }

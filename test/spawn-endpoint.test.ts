@@ -204,9 +204,9 @@ test('close rifiutate nella forma, col motivo; spawn passa dallo stesso smistato
 });
 
 test('perimetro eseguibile: la grammatica di run-task, con o senza DLV in testa', () => {
-  assert.deepEqual(parseScope('1,3-5'), [1, 3, 4, 5]);
-  assert.deepEqual(parseScope('DLV 2,4'), [2, 4]);
-  assert.deepEqual(parseScope(' 5 , 1 '), [1, 5]);
+  assert.deepEqual(parseScope('1,3-5'), { scope: [1, 3, 4, 5], scopeFromRanges: [3, 4, 5] });
+  assert.deepEqual(parseScope('DLV 2,4'), { scope: [2, 4], scopeFromRanges: [] });
+  assert.deepEqual(parseScope(' 5 , 4-5, 1 '), { scope: [1, 4, 5], scopeFromRanges: [4] });
   for (const bad of ['', 'DLV', 'a', '3-1', '0', '1,,2', '1-2000']) {
     assert.ok('error' in (parseScope(bad) as object), bad);
   }

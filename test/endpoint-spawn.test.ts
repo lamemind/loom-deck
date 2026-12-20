@@ -26,9 +26,9 @@ const TASK_TEXT = `# Task: demo
 
 ## Deliverables Checklist
 
-- [x] primo
-- [ ] secondo
-- [ ] terzo
+- [x] DLV1 · primo
+- [ ] DLV2 · secondo
+- [ ] DLV3 · terzo
 `;
 
 /** Un figlio finto che annuncia come `deck-run`, o esce senza annunciare. */
@@ -334,12 +334,26 @@ test('l help di loom-deck-spawn promette l’orchestrator, quello di loom-deck-h
   }
 });
 
-test('rifiuti prima della tab: piattaforma, task assente, perimetro eseguibile fuori range o chiuso', async () => {
+test('a range skips a retired id, and the reply says it', async () => {
+  const calls: Calls = { spawned: [], defaults: [] };
+  const taskText = () => TASK_TEXT.replace('- [ ] DLV3 · terzo\n', '- [ ] DLV4 · quarto\n\nRetired: DLV3\n');
+  const out = await handleSpawnRequest(
+    req({ kind: 'run', scope: [2, 3, 4], scopeFromRanges: [2, 3, 4] }),
+    deps({ taskText }, calls),
+  );
+  assert.equal((out as { warning?: string }).warning, 'T9 non ha DLV 3: saltati');
+  assert.match(calls.spawned[0]!.prompt, / DLV 2,4$/);
+});
+
+test('rifiuti prima della tab: piattaforma, task assente, perimetro eseguibile inesistente o chiuso', async () => {
   const calls: Calls = { spawned: [], defaults: [] };
   const cases: Array<[SpawnRequest, Partial<SpawnRequestDeps>, RegExp]> = [
     [req({}), { spawnOff: () => 'apertura di tab n/d su Windows' }, /n\/d su Windows/],
     [req({ task: 'T404' }), {}, /T404 non è nella lista task/],
-    [req({ kind: 'run', scope: [4] }), {}, /fuori range in T9: 4 \(ne ha 3\)/],
+    [req({ kind: 'run', scope: [4] }), {}, /inesistenti o ritirati in T9: 4/],
+    [req({ kind: 'run', scope: [2, 4], scopeFromRanges: [4] }), {}, /inesistenti o ritirati in T9: 4/],
+    [req({ kind: 'run' }), { taskText: () => '## Deliverables Checklist\n- [ ] senza id\n' }, /DLV aperti senza id/],
+    [req({ kind: 'run', scope: [3] }), { taskText: () => TASK_TEXT.replace('DLV3 ·', 'DLV3 · req DLV2 ·') }, /DLV3 di T9 dipende da DLV2/],
     [req({ kind: 'run', scope: [1, 2] }), {}, /già chiusi in T9: 1/],
     [req({ kind: 'run', scope: [1] }), { taskText: () => null }, /non trovato/],
     [req({}), { spawn: () => null }, /rifiutato/],

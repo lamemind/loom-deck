@@ -9,7 +9,7 @@
 //
 // Vive fuori da `sheet.ts` e non lo importa: il detail possiede il modo,
 // questo modulo ne possiede lo stato. Le regole del plugin che decide di
-// rispettare — numerazione e gate di `run-task` — stanno in `deliverables.ts`.
+// rispettare — id dei DLV e gate di `run-task` — stanno in `deliverables.ts`.
 import { useState } from 'react';
 import type { Key } from 'ink';
 import {
@@ -35,7 +35,7 @@ import type { ResolvedSpawn } from '../spawn-config.js';
  * `from` fuori dagli aperti → il primo aperto; nessun DLV aperto → 0.
  */
 export function stepOpen(dlvs: readonly Deliverable[], from: number, delta: number): number {
-  const open = dlvs.filter((d) => !d.done).map((d) => d.n);
+  const open = dlvs.flatMap((d) => (d.done || d.n === null ? [] : [d.n]));
   if (open.length === 0) return 0;
   const at = open.indexOf(from);
   if (at < 0) return open[0]!;

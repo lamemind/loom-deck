@@ -336,7 +336,7 @@ export async function openHeadless(
     };
   }
 
-  return openTaskTurn(
+  const reply = await openTaskTurn(
     {
       sessionId: io.newId(),
       task: req.task,
@@ -349,6 +349,7 @@ export async function openHeadless(
     root,
     io,
   );
+  return reply.ok && plan.warning ? { ...reply, warnings: [plan.warning, ...reply.warnings] } : reply;
 }
 
 /** Il primo turno di una conversazione nuova su una task, già deciso. */

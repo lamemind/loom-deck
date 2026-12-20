@@ -1,19 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  checkScope,
   DLV_REASON,
   dlvGate,
   dlvLaunchable,
   parseDeliverables,
   preflightState,
+  retiredIds,
   taskSize,
   type Deliverable,
 } from '../src/deliverables.js';
+import { parseScope } from '../src/spawn-endpoint.js';
 import { sanitize } from '../src/width.js';
 import { unixOnly } from './platform-gates.js';
 
@@ -28,7 +31,7 @@ const TASKS_DIR = ['tasks', 'docs/tasks', 'runtime/tasks']
   .find((dir) => existsSync(dir));
 const SCRIPT = join(PROJECT, 'loom-works-plugin', 'scripts', 'task', 'task-deliverables.sh');
 
-const summary = (dlvs: readonly Deliverable[]) => dlvs.map((d) => `${d.n}:${d.done ? 'x' : ' '}`);
+const summary = (dlvs: readonly Deliverable[]) => dlvs.map((d) => `${d.n ?? '-'}:${d.done ? 'x' : ' '}`);
 
 const TASK = `# Task: esempio
 
@@ -37,57 +40,56 @@ const TASK = `# Task: esempio
 
 ## Acceptance Criteria
 
-- [ ] un criterio, non un deliverable
+- [ ] DLV9 · un criterio, non un deliverable
 
 ## Deliverables Checklist
-*Numerati posizionalmente — la riga in corsivo non è una voce.*
+*Una nota in corsivo, che non è una voce.*
 
-- [ ] primo
-  - [ ] sotto-voce indentata: prosa del primo, non una voce
-- [x] secondo, fatto
+- [x] DLV1 · primo, fatto
+  - [ ] DLV8 · sotto-voce indentata: prosa del primo, non una voce
+- [X] DLV2 · req DLV1 · secondo, fatto con la X maiuscola
    continuazione indentata
-- [X] terzo, fatto con la X maiuscola
--  [ ] due spazi dopo il trattino: non è una checkbox a colonna zero
-* [ ] asterisco: non è la grammatica del template
+- [ ] DLV7 · req DLV1, DLV2 · inserito a metà
+- [ ] DLV3 · req DLV1 · [ARCHITECTURE] terzo
+-  [ ] DLV10 · due spazi dopo il trattino: non è una checkbox a colonna zero
+* [ ] DLV11 · asterisco: non è la grammatica del template
 ### un sotto-heading non chiude la sezione
-- [ ]    quarto, spazi in testa tolti
+- [ ] DLV4 · req DLV3 · quarto
+
+Retired: DLV5, DLV6
 
 ## Decisions
 
-- [ ] fuori sezione di nuovo
+- [ ] DLV12 · fuori sezione di nuovo
 `;
 
-test('numera le sole checkbox a colonna zero della sezione, in ordine di file', () => {
+test('the number of a deliverable is the one of its id, in the order of the file', () => {
   const dlvs = parseDeliverables(TASK);
-  assert.deepEqual(summary(dlvs), ['1: ', '2:x', '3:x', '4: ']);
-  assert.deepEqual(
-    dlvs.map((d) => d.text),
-    ['primo', 'secondo, fatto', 'terzo, fatto con la X maiuscola', 'quarto, spazi in testa tolti'],
-  );
+  assert.deepEqual(summary(dlvs), ['1:x', '2:x', '7: ', '3: ', '4: ']);
+  assert.deepEqual(dlvs.map((d) => d.requires), [[], [1], [1, 2], [1], [3]]);
+  assert.equal(dlvs[3]!.text, 'req DLV1 · [ARCHITECTURE] terzo');
+  assert.deepEqual(retiredIds(TASK), [5, 6]);
+});
+
+test('an item without an id has no number', () => {
+  const dlvs = parseDeliverables('## Deliverables Checklist (fase 2)\n- [x]   vecchio\n- [ ] DLV2: due punti\n- [ ] DLV3 · tre\n');
+  assert.deepEqual(summary(dlvs), ['-:x', '-: ', '3: ']);
+  assert.equal(dlvs[0]!.text, 'vecchio');
 });
 
 test('sezione assente, testo assente → nessun DLV', () => {
-  assert.deepEqual(parseDeliverables('# Task\n\n## Description\n\n- [ ] non è un DLV\n'), []);
+  assert.deepEqual(parseDeliverables('# Task\n\n## Description\n\n- [ ] DLV1 · non è un DLV\n'), []);
   assert.deepEqual(parseDeliverables(null), []);
   assert.deepEqual(parseDeliverables(''), []);
 });
 
-test('la sezione si riconosce per prefisso, come fa lo script', () => {
-  const dlvs = parseDeliverables('## Deliverables Checklist (fase 2)\n- [ ] uno\n');
-  assert.deepEqual(summary(dlvs), ['1: ']);
-});
-
-test('un fence non sospende il conteggio: lo script non lo vede, quindi nemmeno il deck', () => {
-  // È una tolleranza dello script, non un'idea del deck. Una checkbox dentro un
-  // fence sposta la numerazione per entrambi: correggerla da una parte sola
-  // darebbe due numeri diversi per lo stesso DLV.
-  const dlvs = parseDeliverables('## Deliverables Checklist\n```\n- [ ] nel fence\n```\n- [ ] dopo\n');
+test('un fence non sospende la lettura: lo script non lo vede, quindi nemmeno il deck', () => {
+  const dlvs = parseDeliverables('## Deliverables Checklist\n```\n- [ ] DLV1 · nel fence\n```\n- [ ] DLV2 · dopo\n');
   assert.deepEqual(summary(dlvs), ['1: ', '2: ']);
 });
 
-test('CRLF: la numerazione non cambia', () => {
-  const dlvs = parseDeliverables(TASK.replace(/\n/g, '\r\n'));
-  assert.deepEqual(summary(dlvs), ['1: ', '2:x', '3:x', '4: ']);
+test('CRLF: gli id non cambiano', () => {
+  assert.deepEqual(parseDeliverables(TASK.replace(/\n/g, '\r\n')), parseDeliverables(TASK));
 });
 
 function taskFile(size: string | null, dlvs: string[], preflights: string[] = []): string {
@@ -113,14 +115,14 @@ function taskFile(size: string | null, dlvs: string[], preflights: string[] = []
 const gate = (text: string, done = false) => dlvGate('T7', text, parseDeliverables(text), done);
 
 test('Size L senza preflight → avviso col motivo, lanciabile; con preflight → eseguibile', () => {
-  assert.deepEqual(gate(taskFile('L', ['- [ ] uno'])), { kind: 'warn', reason: DLV_REASON.sizeL });
-  assert.equal(dlvLaunchable(gate(taskFile('L', ['- [ ] uno']))), true);
-  assert.deepEqual(gate(taskFile('L', ['- [ ] uno'], ['2026-10-26 11:56'])), { kind: 'ready' });
+  assert.deepEqual(gate(taskFile('L', ['- [ ] DLV1 · uno'])), { kind: 'warn', reason: DLV_REASON.sizeL });
+  assert.equal(dlvLaunchable(gate(taskFile('L', ['- [ ] DLV1 · uno']))), true);
+  assert.deepEqual(gate(taskFile('L', ['- [ ] DLV1 · uno'], ['2026-10-26 11:56'])), { kind: 'ready' });
 });
 
 test('Size S, M e assente non chiedono il preflight', () => {
   for (const size of ['S', 'M', '', null]) {
-    assert.deepEqual(gate(taskFile(size, ['- [ ] uno'])), { kind: 'ready' }, `Size ${size}`);
+    assert.deepEqual(gate(taskFile(size, ['- [ ] DLV1 · uno'])), { kind: 'ready' }, `Size ${size}`);
   }
   assert.equal(taskSize('T7', taskFile(null, [])), 'M');
   assert.equal(taskSize('T7', taskFile('', [])), 'M');
@@ -129,29 +131,29 @@ test('Size S, M e assente non chiedono il preflight', () => {
 
 test('ultimo preflight con premessa decaduta → avviso a ogni Size', () => {
   for (const size of ['S', 'M', 'L', 'Epic', null]) {
-    const text = taskFile(size, ['- [ ] uno'], ['2026-10-20 10:00', '2026-10-26 11:56 — premessa decaduta']);
+    const text = taskFile(size, ['- [ ] DLV1 · uno'], ['2026-10-20 10:00', '2026-10-26 11:56 — premessa decaduta']);
     assert.deepEqual(gate(text), { kind: 'warn', reason: DLV_REASON.decayed }, `Size ${size}`);
   }
 });
 
 test('una premessa decaduta seguita da un preflight riuscito non blocca più', () => {
-  const text = taskFile('L', ['- [ ] uno'], ['2026-10-20 10:00 — premessa decaduta', '2026-10-26 11:56']);
+  const text = taskFile('L', ['- [ ] DLV1 · uno'], ['2026-10-20 10:00 — premessa decaduta', '2026-10-26 11:56']);
   assert.equal(preflightState(text), 'done');
   assert.deepEqual(gate(text), { kind: 'ready' });
 });
 
 test('un ### Preflight fuori da ## Decisions non conta come preflight', () => {
   // `taskFile` ne mette sempre uno sotto Implementation Notes.
-  assert.equal(preflightState(taskFile('L', ['- [ ] uno'])), 'none');
+  assert.equal(preflightState(taskFile('L', ['- [ ] DLV1 · uno'])), 'none');
 });
 
 test('Epic con DLV aperti: eseguibile come le altre (D2)', () => {
-  assert.deepEqual(gate(taskFile('Epic', ['- [ ] uno'])), { kind: 'ready' });
+  assert.deepEqual(gate(taskFile('Epic', ['- [ ] DLV1 · uno'])), { kind: 'ready' });
 });
 
 test('disattivato: task chiusa, tutti i DLV fatti, nessun DLV', () => {
-  assert.deepEqual(gate(taskFile('M', ['- [ ] uno']), true), { kind: 'off', reason: DLV_REASON.closed });
-  assert.deepEqual(gate(taskFile('M', ['- [x] uno', '- [x] due'])), {
+  assert.deepEqual(gate(taskFile('M', ['- [ ] DLV1 · uno']), true), { kind: 'off', reason: DLV_REASON.closed });
+  assert.deepEqual(gate(taskFile('M', ['- [x] DLV1 · uno', '- [x] DLV2 · due'])), {
     kind: 'off',
     reason: DLV_REASON.allDone,
   });
@@ -160,8 +162,13 @@ test('disattivato: task chiusa, tutti i DLV fatti, nessun DLV', () => {
   assert.equal(dlvLaunchable({ kind: 'off', reason: DLV_REASON.closed }), false);
 });
 
+test('disattivato: un DLV aperto senza id, perché run-task rifiuta la task', () => {
+  assert.deepEqual(gate(taskFile('M', ['- [ ] DLV1 · uno', '- [ ] due'])), { kind: 'off', reason: DLV_REASON.missingIds });
+  assert.deepEqual(gate(taskFile('M', ['- [x] uno', '- [ ] DLV2 · due'])), { kind: 'ready' });
+});
+
 test('su una task chiusa vince «chiusa», anche con una premessa decaduta o Size L', () => {
-  const text = taskFile('L', ['- [ ] uno'], ['2026-10-26 11:56 — premessa decaduta']);
+  const text = taskFile('L', ['- [ ] DLV1 · uno'], ['2026-10-26 11:56 — premessa decaduta']);
   assert.deepEqual(gate(text, true), { kind: 'off', reason: DLV_REASON.closed });
 });
 
@@ -223,23 +230,12 @@ function scriptRuns(files: readonly string[]): Map<string, { exit: number; out: 
   return out;
 }
 
-function expected(file: string, run: { exit: number; out: string }): Deliverable[] {
-  if (run.exit === 0) {
-    return run.out
-      .split('\n')
-      .filter((l) => l.startsWith('DLV|'))
-      .map((l) => {
-        const [, n, state, , ...text] = l.split('|');
-        return { n: Number(n), done: state === 'done', text: text.join('|') };
-      });
-  }
-  // Exit 1 ha due forme lecite su un task file vero, ed entrambe dicono quanti
-  // DLV ci sono: nessuno, oppure N tutti fatti. Lo script in quel caso non li
-  // elenca, quindi l'ordine e il testo non si confrontano — il numero e lo stato sì.
-  if (run.exit === 1 && /nessun deliverable in/.test(run.out)) return [];
-  const all = /tutti e (\d+) sono gia/.exec(run.out);
-  assert.ok(run.exit === 1 && all, `${file}: esito inatteso dello script (exit ${run.exit})\n${run.out}`);
-  return Array.from({ length: Number(all[1]) }, (_, i) => ({ n: i + 1, done: true, text: '' }));
+/** What the script says of a task file without a scope: the lines of its deliverables, or the reason of its refusal. */
+function listed(out: string): string[] {
+  return out.split('\n').filter((line) => line.startsWith('DLV|')).map((line) => {
+    const [, n, state, , ...text] = line.split('|');
+    return `${n}:${state === 'done' ? 'x' : ' '} ${text.join('|')}`;
+  });
 }
 
 test('parità con task-deliverables.sh su ogni task file del cappello', { skip: PARITY_SKIP }, () => {
@@ -248,43 +244,71 @@ test('parità con task-deliverables.sh su ogni task file del cappello', { skip: 
     .sort();
   assert.ok(files.length > 0, 'nessun task file da confrontare');
   const runs = scriptRuns(files);
-  let withText = 0;
+  let compared = 0;
   for (const file of files) {
     const run = runs.get(file);
     assert.ok(run, `${file}: lo script non ha prodotto un blocco`);
-    const want = expected(file, run);
     const raw = readFileSync(join(TASKS_DIR!, file), 'utf8');
-    for (const [label, text] of [['grezzo', raw], ['sanificato', sanitize(raw)]] as const) {
-      const got = parseDeliverables(text);
-      assert.deepEqual(summary(got), summary(want), `${file} (${label}): numero o stato dei DLV diversi`);
-    }
-    // Il testo si confronta solo dove lo script lo stampa, e sul grezzo: il
-    // sanificato cambia di proposito i glifi.
+    const dlvs = parseDeliverables(raw);
+    assert.deepEqual(summary(parseDeliverables(sanitize(raw))), summary(dlvs), `${file}: il testo sanificato cambia i DLV`);
     if (run.exit === 0) {
-      assert.deepEqual(
-        parseDeliverables(raw).map((d) => d.text),
-        want.map((d) => d.text),
-        `${file}: testo dei DLV diverso`,
-      );
-      withText += 1;
+      assert.deepEqual(dlvs.map((d) => `${d.n ?? '-'}:${d.done ? 'x' : ' '} ${d.text}`), listed(run.out), file);
+      compared += 1;
+      continue;
+    }
+    assert.equal(run.exit, 1, `${file}: esito inatteso dello script\n${run.out}`);
+    // The three refusals that a real task file can have. An unmigrated file is the work of a session with an old plugin.
+    if (/no deliverable in/.test(run.out)) assert.deepEqual(dlvs, [], file);
+    else if (/without an id/.test(run.out)) assert.ok(dlvs.some((d) => d.n === null && !d.done), file);
+    else {
+      assert.match(run.out, new RegExp(`all ${dlvs.length} are already`), file);
+      assert.ok(dlvs.every((d) => d.done), file);
     }
   }
   // Un confronto che non ha mai visto un DLV aperto passerebbe anche su un
   // parser che restituisce sempre la lista vuota.
-  assert.ok(withText > 0, 'nessun task file con DLV aperti: il confronto non ha misurato niente');
+  assert.ok(compared > 0, 'nessun task file con DLV aperti: il confronto non ha misurato niente');
+});
+
+test('checkScope accepts and refuses the same scopes as task-deliverables.sh, in the same order', { skip: PARITY_SKIP }, () => {
+  const cyclic = '## Deliverables Checklist\n- [ ] DLV2 · req DLV1 · due\n- [ ] DLV1 · uno\n';
+  const cases: Array<[string, string]> = [
+    ...['', '7', '3,7', '3-7', '4', '3-4', '1', '2-3', '5', '5-7', '4-9', '9', '7-8', '12'].map((spec): [string, string] => [TASK, spec]),
+    ...['', '1', '1-2', '2'].map((spec): [string, string] => [cyclic, spec]),
+    ['## Deliverables Checklist\n- [ ] DLV1 · uno\n- [ ] due\n', '1'],
+  ];
+  for (const [text, spec] of cases) {
+    const root = mkdtempSync(join(tmpdir(), 'deck-scope-'));
+    mkdirSync(join(root, 'docs', 'tasks'), { recursive: true });
+    writeFileSync(join(root, 'docs', 'tasks', 'T1-x.md'), text);
+    const run = spawnSync('bash', [SCRIPT, 'T1', ...(spec ? ['--scope', spec] : [])], {
+      encoding: 'utf8',
+      env: { ...process.env, PROJECT_ROOT: root },
+    });
+    const parsed = spec ? parseScope(spec) : null;
+    assert.ok(!parsed || 'scope' in parsed);
+    const ours = checkScope('T1', text, parsed?.scope, parsed?.scopeFromRanges);
+    const lines = new Map(run.stdout.split('\n').map((line) => line.split('=') as [string, string]));
+    const theirs =
+      run.status === 0
+        ? { scope: lines.get('SCOPE_RESOLVED')!.split(',').map(Number), skipped: (lines.get('SCOPE_SKIPPED') ?? '').split(',').filter(Boolean).map(Number) }
+        : null;
+    if (theirs) assert.deepEqual(ours, theirs, `${spec}: ${run.stdout}`);
+    else assert.ok('problem' in ours, `${spec}: the script refuses it, ${run.stderr}`);
+  }
 });
 
 // Su una lista custom il modo DLV è spento col motivo, anche se il file
 // porta una checklist: il lavoro sta nei membri.
 test('lista custom: modo DLV spento col motivo, checklist o no, aperto o chiuso', () => {
-  assert.deepEqual(gate(taskFile('Custom', ['- [ ] uno'])), { kind: 'off', reason: DLV_REASON.custom });
+  assert.deepEqual(gate(taskFile('Custom', ['- [ ] DLV1 · uno'])), { kind: 'off', reason: DLV_REASON.custom });
   assert.deepEqual(gate(taskFile('Custom', [])), { kind: 'off', reason: DLV_REASON.custom });
-  assert.deepEqual(gate(taskFile('Custom', ['- [ ] uno']), true), { kind: 'off', reason: DLV_REASON.custom });
-  assert.equal(dlvLaunchable(gate(taskFile('custom (orchestrator)', ['- [ ] uno']))), false);
+  assert.deepEqual(gate(taskFile('Custom', ['- [ ] DLV1 · uno']), true), { kind: 'off', reason: DLV_REASON.custom });
+  assert.equal(dlvLaunchable(gate(taskFile('custom (orchestrator)', ['- [ ] DLV1 · uno']))), false);
 });
 
 test('lista custom: `Size: Mandate`, il nome di prima, spegne il modo DLV come `Size: Custom`', () => {
-  assert.deepEqual(gate(taskFile('Mandate', ['- [ ] uno'])), { kind: 'off', reason: DLV_REASON.custom });
-  assert.deepEqual(gate(taskFile('Mandate', ['- [ ] uno']), true), { kind: 'off', reason: DLV_REASON.custom });
-  assert.equal(dlvLaunchable(gate(taskFile('mandate (orchestrator)', ['- [ ] uno']))), false);
+  assert.deepEqual(gate(taskFile('Mandate', ['- [ ] DLV1 · uno'])), { kind: 'off', reason: DLV_REASON.custom });
+  assert.deepEqual(gate(taskFile('Mandate', ['- [ ] DLV1 · uno']), true), { kind: 'off', reason: DLV_REASON.custom });
+  assert.equal(dlvLaunchable(gate(taskFile('mandate (orchestrator)', ['- [ ] DLV1 · uno']))), false);
 });

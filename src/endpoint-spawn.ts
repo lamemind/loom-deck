@@ -13,7 +13,7 @@
 // (`SpawnRequestDeps`), così il test esegue il percorso intero con un
 // `deck-run` vero e un terminale finto.
 import type { ChildProcess } from 'node:child_process';
-import { dlvPrompt, parseDeliverables } from './deliverables.js';
+import { checkScope, dlvPrompt } from './deliverables.js';
 import { INTAB_MARKER, TITLE_MARKER, type Spawned } from './spawn.js';
 import { specializeRecap, type ModelKind, type PromptKind } from './spawn-catalog.js';
 import type { ResolvedSpawn } from './spawn-config.js';
@@ -106,6 +106,8 @@ export type SpawnPlan =
       /** L'orchestrator che passa le consegne, da marcare `origin: orchestrator`
        *  allo spawn del successore; solo col kind `orchestrator`. */
       handoff?: string;
+      /** What the caller must know about an accepted request: the ids that a range of the scope skipped. */
+      warning?: string;
     }
   | { ok: false; reason: string };
 
@@ -154,6 +156,7 @@ export async function spawnPlanned(
   sessionId?: string,
 ): Promise<SpawnReply> {
   const { kind, model, note, prompt, orchestrator, handoff } = plan;
+  const warnings = [plan.warning, warning].filter(Boolean);
   const out = deps.spawn(req.task, model, note, prompt, orchestrator, sessionId);
   if (!out) return { ok: false, reason: 'spawn rifiutato dal deck' };
   const announced = await awaitAnnounce(out.spawned.child, deps.announceTimeoutMs ?? ANNOUNCE_TIMEOUT_MS);
@@ -173,7 +176,7 @@ export async function spawnPlanned(
     prompt,
     orchestrator: orchestrator?.orchestrator ?? null,
     ...(handoff && deps.markHandoff ? { handoff } : {}),
-    ...(warning ? { warning } : {}),
+    ...(warnings.length ? { warning: warnings.join(' · ') } : {}),
   };
   if ('inert' in announced) return { ...base, title: null, inTab: null, inert: true };
   return { ...base, title: announced.title, inTab: announced.inTab };
@@ -240,10 +243,8 @@ export function planSpawnRequest(
     }
   }
 
-  if (req.scope) {
-    const bad = scopeProblem(req.task, text, req.scope);
-    if (bad) return { ok: false, reason: bad };
-  }
+  const checked = req.kind === 'run' ? checkScope(req.task, text, req.scope, req.scopeFromRanges) : { scope: [], skipped: [] };
+  if ('problem' in checked) return { ok: false, reason: checked.problem };
 
   // `recap` → la sotto-skill giusta, come fa il detail, dal task file già letto.
   // Senza task file resta `recap`, che il catalogo dati manda al recap della task.
@@ -253,7 +254,7 @@ export function planSpawnRequest(
   // Il perimetro eseguibile in coda al prompt dell'azione `run` GIÀ RISOLTO, nella forma
   // del modo DLV del detail: un override di progetto sul prompt di `run` vale
   // anche qui.
-  const prompt = req.scope ? dlvPrompt(d.prompt, req.scope) : (d.prompt ?? '');
+  const prompt = req.scope ? dlvPrompt(d.prompt, checked.scope) : (d.prompt ?? '');
   const model = req.model ?? d.model;
   const note = req.note ?? d.title ?? '';
   // Una conversazione che è a sua volta un orchestrator non riceve
@@ -268,7 +269,8 @@ export function planSpawnRequest(
         ...(identity?.root ? { root: identity.root } : {}),
       }
     : null;
-  return { ok: true, kind, model, note, prompt, orchestrator, ...(kind === 'orchestrator' && req.from ? { handoff: req.from } : {}) };
+  const warning = checked.skipped.length ? `${req.task} non ha DLV ${checked.skipped.join(',')}: saltati` : '';
+  return { ok: true, kind, model, note, prompt, orchestrator, ...(warning ? { warning } : {}), ...(kind === 'orchestrator' && req.from ? { handoff: req.from } : {}) };
 }
 
 /**
@@ -315,20 +317,6 @@ export function resolveOrchestrator(
   }
   const bad = orchestratorRefusal(orchestrator, deps);
   return bad ? { reason: bad } : { orchestrator };
-}
-
-/** Il perimetro eseguibile chiesto contro i DLV del task file: un numero fuori lista o un
- *  DLV già chiuso li rifiuterebbe `run-task` nella tab, dopo averla aperta. Il
- *  deck li rifiuta prima, con lo stesso criterio (`task-deliverables.sh`). */
-function scopeProblem(task: string, text: string | null, scope: readonly number[]): string | null {
-  if (text === null) return `task file di ${task} non trovato: perimetro eseguibile non verificabile`;
-  const dlvs = parseDeliverables(text);
-  if (dlvs.length === 0) return `${task} non ha DLV`;
-  const missing = scope.filter((n) => n > dlvs.length);
-  if (missing.length) return `DLV fuori range in ${task}: ${missing.join(',')} (ne ha ${dlvs.length})`;
-  const done = scope.filter((n) => dlvs[n - 1]!.done);
-  if (done.length) return `DLV già chiusi in ${task}: ${done.join(',')}`;
-  return null;
 }
 
 type Announced = { title: string | null; inTab: string } | { inert: true } | { error: string };

@@ -7,7 +7,7 @@ import { spawnAction } from '../src/spawn-catalog.js';
 import type { CatalogEntry } from '../src/prompt-catalog.js';
 
 const DLVS = parseDeliverables(
-  ['## Deliverables Checklist', '- [x] uno', '- [ ] due', '- [x] tre', '- [ ] quattro', '- [ ] cinque'].join(
+  ['## Deliverables Checklist', '- [x] DLV1 · uno', '- [ ] DLV2 · due', '- [x] DLV3 · tre', '- [ ] DLV4 · quattro', '- [ ] DLV5 · cinque'].join(
     '\n',
   ),
 );
@@ -25,7 +25,7 @@ test('il cursore parte dal primo DLV aperto; nessuno aperto → 0', () => {
   // Un numero che non è (più) un DLV aperto riporta sul primo, invece di
   // lasciare il cursore su una riga non selezionabile.
   assert.equal(stepOpen(DLVS, 3, 1), 2);
-  assert.equal(stepOpen(parseDeliverables('## Deliverables Checklist\n- [x] uno\n'), 0, 1), 0);
+  assert.equal(stepOpen(parseDeliverables('## Deliverables Checklist\n- [x] DLV1 · uno\n'), 0, 1), 0);
   assert.equal(stepOpen([], 0, 1), 0);
 });
 

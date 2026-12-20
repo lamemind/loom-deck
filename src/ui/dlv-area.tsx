@@ -56,7 +56,7 @@ function statusSegments(
 }
 
 /**
- * La lista dei DLV numerata come la numera `run-task`, coi fatti in grigio e
+ * La lista dei DLV con i numeri dei loro id, coi fatti in grigio e
  * spuntati, più una riga di stato.
  *
  * Il cursore c'è solo quando i DLV si selezionano (`ready`, `warn`): in `off`
@@ -90,7 +90,7 @@ export function DlvArea({
   const ready = dlvLaunchable(gate);
   const at = ready ? dlvs.findIndex((d) => d.n === cursor) : -1;
   const { start, end } = windowRange(dlvs.length, at, rows);
-  const numW = String(dlvs.length).length;
+  const numW = String(Math.max(0, ...dlvs.map((d) => d.n ?? 0))).length;
   // caret + marca + spazio + numero + spazio: tutto ciò che precede il testo.
   const textW = Math.max(1, width - CARET_OFF.length - DLV_MARK_W - 1 - numW - 1);
   const status = statusSegments(gate, prompt, model, start, dlvs.length - end);
@@ -101,17 +101,17 @@ export function DlvArea({
   );
   return (
     <Box marginTop={1} flexDirection="column">
-      {dlvs.slice(start, end).map((d) => {
+      {dlvs.slice(start, end).map((d, i) => {
         const focused = ready && d.n === cursor;
-        const picked = selected.has(d.n);
+        const picked = d.n !== null && selected.has(d.n);
         const mark = d.done ? DLV_MARK.done : picked ? DLV_MARK.picked : DLV_MARK.open;
         return (
-          <Text key={d.n} wrap="truncate-end">
+          <Text key={start + i} wrap="truncate-end">
             {focused ? CARET : CARET_OFF}
             <Text color={picked ? 'cyan' : undefined} dimColor={d.done}>
               {pad(mark, DLV_MARK_W)}
             </Text>{' '}
-            <Text dimColor>{pad(String(d.n), numW, 'right')}</Text>{' '}
+            <Text dimColor>{pad(String(d.n ?? ''), numW, 'right')}</Text>{' '}
             <Text dimColor={d.done} color={picked ? 'cyan' : undefined} bold={focused}>
               {cut(plain(d.text), textW)}
             </Text>

@@ -56,7 +56,7 @@ function project(id: string): string {
   );
   writeFileSync(
     join(root, 'docs', 'tasks', 'T1-prima.md'),
-    '# Task: Prima\n\n- **Size**: M\n\n## Deliverables Checklist\n\n- [x] uno\n- [ ] due\n- [ ] tre\n',
+    '# Task: Prima\n\n- **Size**: M\n\n## Deliverables Checklist\n\n- [x] DLV1 · uno\n- [ ] DLV2 · due\n- [ ] DLV3 · tre\n',
   );
   return root;
 }

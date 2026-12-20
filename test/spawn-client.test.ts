@@ -50,7 +50,7 @@ test('argomenti: kind, perimetro eseguibile solo con run, modello e nota', () =>
     root: null,
   });
   assert.deepEqual(parseClientArgs(['T5', 'run', '1,3-4', '--model', 'haiku', '--note', 'x', '--root', '/r']), {
-    request: { verb: 'spawn', task: 'T5', kind: 'run', scope: [1, 3, 4], model: 'haiku', note: 'x' },
+    request: { verb: 'spawn', task: 'T5', kind: 'run', scope: [1, 3, 4], scopeFromRanges: [3, 4], model: 'haiku', note: 'x' },
     root: '/r',
   });
   assert.deepEqual(parseClientArgs(['--help']), { help: true });
