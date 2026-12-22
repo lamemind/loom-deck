@@ -2,57 +2,56 @@
 
 Deck TUI (Ink) **per-progetto** della famiglia [loom](https://github.com/lamemind/loom-works).
 
-Legge il `tasks.md` del progetto e, con un tasto (poi un click), **spawna** una tab [Ptyxis](https://gitlab.gnome.org/chergert/ptyxis) che avvia una sessione Claude Code già bound alla task via `LOOM_TASK`.
+Legge il `tasks.md` del progetto e, con un tasto (in seguito con un click), **spawna** una tab [Ptyxis](https://gitlab.gnome.org/chergert/ptyxis) che avvia una sessione Claude Code già legata alla task tramite `LOOM_TASK`.
 
 ```
 ↑↓ scegli la task  →  ⏎  →  tab CC di fianco  →  LOOM_TASK bound
 ```
 
-`⏎` apre il **detail** della task — task file scrollabile più una barra azioni — e da lì si sceglie con quale prompt entrare; `^K`/`^P`/`^R` restano acceleratori per chi lo sa già (vedi [I cinque modi di entrare in una task](#i-cinque-modi-di-entrare-in-una-task)).
+`⏎` apre il **detail** della task, cioè il task file scrollabile con una barra delle azioni, e nel detail si sceglie il prompt con cui entrare nella task; `^K`/`^P`/`^R` restano acceleratori per chi conosce già il prompt da usare (vedi [I cinque modi di entrare in una task](#i-cinque-modi-di-entrare-in-una-task)).
 
-Entrambi i prefissi del contratto loom entrano in lista: **`T`** (code task) e **`D`** (doc task). Il trattamento è identico ovunque tranne che su `^R`, dove il prompt dispatcha sulla skill di esecuzione della rispettiva famiglia.
+La lista contiene le task con entrambi i prefissi del contratto loom: **`T`** (code task) e **`D`** (doc task). Il deck tratta i due prefissi allo stesso modo in ogni punto tranne `^R`, dove il prompt richiama la skill di esecuzione della rispettiva famiglia.
 
 ## Ruolo nella famiglia loom
 
-`loom-deck` è un **client** con runtime proprio (TUI Ink) che **consuma** il contratto definito da `loom-works-plugin` (formato `tasks.md`, variabile `LOOM_TASK`) — non lo ridefinisce. Divisione dei ruoli con Compass:
+`loom-deck` è un **client** con un runtime proprio (TUI Ink) che **consuma** il contratto definito da `loom-works-plugin` (formato `tasks.md`, variabile `LOOM_TASK`) senza ridefinirlo. I ruoli sono divisi con Compass in questo modo:
 
 | | scope | ruolo | domanda |
 |---|---|---|---|
 | **Compass** (GNOME) | globale, cross-desktop | radar, stato live, focus/jump | "dove sono?" |
-| **loom-deck** (TUI) | per-progetto | attuatore locale, spawna task | "cosa faccio qui?" |
+| **loom-deck** (TUI) | per-progetto | attuatore locale, spawna le task | "cosa faccio qui?" |
 
 ## Architettura di processo
 
-Il deck è **UN processo Node**: spawna ma **non contiene** le sessioni CC — le possiede Ptyxis. Chiudere il deck non uccide le sessioni. La tab nasce nella window *attiva*
-(quella col focus = il deck) → desktop isolation "gratis".
+Il deck è **UN processo Node**, che spawna le sessioni CC ma **non le contiene**: è Ptyxis a possederle. Chiudere il deck non termina il processo delle sessioni. La tab viene creata nella window *attiva*, cioè quella che ha il focus e contiene il deck, e quindi la desktop isolation si ottiene "gratis".
 
 ### La riga di stato dice il comando, non una parafrasi
 
-Ogni spawn di una sessione Claude — task (`⏎`/`^K`/`^P`/`^R`), resume, fork, sessione nuda (`c`) — scrive nella riga di stato in fondo al frame il **comando esatto** che gira dentro la tab, cioè l'invocazione `claude` vera con le env che la legano a task e progetto:
+A ogni spawn di una sessione Claude (task con `⏎`/`^K`/`^P`/`^R`, resume, fork, sessione semplice con `c`) il deck scrive nella riga di stato, in fondo al frame, il **comando esatto** eseguito dentro la tab, cioè la vera invocazione `claude` con le env che la legano alla task e al progetto:
 
 ```
 $ LOOM_TASK=T115 claude --name '🧵 loom-works · T115 «parser»' --permission-mode auto --model opus --session-id 9f3a… '/loom-works:run-task T115'
 ```
 
-Task, `sessionId`, modello, titolo e prompt iniziale sono già lì dentro: una nota che li elencasse a parole li direbbe una seconda volta, in una grafia che non si può ricopiare in un terminale. Quello che si perde è il **tasto premuto**, che è ciò che hai appena fatto tu e non ciò che il deck ha fatto per te.
+Il comando contiene già task, `sessionId`, modello, titolo e prompt iniziale: una nota che li elencasse a parole li ripeterebbe una seconda volta, in una forma che non si può ricopiare in un terminale. Dalla riga manca il **tasto premuto**, che è ciò che hai appena fatto tu e non ciò che il deck ha fatto per te.
 
-**Il comando non lo compone il deck**, e non potrebbe senza riscrivere le stesse regole due volte: catalogo dei prompt, quoting, permission mode, profilo di stato e titolo vivono in `deck-run`. Il primitive lo **annuncia** su stdout prima di `exec`, con una riga
+**Il deck non compone il comando**, e non potrebbe farlo senza scrivere due volte le stesse regole: il catalogo dei prompt, il quoting, il permission mode, il profilo di stato e il titolo sono definiti in `deck-run`. Il primitive **annuncia** il comando su stdout prima di `exec`, con una riga
 
 ```
 LOOM_DECK_INTAB <comando>
 ```
 
-e il deck la legge da lì. L'annuncio è utile anche a chi lancia `deck-run` a mano: dice cosa sta per partire, mentre le diagnostiche restano su stderr.
+e il deck legge il comando da quella riga. L'annuncio serve anche a chi esegue `deck-run` a mano, perché riporta il comando che sta per partire, mentre le diagnostiche restano su stderr.
 
-Ne discende che il comando in-tab arriva **asincrono**, qualche millisecondo dopo lo spawn. Nel frattempo la riga mostra il comando `deck-run` — che resta l'unica cosa visibile quando l'annuncio non arriva affatto (argomenti rifiutati, `deck-run` morto prima dell'exec), ed è anche il comando da ripetere a mano per vedere l'errore.
+Di conseguenza il comando in-tab arriva al deck in modo **asincrono**, qualche millisecondo dopo lo spawn. Nel frattempo la riga mostra il comando `deck-run`, che resta l'unica informazione visibile quando l'annuncio non arriva affatto (argomenti rifiutati, `deck-run` terminato prima dell'exec) ed è anche il comando da ripetere a mano per vedere l'errore.
 
-Su un terminale stretto il taglio è **al mezzo** (`…`), non dalla coda: in un comando di spawn è la coda a distinguere un'invocazione dall'altra, e tagliare da lì la butterebbe via per intero.
+Su un terminale stretto il deck tronca il comando **a metà** (`…`) e non in coda, perché in un comando di spawn è la coda a distinguere un'invocazione dall'altra, e un taglio in coda la eliminerebbe per intero.
 
-Restano fuori gli spawn che non aprono una sessione Claude interattiva: terminale (`t`), voci `launch` (`1`-`9`), la skill headless `C` create-task e lo script `clean-tasks.sh` di `CANC`, dove la riga di stato serve a riportare l'**esito** di un'operazione asincrona.
+Sono esclusi gli spawn che non aprono una sessione Claude interattiva: il terminale (`t`), le voci `launch` (`1`-`9`), la skill headless `C` create-task e lo script `clean-tasks.sh` di `CANC`; per questi la riga di stato riporta l'**esito** di un'operazione asincrona.
 
 ## Stato
 
-Bootstrap + spike ① + **TUI ③** funzionante (legge `tasks.md`, `⏎` apre il detail). Roadmap:
+Lo stato attuale comprende il bootstrap, lo spike ① e la **TUI ③** funzionante, che legge `tasks.md` e apre il detail con `⏎`. Roadmap:
 
 ```
 ① spike spawn-tab + LOOM_TASK   ✅ scripts/deck-run
@@ -64,205 +63,205 @@ Bootstrap + spike ① + **TUI ③** funzionante (legge `tasks.md`, `⏎` apre il
 
 ## Standard shortcut
 
-Regola unica, senza eccezioni — pensata per reggere l'aggiunta di nuove azioni senza collisioni:
+Una regola unica e senza eccezioni, progettata per accogliere nuove azioni senza collisioni:
 
 | Tasto | Semantica | Note |
 |---|---|---|
 | `↑` `↓` | naviga nella lista | |
-| `←` `→` | cambia pane | assoluto, non toggle: `←` = Tasks, `→` = Sessions — la direzione nomina il pane, che è affiancato |
-| `tab` | cambia **vista** del pane a fuoco | ciclico (`shift+tab` indietro); il catalogo è l'header stesso |
+| `←` `→` | cambia pane | assoluto, non toggle: `←` = Tasks, `→` = Sessions; la direzione indica il pane, che è affiancato all'altro |
+| `tab` | cambia la **vista** del pane che ha il focus | ciclico (`shift+tab` torna indietro); l'header stesso mostra il catalogo delle viste |
 | `⏎` | azione primaria del pane | Tasks → apre il **detail** della task selezionata · Sessions → riprende (`claude --resume`) la sessione selezionata |
-| **MAIUSCOLA** | **apre un modale** | cattura tutti i tasti; `esc` annulla, non esce |
+| **MAIUSCOLA** | **apre un modale** | il modale cattura tutti i tasti; `esc` annulla senza uscire |
 | minuscola | azione immediata, one-shot | |
 | `CTRL`+lettera | idiomi universali, toggle dentro i modali di testo, varianti di un'azione | `^F` = find, come ovunque · `^K`/`^P`/`^R` = spawn con un altro prompt · `^U` = update del gitlink · `^S` = pagina delle azioni di spawn |
-| `1`…`9` | voce `launch` n-esima del progetto | da `.claude/loom-works.json` |
-| `esc` | chiude l'overlay aperto | in modalità normale è inerte: **nessuna lettera chiude il deck** |
-| `^C` `^C` | chiude il deck | la prima pressione avverte in riga di stato, la seconda entro **5 secondi** esce; passata la finestra si riparte dall'avviso. Da dentro un modale il primo `^C` riporta alla lista — l'avviso vive nella riga di stato, che le schermate a pieno frame non disegnano |
+| `1`…`9` | n-esima voce `launch` del progetto | definita in `.claude/loom-works.json` |
+| `esc` | chiude l'overlay aperto | in modalità normale non ha effetto: **nessuna lettera chiude il deck** |
+| `^C` `^C` | chiude il deck | la prima pressione mostra un avviso nella riga di stato e la seconda, se arriva entro **5 secondi**, esce; scaduta la finestra, il ciclo riparte dall'avviso. Dentro un modale il primo `^C` riporta alla lista, perché l'avviso compare nella riga di stato, che le schermate a pieno frame non disegnano |
 
-`CTRL` è il terzo livello, aggiunto quando è arrivata la ricerca. Serve perché un modale con **campi di testo** mangia ogni lettera nuda: là dentro nessun comando può essere una lettera semplice. `CTRL+X` e `x` nudo condividono lo stesso `input` e si distinguono solo per `key.ctrl`, quindi in modalità normale il ramo `CTRL` è valutato **per primo** e chiude l'intera classe — senza, `CTRL+F` cadrebbe nel ramo `f` e forkerebbe una sessione invece di cercare.
+`CTRL` è il terzo livello, aggiunto insieme alla ricerca. Serve perché un modale con **campi di testo** intercetta ogni lettera digitata da sola, e quindi al suo interno nessun comando può essere una lettera semplice. `CTRL+X` e `x` da solo condividono lo stesso `input` e si distinguono solo per `key.ctrl`, quindi in modalità normale il ramo `CTRL` viene valutato **per primo** e gestisce l'intera classe; senza questo ordine, `CTRL+F` finirebbe nel ramo `f` ed eseguirebbe il fork di una sessione invece di avviare la ricerca.
 
-`^C` è l'unica combo fuori da questo schema: non sta nel ramo `CTRL` di `normal` ma **sopra** il dispatch dei modi, perché non è un acceleratore — è la via d'uscita dal processo, e una via d'uscita che funziona in una schermata su undici non è una via d'uscita.
+`^C` è l'unica combo esclusa da questo schema: non è gestita nel ramo `CTRL` di `normal` ma **sopra** il dispatch dei modi, perché non è un acceleratore ma la via d'uscita dal processo, e una via d'uscita che funziona in una schermata su undici non è una via d'uscita.
 
-Assegnazioni correnti:
+Le assegnazioni correnti:
 
 | | Tasto | Cosa fa |
 |---|---|---|
 | modale | `C` | nuova task (create-task inline) |
-| modale | `E` | edit priorità/stato della task selezionata (salva + commit) |
+| modale | `E` | modifica della priorità e dello stato della task selezionata (salvataggio + commit) |
 | modale | `S` | sort chain |
 | modale | `F` | filtri |
 | modale | `H` | **combo**: tutte le azioni del deck, generali, di task e di conversazione |
 | modale | `^F` | **ricerca full-text** nelle conversazioni del progetto |
-| modale | `⏎` | **detail** della task selezionata: task file scrollabile + area di compilazione a quattro righe |
-| modale | `CANC` | **elimina** — la task selezionata; su una riga meta della vista `archiviabili`, l'intero insieme |
-| modale | `^S` | **azioni di spawn**: la tabella di tutto ciò che il deck apre, con titolo/modello/prompt configurabili per progetto |
-| immediata | `^U` | **bumpa il gitlink** dei submodule idonei (solo su un progetto con `.gitmodules`) |
-| immediata | `^K` | spawna la task selezionata col prompt di **recap** |
+| modale | `⏎` | **detail** della task selezionata: task file scrollabile + area di compilazione di quattro righe |
+| modale | `CANC` | **elimina** la task selezionata, oppure l'intero insieme quando la selezione è su una riga meta della vista `archiviabili` |
+| modale | `^S` | **azioni di spawn**: la tabella di tutto ciò che il deck apre, con titolo, modello e prompt configurabili per progetto |
+| immediata | `^U` | **aggiorna il gitlink** dei submodule idonei (solo in un progetto con `.gitmodules`) |
+| immediata | `^K` | spawna la task selezionata con il prompt di **recap** |
 | immediata | `^P` | spawna la task selezionata sul **preflight** |
 | immediata | `^R` | spawna la task selezionata in **esecuzione** |
-| immediata | `f` | **forka** la sessione selezionata (solo col focus sul pane Sessions) |
+| immediata | `f` | esegue il **fork** della sessione selezionata (solo con il focus sul pane Sessions) |
 | immediata | `t` 💻 | terminale @project-root (surface standard launch) |
-| immediata | `c` 🤖 | sessione Claude **nuda**: nessuna task, nessun prompt iniziale |
+| immediata | `c` 🤖 | sessione Claude **semplice**: nessuna task, nessun prompt iniziale |
 | immediata | `w` | salva la vista corrente su disco |
 | launch | `1`…`9` | esegue il comando della voce per la piattaforma (`command` su Linux, `windows` su Windows), con `cwd` = project root |
 
-Il footer è **due righe con due nature diverse**:
+Il footer è formato da **due righe di natura diversa**:
 
 ```
 H combo
 t 💻 · c 🤖 · 1 📝 codium · 2 ☕ idea
 ```
 
-- **tasti** — `H` apre il modale delle combo: una sola schermata, la stessa da qualunque pane, con le azioni generali in alto, quelle di task a sinistra e quelle di conversazione a destra. Una voce manca solo se il suo tasto non può fare niente su questo progetto. Fuori `↑↓`, universale in qualunque TUI.
-  Nessuna voce di uscita: `^C` non ha bisogno di essere annunciato — è il tasto che si prova per primo, e la prima pressione risponde da sé con l'avviso.
-- **surface** — *dove* puoi aprire qualcosa: prima le due built-in (`t`/`c`), poi le voci `launch` del progetto. Stanno insieme perché hanno la stessa natura — fire-once, `cwd` = project root, nessuno stato — e differiscono solo per essere universali invece che custom.
+- **tasti** — `H` apre il modale delle combo: una sola schermata, identica da qualunque pane, con le azioni generali in alto, quelle di task a sinistra e quelle di conversazione a destra. Una voce manca solo quando il suo tasto non ha alcun effetto in questo progetto. `↑↓` resta fuori, perché è universale in qualunque TUI.
+  Non c'è una voce di uscita: `^C` non ha bisogno di essere annunciato, perché è il primo tasto che si prova e la prima pressione risponde da sola con l'avviso.
+- **surface** — *dove* puoi aprire qualcosa: prima le due built-in (`t`/`c`), poi le voci `launch` del progetto. Le voci stanno sulla stessa riga perché hanno la stessa natura (fire-once, `cwd` = project root, nessuno stato), e le built-in differiscono dalle altre solo perché sono universali invece che custom.
 
-L'indice da solo è opaco (le `launch` sono custom per-progetto, senza una lettera fissa per app), quindi la riga espone la mappa e non il conteggio. Se non entrano in larghezza, si ferma a voci intere e mostra il contatore di quelle fuori riga — mai un troncamento silenzioso; le celle delle due built-in sono riservate a monte, o le voci sfonderebbero il box di quel tanto. Il cap a `9` è imposto dai tasti-cifra, non dallo schema: un progetto può dichiarare più di 9 voci, quelle oltre la nona sono configurate ma non raggiungibili (e la riga lo dice).
+L'indice da solo è opaco (le `launch` sono custom per progetto, senza una lettera fissa per ogni app), quindi la riga mostra la mappa e non il conteggio. Quando le voci non entrano nella larghezza, la riga si ferma all'ultima voce intera e mostra il numero di quelle rimaste fuori, senza mai troncare in silenzio; lo spazio delle due built-in viene riservato in anticipo, altrimenti le voci supererebbero il bordo del box di quella larghezza. Il limite a `9` deriva dai tasti-cifra e non dallo schema: un progetto può dichiarare più di 9 voci, e quelle oltre la nona sono configurate ma non raggiungibili (la riga lo segnala).
 
-Le emoji sono quelle del menu compass. Per il terminale compass usa 🖥️, che nel frame Ink non sopravvive: `sanitize` lo sostituisce perché VTE lo disegna largo 1 mentre `string-width` ne conta 2 (invariante ① di `src/width.ts`) — 💻 è il gemello concorde.
+Le emoji sono le stesse del menu di compass. Per il terminale compass usa 🖥️, che non può comparire nel frame Ink: `sanitize` lo sostituisce perché VTE lo disegna largo 1 mentre `string-width` gli assegna larghezza 2 (invariante ① di `src/width.ts`), e 💻 è il gemello su cui i due concordano.
 
-`t` e `c` sono gemelle: entrambe aprono una surface del cappello nella stessa finestra Ptyxis, senza passare da un modale. `c` (minuscola, azione) e `C` (maiuscola, modale create-task) restano distinte per la regola sopra — così come `f` (fork) e `F` (filtri).
+`t` e `c` sono gemelle: entrambe aprono una surface del cappello nella stessa finestra Ptyxis, senza passare da un modale. La regola descritta sopra mantiene distinte `c` (minuscola, azione) e `C` (maiuscola, modale create-task), come anche `f` (fork) e `F` (filtri).
 
 ### Il mouse
 
-Le voci della riga surface sono **cliccabili**: un click su `t 💻`, su `c 🤖` o su una voce `launch` fa la stessa cosa del tasto che le sta scritto sopra. Non c'è una semantica nuova da imparare, e non c'è doppio-click — il protocollo non lo prevede, andrebbe ricostruito con un timer. Le liste (task, conversazioni, viste dell'header) **non** rispondono ancora al mouse, né per selezionare né per attivare.
+Le voci della riga surface sono **cliccabili**: un click su `t 💻`, su `c 🤖` o su una voce `launch` esegue la stessa azione del tasto scritto sulla voce. Non c'è una semantica nuova da imparare, e non c'è il doppio click, perché il protocollo non lo prevede e andrebbe ricostruito con un timer. Le liste (task, conversazioni, viste dell'header) **non** gestiscono ancora il mouse, né per la selezione né per l'attivazione.
 
-Il click è l'unico gesto tracciato: modi `1000` + `1006`, niente movimento, niente drag, niente hover. I modi che li porterebbero (`1002`, `1003`) generano una valanga di eventi che sotto render pesante si frammentano su `stdin` e leakano dentro i campi di testo — è una classe di difetto osservata in più TUI. Con `1000`+`1006` gli eventi sono due per click, pressione e rilascio, e il deck agisce solo sulla pressione.
+Il deck traccia un solo gesto, il click, con i modi `1000` + `1006`: niente movimento, niente drag, niente hover. I modi che abiliterebbero questi gesti (`1002`, `1003`) generano una valanga di eventi che, durante un render pesante, arrivano frammentati su `stdin` e finiscono dentro i campi di testo: è una classe di difetto osservata in più TUI. Con `1000`+`1006` ogni click genera due eventi, la pressione e il rilascio, e il deck reagisce solo alla pressione.
 
-Il tracking si spegne su ogni via d'uscita: uscita normale, `^C`, segnale, crash. Un tracking lasciato acceso non è un difetto cosmetico — il terminale continua a mandare sequenze a qualunque programma prenda il posto del deck, che se le ritrova stampate come testo.
+Il deck disattiva il tracking su ogni via d'uscita: uscita normale, `^C`, segnale, crash. Un tracking lasciato attivo non è un difetto cosmetico: il terminale continua a inviare le sequenze a qualunque programma prenda il posto del deck, e quel programma le mostra stampate come testo.
 
-Due conseguenze visibili di come è fatto:
+L'implementazione ha due conseguenze visibili:
 
-- **Il deck pulisce lo schermo all'avvio.** Non è cosmesi: Ink non posiziona mai il cursore in modo assoluto, quindi il frame nasce dove capitava il cursore all'avvio del processo e una coordinata del mouse non sarebbe traducibile in una riga del frame. Pulire e tornare in alto a sinistra pinna il frame a riga 1, e da lì non si sposta più — il frame è alto al massimo `rows - 1`, quindi non fa mai scorrere lo schermo.
-- **Incollare un testo che contenga `[<0;5;3M` viene letto come un click.** Ink consegna le sequenze mouse a `useInput` come testo normale, con l'`ESC` iniziale già tolto: non resta niente che distingua la sequenza vera da quella scritta a mano.
+- **Il deck pulisce lo schermo all'avvio.** Non è una scelta estetica: Ink non posiziona mai il cursore in modo assoluto, quindi il frame viene disegnato a partire dalla posizione del cursore all'avvio del processo, e una coordinata del mouse non si potrebbe tradurre in una riga del frame. La pulizia dello schermo e il ritorno del cursore in alto a sinistra fissano il frame alla riga 1, da cui non si sposta più, perché il frame è alto al massimo `rows - 1` e quindi non fa mai scorrere lo schermo.
+- **Incollare un testo che contenga `[<0;5;3M` viene letto come un click.** Ink passa le sequenze del mouse a `useInput` come testo normale, già private dell'`ESC` iniziale, e quindi nulla distingue la sequenza vera da quella scritta a mano.
 
 ### `CANC` — eliminare task
 
-Il deck esegue `clean-tasks.sh <id…> --apply --ignored-files skip` dalla cache del plugin, senza una sessione Claude, e ne legge l'esito. Nessun `git rm` e nessuna riscrittura di `tasks.md` vivono qui — quella sequenza (task file + folder dot-prefixed + riga in `tasks.md`, un commit atomico per task, righe orfane riconciliate) è implementata una volta sola nello script, e averne una seconda darebbe due rimozioni capaci di divergere.
+Il deck esegue `clean-tasks.sh <id…> --apply --ignored-files skip` dalla cache del plugin, senza una sessione Claude, e ne legge l'esito. Il deck non esegue alcun `git rm` e non riscrive `tasks.md`: quella sequenza (task file + folder dot-prefixed + riga in `tasks.md`, un commit atomico per task, righe orfane riconciliate) è implementata una volta sola nello script, e una seconda implementazione produrrebbe due rimozioni capaci di divergere.
 
-Lo **stesso tasto ha due bersagli di taglia diversa**, e a discriminarli è la **selezione prima della vista**:
+Lo **stesso tasto ha due bersagli di taglia diversa**, e il deck li distingue in base alla **selezione prima della vista**:
 
 |  | riga meta (`≡ tutte` / `○ spot`) | riga task |
 |---|---|---|
 | vista `archiviabili` | **tutte** le task che la vista mostra | quella task |
-| qualunque altra vista | rifiuto, con la nota che dice quale riga meta è | quella task |
+| qualunque altra vista | rifiuto, con una nota che indica quale riga meta è selezionata | quella task |
 
-Con una riga task sotto il caret il tasto tocca **sempre e solo quella task**. Il bulk richiede quindi di essere usciti da ogni riga task, cioè un movimento in più: l'azione di massa non è mai a un tasto di distanza da quella singola, e non la si preme guardando una task evidenziata credendo che il bersaglio sia lei. Il costo è che la regola non si legge dallo schermo — la legenda la dice (`CANC elimina` contro `CANC elimina tutte`), ed è il solo canale che la rende visibile prima della conferma.
+Quando il caret è su una riga task, il tasto agisce **sempre e solo su quella task**. L'eliminazione di massa richiede quindi di spostare il caret fuori da ogni riga task, cioè un movimento in più: l'azione di massa non è mai a un tasto di distanza da quella singola, e l'utente non la attiva guardando una task evidenziata e credendo che il bersaglio sia quella task. Il costo è che lo schermo non mostra la regola: la legenda la riporta (`CANC elimina` contro `CANC elimina tutte`) ed è il solo canale che la rende visibile prima della conferma.
 
-Da qui la forma della conferma: nomina il bersaglio (quante e quali ID, troncando con `+N`) invece dell'azione, e dice l'**effetto sul disco** — mai «archiviare», che prometterebbe uno spostamento in un archivio che non esiste. I commit restano **locali**: lo script non pusha, quindi finché nessuno lo fa un altro worktree continua a vedere le task potate.
+Per questo la conferma nomina il bersaglio invece dell'azione (il numero e gli ID delle task, troncati con `+N`) e descrive l'**effetto sul disco**: non usa mai «archiviare», che prometterebbe uno spostamento in un archivio che non esiste. I commit restano **locali**: lo script non esegue il push, quindi un altro worktree continua a vedere le task rimosse dalla prune finché il push non viene eseguito.
 
-- **`CANC` è anche Backspace.** Ink battezza `delete` sia `\x7f` sia `\x1b[3~` e azzera `input`: a valle non resta nulla da cui distinguerli. Il binding vive nel modo `normal`, che non ha campi di testo, e ogni modo che ne ha uno cattura l'input e non vede quel ramo — la conferma è la rete contro chi usa Backspace come «indietro».
-- **Una task con file non tracciati nella folder resta.** Col modo `skip` lo script lascia intera una task la cui folder contiene file che `git rm` non rimuove, e pota le altre: senza, una sola folder sporca annullerebbe la potatura dell'intero bersaglio. Il deck non misura quei file prima della conferma, quindi la conferma non dice quali task resteranno: dice che una task con 💎 o con file non tracciati nella folder resta, e la riga di stato a potatura finita le nomina, `⚠ N/M eliminate · restano <ID> · non tracciati <ID>`. La scelta fra `keep` (snapshot in git prima del purge) e `purge` (file persi) resta alla skill `loom-works:clean-tasks` invocata in chat.
-- **Una task col materiale 💎 nella folder non parte.** Una voce di `## Materiale` marcata 💎 fa rifiutare la task intera allo script, che pota le altre. Il deck non legge `## Materiale`: lo scopre dall'esito, e la riga di stato lo dice con `💎 <ID>` accanto agli ID che restano. La task resta nella vista `archiviabili` finché l'oggetto non esce dalla folder o la voce non perde 💎.
-- **Una folder usata da una task che resta non parte.** Lo script la lascia sul disco e in git quando un'altra task la dichiara nel campo `Folder` o ne cita il nome, e la toglie col purge dell'ultima task che la usa: il deck passa il bersaglio intero e non ne replica la regola.
+- **`CANC` è anche Backspace.** Ink mappa sia `\x7f` sia `\x1b[3~` su `delete` e svuota `input`, quindi il codice a valle non ha alcun dato per distinguerli. Il binding è definito nel modo `normal`, che non ha campi di testo, e ogni modo con un campo di testo cattura l'input e non raggiunge quel ramo. La conferma protegge chi usa Backspace come «indietro».
+- **Una task con file non tracciati nella folder resta.** Con il modo `skip` lo script conserva intera una task la cui folder contiene file che `git rm` non rimuove ed esegue la prune delle altre: senza questo modo, una sola folder dirty annullerebbe la prune dell'intero bersaglio. Il deck non rileva quei file prima della conferma, quindi la conferma non elenca le task che resteranno: avverte che una task con 💎 o con file non tracciati nella folder resta, e a prune conclusa la riga di stato nomina quelle task con `⚠ N/M eliminate · restano <ID> · non tracciati <ID>`. La scelta fra `keep` (snapshot in git prima del purge) e `purge` (file persi) spetta alla skill `loom-works:clean-tasks`, invocata in chat.
+- **Una task col materiale 💎 nella folder non parte.** Quando una voce di `## Materiale` è marcata 💎, lo script rifiuta la task intera ed esegue la prune delle altre. Il deck non legge `## Materiale` e ricava il rifiuto dall'esito dello script; la riga di stato lo segnala con `💎 <ID>` accanto agli ID che restano. La task resta nella vista `archiviabili` finché l'oggetto non viene spostato fuori dalla folder o la voce non perde 💎.
+- **Una folder usata da una task che resta non parte.** Lo script conserva la folder sul disco e in git quando un'altra task la dichiara nel campo `Folder` o ne cita il nome, e la rimuove con il purge dell'ultima task che la usa: il deck passa allo script il bersaglio intero e non replica la regola.
 - **`CANC` col focus sul pane Sessions è inerte e lo dice**, come `F` fuori dalla vista principale.
 
 ### La potatura periodica delle task chiuse
 
-Quando `.claude/loom-works.json` porta `purgeDays`, il deck esegue al più una volta al giorno `cleanup-done-tasks.sh --days <purgeDays> --apply --ignored-files skip` dalla cache del plugin: lo script pota le task chiuse da almeno `purgeDays` giorni, con le regole di `CANC` sulle folder in uso, sul materiale 💎 e sui file non tracciati. Senza la chiave il giro è spento. La skill `init` scrive `purgeDays: 60` quando crea il file di progetto; su un progetto che esiste già la chiave si aggiunge a mano, dopo aver portato fuori dalle task folder ciò che deve sopravvivere. `archivableDays` resta la soglia del contatore delle archiviabili, e con un valore minore di `purgeDays` il contatore fa da preavviso.
+Quando `.claude/loom-works.json` contiene `purgeDays`, il deck esegue al più una volta al giorno `cleanup-done-tasks.sh --days <purgeDays> --apply --ignored-files skip` dalla cache del plugin: lo script esegue la prune delle task chiuse da almeno `purgeDays` giorni e applica le regole di `CANC` sulle folder in uso, sul materiale 💎 e sui file non tracciati. Senza la chiave il run è disattivato. La skill `init` scrive `purgeDays: 60` quando crea il file di progetto; in un progetto esistente la chiave va aggiunta a mano, dopo aver spostato fuori dalle task folder ciò che deve essere conservato. `archivableDays` resta la soglia del contatore delle task archiviabili, e quando il suo valore è minore di `purgeDays` il contatore funziona da preavviso.
 
-Il giro è la voce `🧹 potatura` della pagina `^L`, che il deck aggiunge alle voci del file: fuori dalla riga launch, con esito e scadenza di un giorno misurata dall'ultimo giro registrato in `.claude/loom/launch/`, quindi il limite vale anche con due deck aperti sullo stesso progetto. La pagina ne mostra l'esito e il log e la lancia con `⏎`, ma non ne cambia gli attributi: li decide `purgeDays`. Una task rimasta, per 💎 o per file non tracciati, accende `🚨 potatura` in testata, e la riga in `^L` e la notifica la nominano col motivo.
+Il run corrisponde alla voce `🧹 potatura` della pagina `^L`, che il deck aggiunge alle voci del file. La voce sta fuori dalla riga launch e ha un esito e una scadenza di un giorno, misurata dall'ultimo run registrato in `.claude/loom/launch/`, quindi il limite vale anche con due deck aperti sullo stesso progetto. La pagina mostra l'esito e il log del run e lo avvia con `⏎`, ma non ne modifica gli attributi, che sono determinati da `purgeDays`. Quando una task resta, per 💎 o per file non tracciati, in testata compare `🚨 potatura`, e la riga in `^L` e la notifica nominano la task con il motivo.
 
-Il giro salta, e la riga in `^L` dice quando e perché, se:
+Il run viene saltato, e la riga in `^L` indica quando e perché, se:
 
-- una sessione del progetto, tab o turno headless, non è ferma (`idle` nel registro dei vivi): i commit di purge su `tasks.md` andrebbero in gara con un checkpoint. Una sessione ferma non lo blocca, o con una tab aperta sul progetto il giro non partirebbe quasi mai;
-- HEAD non sta sul branch di default (`origin/HEAD`, altrimenti `main` o `master`);
+- una sessione del progetto, tab o turno headless, non è ferma (`idle` nel registro dei vivi): i commit di purge su `tasks.md` entrerebbero in concorrenza con un checkpoint. Una sessione ferma non blocca il run, altrimenti con una tab aperta sul progetto il run non partirebbe quasi mai;
+- HEAD non è sul branch di default (`origin/HEAD`, altrimenti `main` o `master`);
 - è in corso un merge, un rebase, un cherry-pick o un revert;
-- `tasks.md` ha modifiche non committate, che lo script porterebbe nel commit di purge.
+- `tasks.md` ha modifiche non committate, che lo script includerebbe nel commit di purge.
 
-Un giro saltato non scrive niente sul disco: la scadenza resta passata e il deck riprova ogni 30 secondi.
+Quando il run viene saltato, il deck non scrive nulla sul disco: la scadenza resta superata e il deck ritenta ogni 30 secondi.
 
 ### I cinque modi di entrare in una task
 
-Sulla task selezionata (focus sul pane Tasks) si apre una sessione **bound**: `LOOM_TASK` iniettata, `sessionId` pinnato, binding scritto nel sidecar. Fra i modi cambia **solo il prompt iniziale**.
+Sulla task selezionata (con il focus sul pane Tasks) viene aperta una sessione **bound**: `LOOM_TASK` viene iniettata, il `sessionId` viene fissato e il binding viene scritto nel sidecar. I cinque modi differiscono **solo per il prompt iniziale**.
 
 | Azione (detail) | Tasto diretto | Prompt di default |
 |---|---|---|
-| `open` | — | nessuno — il contesto lo carica l'hook `SessionStart`, il primo messaggio lo scrivi tu |
+| `open` | — | nessuno: l'hook `SessionStart` carica il contesto e l'utente scrive il primo messaggio |
 | `status` | `^K` | `/loom-works:recap-status-epic <id>` su un'epica o una lista custom, `/loom-works:recap-status-task <id>` sulle altre task |
 | `preflight` | `^P` | `/loom-works:preflight-task <id>` |
 | `run` | `^R` | `/loom-works:run-task <id>` |
 | `checkpoint` | — | `/loom-works:checkpoint-task <id>` |
 
-Il prompt iniziale è la scelta di **chi apre**, non una proprietà della task: lo stesso task file si apre per leggerne lo stato, per congelarne le decisioni, per eseguirlo o per entrarci a mani nude — e l'azione scelta *è* quell'intento.
+Il prompt iniziale è una scelta di **chi apre** la sessione, non una proprietà della task: lo stesso task file viene aperto per leggerne lo stato, per congelarne le decisioni, per eseguirlo o per lavorarci senza prompt iniziale, e l'azione scelta *è* quell'intento.
 
-Sono **default**, non costanti: titolo, modello e prompt di ognuna di queste azioni si riscrivono dalla pagina `^S` e si salvano nel progetto (§`^S` — le azioni di spawn sotto).
+I prompt della tabella sono **default**, non costanti: il titolo, il modello e il prompt di ognuna di queste azioni vengono modificati dalla pagina `^S` e salvati nel progetto (§`^S` — le azioni di spawn, più sotto).
 
-Le due superfici sono complementari, non alternative. `⏎` apre il **detail** e lì si legge la Description *mentre* si decide: è il caso normale, perché la domanda «quale azione?» quasi sempre si risponde leggendo la task. I tre `CTRL` saltano il passaggio per chi lo sa già. Dentro il detail sono inerti — i bottoni sono lì.
+Le due superfici sono complementari, non alternative. `⏎` apre il **detail**, dove l'utente legge la Description *mentre* decide: è il caso normale, perché alla domanda «quale azione?» l'utente risponde quasi sempre leggendo la task. I tre tasti `CTRL` saltano questo passaggio per chi conosce già l'azione. Dentro il detail i tre `CTRL` sono inerti: lì ci sono i bottoni.
 
-Col focus sul pane Sessions né `⏎` né i `CTRL` spawnano: l'oggetto dell'azione è la task selezionata, e senza quel pane a fuoco non ce n'è una (il deck lo dice nella riga di nota, invece di aprire qualcosa a caso).
+Con il focus sul pane Sessions né `⏎` né i `CTRL` avviano una sessione: l'oggetto dell'azione è la task selezionata, e senza il focus sul pane Tasks non c'è una task selezionata (il deck lo segnala nella riga di nota, invece di aprire qualcosa a caso).
 
 ### `⏎` — il detail della task
 
-Overlay fullscreen a due zone: il **task file per intero**, scrollabile con `PgUp`/`PgDn`, e sotto un'**area di compilazione** a cinque righe — i parametri con cui la sessione sta per nascere.
+Il detail è un overlay fullscreen diviso in due zone: il **task file per intero**, che scorre con `PgUp`/`PgDn`, e sotto un'**area di compilazione** a cinque righe, che contiene i parametri con cui verrà creata la sessione.
 
 | Riga | Cosa | Come si cambia |
 |---|---|---|
 | `azione` | `open` `preflight` `run` `status` `checkpoint` | `←→`, oppure l'iniziale: `o` `p` `r` `s` `c` |
-| `prompt` | il testo che riceverà la sessione | si scrive; parte pre-riempito dall'azione scelta |
+| `prompt` | il testo che riceverà la sessione | si digita; parte precompilato dall'azione scelta |
 | `modello` | `fable` `opus` `sonnet` `haiku` | `←→` |
-| `titolo` | il nome della conversazione, in lista e nella tab | si scrive; parte pre-riempito col template dell'azione, reso su questa task |
-| `priorità` | la conversazione nasce già marcata | `←→` |
+| `titolo` | il nome della conversazione, in lista e nella tab | si digita; parte precompilato con il template dell'azione, risolto per questa task |
+| `priorità` | la conversazione viene creata già marcata | `←→` |
 
-`↑↓` spostano il fuoco fra le righe, `⏎` spawna coi valori correnti, `esc` chiude lasciando la lista con la stessa selezione. Le righe di testo ricevono i caratteri **solo quando sono in fuoco**: su `azione` una lettera che non è un'iniziale resta inerte invece di finire in un campo.
+`↑↓` spostano il focus fra le righe, `⏎` avvia la sessione con i valori correnti, `esc` chiude il detail e riporta alla lista con la stessa selezione. Le righe di testo ricevono i caratteri **solo quando hanno il focus**: su `azione` una lettera che non è un'iniziale viene ignorata invece di finire in un campo.
 
-`↑↓` sono quindi una risorsa contesa, e vanno al fuoco: la lettura del task file resta su `PgUp`/`PgDn`, cioè una granularità sola invece di due. È il prezzo di avere `↑↓` nel loro significato di sempre su una schermata che ospita insieme un documento e dei campi.
+`↑↓` sono quindi una risorsa contesa e vengono assegnati al focus: lo scorrimento del task file resta su `PgUp`/`PgDn`, cioè con una granularità sola invece di due. È il prezzo per conservare a `↑↓` il loro significato abituale su una schermata che contiene insieme un documento e dei campi.
 
-**I tre campi mostrano quello che parte davvero**, non un'anteprima: modificarli cambia il comando. Cambiare azione li riscrive coi default della nuova — col fuoco per riga il cambio accidentale non esiste (`←→` toccano l'azione solo dalla sua riga), quindi non c'è nessuna modifica da proteggere. Un campo titolo svuotato a mano significa **nessuna nota**: il default è già a schermo, quindi non c'è nessun fallback invisibile da far scattare.
+**I tre campi mostrano quello che parte davvero**, non un'anteprima: una modifica ai campi cambia il comando. Quando l'azione cambia, il deck riscrive i campi con i default della nuova azione: con il focus per riga un cambio accidentale è impossibile (`←→` cambiano l'azione solo dalla sua riga), quindi non esiste nessuna modifica da proteggere. Un campo titolo svuotato a mano significa **nessuna nota**: il default è già visibile a schermo, quindi non esiste nessun fallback invisibile da applicare.
 
-La grammatica delle righe è la **stessa** del modale edit (`SHIFT+E`) e sta in `src/fields.ts`: descrittore delle righe, fuoco, caret, `^A`/`^E`/`^D`/`^U`. Finché era scritta due volte andava tenuta allineata a mano a ogni tasto aggiunto. `Home`/`End` non ci sono e non possono esserci: `useInput` non le espone — verificato su otto sequenze diverse, arrivano tutte come input vuoto senza flag — da cui `^A`/`^E`.
+La grammatica delle righe è la **stessa** del modale edit (`SHIFT+E`) ed è definita in `src/fields.ts`: descrittore delle righe, focus, caret, `^A`/`^E`/`^D`/`^U`. Quando era implementata due volte, ogni tasto aggiunto richiedeva di allineare a mano le due copie. `Home`/`End` non sono supportati e non possono esserlo: `useInput` non li espone. La verifica su otto sequenze diverse lo conferma, perché tutte arrivano come input vuoto senza flag; per questo la grammatica usa `^A`/`^E`.
 
-Le azioni non sono un catalogo nuovo: chiamano lo **stesso** percorso di spawn dei tasti diretti. Una superficie in più, zero percorsi di spawn in più. Sono bottoni affiancati e non voci di un menu verticale perché è la forma che sopravvive all'arrivo del mouse: un rettangolo ha già coordinate e area cliccabile, una lista di voci andrebbe rifatta.
+Le azioni non formano un catalogo nuovo: invocano lo **stesso** percorso di spawn dei tasti diretti. Il detail aggiunge una superficie ma nessun percorso di spawn. Le azioni sono bottoni affiancati, e non voci di un menu verticale, perché questa forma resta valida quando arriverà il supporto al mouse: un rettangolo ha già coordinate e un'area cliccabile, mentre una lista di voci andrebbe riscritta.
 
-Il **testo** dei prompt vive in `scripts/prompt-catalog`, un file dati sibling di `deck-run` che entrambi leggono a runtime: il deck per pre-riempire il campo, `deck-run` per comporre il comando in-tab quando lo si invoca a mano. Come codice posseduto da un lato solo il deck avrebbe dovuto riscriverlo per mostrarlo, e le due copie divergerebbero alla prima voce aggiunta da una parte sola. Dal deck il prompt viaggia comunque **letterale** (`--prompt`), su ogni percorso: la risoluzione — default cablato, riga del catalogo dati, override di progetto — sta tutta da questo lato, e un simbolo non saprebbe più descrivere il testo che ne esce.
+Il **testo** dei prompt è contenuto in `scripts/prompt-catalog`, un file dati nella stessa directory di `deck-run` che entrambi leggono a runtime: il deck lo legge per precompilare il campo, `deck-run` per comporre il comando in-tab quando viene invocato a mano. Se il testo fosse codice di uno solo dei due lati, il deck avrebbe dovuto riscriverlo per mostrarlo, e le due copie divergerebbero alla prima voce aggiunta da una parte sola. Il deck passa comunque il prompt in forma **letterale** (`--prompt`) su ogni percorso: la risoluzione (default hardcoded, riga del catalogo dati, override di progetto) avviene tutta da questo lato, e un simbolo non potrebbe più descrivere il testo risultante.
 
 ### `^S` — le azioni di spawn
 
-Una pagina fullscreen con **una riga per ogni cosa che il deck sa aprire** e quattro colonne: funzione, titolo, modello, prompt. Le ultime tre si modificano, e `w` scrive il blocco `spawn` di `.claude/loom-works.json` — committato, quindi la configurazione viaggia col repo.
+La pagina è fullscreen e contiene **una riga per ogni cosa che il deck sa aprire** e quattro colonne: funzione, titolo, modello, prompt. Le ultime tre sono modificabili, e `w` scrive il blocco `spawn` di `.claude/loom-works.json`; il file viene committato, quindi la configurazione è versionata con il repo.
 
-Due livelli: `↑↓` scorrono la tabella, `⏎` apre sotto di essa l'area di compilazione della riga selezionata (la stessa grammatica del detail), `⏎` conferma in memoria, `esc` annulla. `CANC` toglie l'override di una riga e la riporta al default; comporre non tocca il disco finché non si preme `w`.
+La pagina ha due livelli: `↑↓` scorrono la tabella e `⏎` apre sotto di essa l'area di compilazione della riga selezionata, con la stessa grammatica del detail; nell'area, `⏎` conferma la modifica in memoria e `esc` la annulla. `CANC` rimuove l'override di una riga e ripristina il default; la composizione non scrive su disco finché l'utente non preme `w`.
 
-Le celle portano il **template grezzo**, coi buchi ancora dentro — `📐 {slug}` — e l'area mostra accanto l'esempio reso: un valore già interpolato si modificherebbe a partire da un esempio, e ogni modifica cancellerebbe il buco senza dirlo. Una riga con almeno un override si marca con `◆`.
+Le celle contengono il **template grezzo**, con i placeholder ancora presenti (`📐 {slug}`), e l'area mostra accanto l'esempio interpolato: se la cella contenesse un valore già interpolato, l'utente lo modificherebbe a partire da un esempio, e ogni modifica cancellerebbe il placeholder senza segnalarlo. Una riga con almeno un override viene marcata con `◆`.
 
-Non tutte le celle esistono per tutte le righe, e quelle che non esistono **dicono perché** invece di restare vuote: la sessione nuda non pinna un `sessionId` e quindi non ha un titolo. Resume e fork non hanno una riga affatto — il loro modello è ereditato dalla conversazione d'origine, non una preferenza.
+Non tutte le celle esistono per tutte le righe, e una cella che non esiste **mostra il motivo** invece di restare vuota: la sessione semplice non fissa un `sessionId` e quindi non ha un titolo. Resume e fork non hanno alcuna riga: il loro modello è ereditato dalla conversazione d'origine e non è una preferenza.
 
-Un file assente, illeggibile o con una voce sbagliata non rompe niente: il deck parte sui default e lo dice in riga di stato, una voce alla volta.
+Un file assente, illeggibile o con una voce errata non blocca il deck: il deck parte con i default e segnala il problema nella riga di stato, una voce alla volta.
 
 ### `loom-deck-spawn` — uno spawn chiesto da una conversazione
 
-Il deck acceso ascolta un **endpoint locale**, uno per progetto: una named pipe su Windows (`\\.\pipe\loom-deck-<id>-<hash>`), un socket Unix su Linux (`$XDG_RUNTIME_DIR/loom-deck/loom-deck-<id>-<hash>.sock`). L'hash è quello del path reale della root, quindi un secondo worktree git dello stesso repo, che porta lo stesso `id`, ha un indirizzo suo. Una conversazione Claude Code chiede uno spawn col secondo comando del pacchetto, dalla cartella del progetto:
+Il deck in esecuzione resta in ascolto su un **endpoint locale**, uno per progetto: una named pipe su Windows (`\\.\pipe\loom-deck-<id>-<hash>`) e un socket Unix su Linux (`$XDG_RUNTIME_DIR/loom-deck/loom-deck-<id>-<hash>.sock`). L'hash è calcolato sul path reale della root, quindi un secondo worktree git dello stesso repo, che ha lo stesso `id`, ottiene un indirizzo proprio. Una conversazione Claude Code richiede uno spawn con il secondo comando del pacchetto, lanciato dalla cartella del progetto:
 
 ```bash
 loom-deck-spawn T12 preflight
 loom-deck-spawn T14 run 1-3 --model opus --note 'primo giro'
 ```
 
-Il deck lo esegue con lo **stesso `spawnForTask` del tasto**: binding nel sidecar prima della tab, `--session-id` pinnato, titolo e modello dell'azione con l'override di progetto, il perimetro eseguibile in coda al prompt di `run` come nel modo DLV del detail. Prima di aprire la tab rifiuta una task che non è in `tasks.md`, un DLV inesistente, ritirato o già chiuso, un DLV che dipende da un DLV aperto escluso dal perimetro, una task con DLV aperti senza id, e lo spawn spento sulla piattaforma. La risposta torna sulla stessa connessione quando `deck-run` ha annunciato la tab: `sessionId`, titolo e comando in-tab su stdout. Uscite: `0` tab aperta, `1` rifiuto del deck o nessuna risposta, `2` errore d'uso, `3` nessun deck in ascolto sul progetto, `4` richiesta in coda.
+Il deck esegue lo spawn con lo **stesso `spawnForTask` del tasto**: scrive il binding nel sidecar prima di aprire la tab, fissa il `--session-id`, usa titolo e modello dell'azione con l'override di progetto e accoda il perimetro eseguibile al prompt di `run`, come nel modo DLV del detail. Prima di aprire la tab il deck rifiuta una task assente da `tasks.md`, un DLV inesistente, ritirato o già chiuso, un DLV che dipende da un DLV aperto escluso dal perimetro, una task con DLV aperti senza id, e lo spawn disattivato sulla piattaforma. Il deck invia la risposta sulla stessa connessione quando `deck-run` ha annunciato la tab, e il client stampa su stdout `sessionId`, titolo e comando in-tab. Codici di uscita: `0` tab aperta, `1` rifiuto del deck o nessuna risposta, `2` errore d'uso, `3` nessun deck in ascolto sul progetto, `4` richiesta in coda.
 
-Su Linux, prima di aprire, il deck chiede a compass se la finestra in focus è una finestra del progetto (metodo D-Bus `ProjectFocused`, di sola lettura): Ptyxis apre `--tab` nella sua finestra attiva, e una tab chiesta mentre l'utente sta in un altro progetto nascerebbe là. Il deck non sposta mai il focus: se la finestra in focus non è del progetto **mette la richiesta in coda** e risponde subito, uscita `4`, con le righe `⏳ in coda`, `sessionId:`, `task:`, `prompt:` e `scade:` — niente `titolo:`, che `deck-run` compone allo spawn. Compass mostra una notifica dello spawn in attesa col bottone «Vai», e la tab nasce quando una finestra del progetto torna in focus, col `sessionId` annunciato: la finestra la porta davanti l'utente, col bottone o a mano. Una richiesta in coda scade dopo **30 minuti**: nessuna tab, una nota nella riga di stato e una notifica del deck; chi l'ha chiesta non riceve nessun evento, e sa l'ora dalla riga `scade:`. Più richieste in coda si aprono tutte al primo ritorno del focus, in ordine d'arrivo, e prima di ognuna il deck richiede `ProjectFocused`: se l'utente è già andato via, le restanti tornano in attesa. La coda vive nella memoria del deck e muore con lui, e il binding nel sidecar si scrive allo spawn vero: una richiesta che muore in coda non lascia tracce, e finché è in coda la conversazione non compare nel deck sotto la sua task. Con un compass che ha `ProjectFocused` ma non `AwaitProjectFocus` il deck rifiuta (uscita `1`) con `finestra del progetto non in focus` e il motivo `compass senza AwaitProjectFocus, da aggiornare`; un'attesa che cade a metà, per compass spento o ricaricato, fa morire la richiesta con una notifica, mai una tab aperta alla cieca. Quando non può saperlo — compass assente, più vecchio di `ProjectFocused`, o che non conosce il progetto — apre comunque e la risposta porta la riga `⚠ finestra non verificata (<perché>)`. Su Windows il controllo non gira. Il tasto `⏎` del deck non passa da questo controllo.
+Su Linux, prima di aprire la tab, il deck chiede a compass se la finestra in focus appartiene al progetto (metodo D-Bus `ProjectFocused`, di sola lettura): Ptyxis apre `--tab` nella sua finestra attiva, e una tab richiesta mentre l'utente lavora in un altro progetto verrebbe creata in quella finestra. Il deck non sposta mai il focus: se la finestra in focus non appartiene al progetto, il deck **mette la richiesta in coda** e risponde subito con l'uscita `4` e le righe `⏳ in coda`, `sessionId:`, `task:`, `prompt:` e `scade:`, senza la riga `titolo:`, che `deck-run` compone allo spawn. Compass mostra una notifica dello spawn in attesa con il bottone «Vai», e il deck crea la tab con il `sessionId` annunciato quando una finestra del progetto torna in focus: l'utente porta la finestra in primo piano, con il bottone o a mano. Una richiesta in coda scade dopo **30 minuti**: il deck non apre la tab, scrive una nota nella riga di stato e invia una notifica; chi ha fatto la richiesta non riceve alcun evento e conosce l'ora di scadenza dalla riga `scade:`. Se più richieste sono in coda, il deck le apre tutte al primo ritorno del focus, in ordine d'arrivo, e prima di ognuna interroga di nuovo `ProjectFocused`: se l'utente ha già lasciato il progetto, le richieste restanti tornano in attesa. La coda risiede nella memoria del deck e viene persa quando il deck termina, e il binding viene scritto nel sidecar solo allo spawn effettivo: una richiesta persa in coda non lascia tracce, e finché resta in coda la conversazione non compare nel deck sotto la sua task. Se compass espone `ProjectFocused` ma non `AwaitProjectFocus`, il deck rifiuta la richiesta (uscita `1`) con `finestra del progetto non in focus` e il motivo `compass senza AwaitProjectFocus, da aggiornare`; se l'attesa si interrompe a metà, perché compass viene spento o ricaricato, la richiesta viene annullata con una notifica, e il deck non apre mai una tab alla cieca. Quando il deck non può verificare la finestra, perché compass è assente, è precedente a `ProjectFocused` o non conosce il progetto, apre comunque la tab e la risposta contiene la riga `⚠ finestra non verificata (<perché>)`. Su Windows il controllo non viene eseguito. Il tasto `⏎` del deck non è soggetto a questo controllo.
 
-Lo usa la skill `/loom-works:spawn-task` del plugin. Un secondo deck sullo stesso progetto non ascolta e lo dice in riga di stato; un deck morto per un segnale lascia su Linux il file del socket, che il deck successivo riconosce e cancella all'avvio.
+La skill `/loom-works:spawn-task` del plugin usa questo comando. Un secondo deck sullo stesso progetto non si mette in ascolto e lo segnala nella riga di stato; su Linux un deck terminato da un segnale lascia il file del socket, che il deck successivo riconosce e cancella all'avvio.
 
-Il path del socket sta in 107 byte, il limite di un socket Unix: con un `$XDG_RUNTIME_DIR` più profondo il deck non ascolta e i client non chiamano, e il messaggio nomina la cartella runtime troppo lunga.
+Il path del socket deve rientrare in 107 byte, il limite di un socket Unix: con un `$XDG_RUNTIME_DIR` più profondo il deck non si mette in ascolto, i client non effettuano la chiamata e il messaggio di errore nomina la cartella runtime troppo lunga.
 
 ### `loom-deck-close` — una chiusura chiesta da una conversazione
 
-Sullo stesso endpoint il deck accetta anche la chiusura di una conversazione viva, col terzo comando del pacchetto:
+Sullo stesso endpoint il deck accetta anche la richiesta di chiudere una conversazione viva, inviata con il terzo comando del pacchetto:
 
 ```bash
 loom-deck-close 0a1b2c3d
 ```
 
-L'argomento è il `sessionId` che `loom-deck-spawn` ha restituito, intero o coi primi 8 caratteri o più, purché indichi una sola conversazione viva del progetto. Il deck chiude solo una conversazione **aperta da una richiesta `loom-deck-spawn`** (il sidecar la marca `origin: endpoint` allo spawn) e **ferma** — stato `idle`, o `waiting` su una domanda o un permesso —, e rifiuta col motivo una conversazione al lavoro, aperta a mano, di un altro progetto, o la conversazione stessa che chiede (il client manda `$CLAUDE_CODE_SESSION_ID`). Chiude terminando il processo `claude`, e la tab si chiude da sé:
+L'argomento è il `sessionId` restituito da `loom-deck-spawn`, intero o ridotto ai primi 8 o più caratteri, purché identifichi una sola conversazione viva del progetto. Il deck chiude solo una conversazione **aperta da una richiesta `loom-deck-spawn`** (allo spawn la conversazione viene marcata nel sidecar con `origin: endpoint`) e **ferma**, cioè in stato `idle` o `waiting` su una domanda o un permesso; il deck rifiuta, indicando il motivo, una conversazione al lavoro, aperta a mano o di un altro progetto, e la conversazione stessa che invia la richiesta (il client invia `$CLAUDE_CODE_SESSION_ID`). Il deck chiude la conversazione terminando il processo `claude`, e la tab si chiude da sola:
 
-- **Linux** — SIGHUP, il segnale della chiusura della tab; Ptyxis chiude la tab con l'`exit-action` `close` del profilo;
-- **Windows** — il deck scrive un marcatore `loom-deck-close-<pid>` nella temporanea e termina `claude`; il wrapper della tab lo trova ed esce 0, e Windows Terminal chiude la tab con `closeOnExit` `graceful`. Un crash, senza marcatore, lascia la tab aperta con l'errore.
+- **Linux** — il deck invia SIGHUP, il segnale della chiusura della tab, e Ptyxis chiude la tab con l'`exit-action` `close` del profilo;
+- **Windows** — il deck scrive un marcatore `loom-deck-close-<pid>` nella cartella temporanea e termina `claude`; il wrapper della tab trova il marcatore ed esce con codice 0, e Windows Terminal chiude la tab con `closeOnExit` `graceful`. Dopo un crash, senza marcatore, la tab resta aperta con l'errore.
 
-Il deck risponde quando il processo è finito, entro 30 secondi; oltre risponde che non è terminato e non lo uccide. Il transcript resta su disco e la conversazione si riprende dal deck; la sua marca `live` si ritira nella chiusura stessa, così il restore delle vive non la riapre. Uscite: `0` chiusa, `1` rifiuto, processo non terminato o nessuna risposta, `2` errore d'uso, `3` nessun deck in ascolto sul progetto. Lo usa la skill `/loom-works:close-session` del plugin.
+Il deck risponde quando il processo è terminato, entro 30 secondi; oltre questo limite risponde che il processo non è terminato e non ne forza la terminazione. Il transcript resta su disco e la conversazione può essere ripresa dal deck; la sua marca `live` viene ritirata durante la chiusura stessa, così il restore delle conversazioni vive non la riapre. Codici di uscita: `0` chiusa, `1` rifiuto, processo non terminato o nessuna risposta, `2` errore d'uso, `3` nessun deck in ascolto sul progetto. La skill `/loom-works:close-session` del plugin usa questo comando.
 
 ### `loom-deck-headless` — un turno di conversazione senza tab
 
-Il quarto comando del pacchetto apre e porta avanti una conversazione su una task **senza nessuna tab**: ogni turno è un processo `claude -p` staccato, che finisce da solo a turno chiuso, e il turno dopo è un processo nuovo con `--resume` sullo stesso transcript. Nessuna tab vuol dire nessun focus spostato: lo usa un orchestrator che apre conversazioni in momenti che l'utente non sceglie. Non passa dall'endpoint: serve il deck installato, non acceso.
+Il quarto comando del pacchetto apre e porta avanti una conversazione su una task **senza nessuna tab**: ogni turno è un processo `claude -p` detached, che termina da solo alla fine del turno, e il turno successivo è un nuovo processo con `--resume` sullo stesso transcript. Senza tab il focus non viene mai spostato: un orchestrator usa questo comando per aprire conversazioni in momenti che l'utente non sceglie. Il comando non passa dall'endpoint: richiede che il deck sia installato, non che sia in esecuzione.
 
 ```bash
 loom-deck-headless open T12 preflight          # stampa il sessionId e torna subito
@@ -274,70 +273,68 @@ Le decisioni da cui nasce T12 stanno in T7 §Decisions D18–D23.
 CONTESTO
 ```
 
-- **`open`** prende gli argomenti di `loom-deck-spawn` e apre la stessa conversazione che aprirebbe il tasto: stessa terna di catalogo con l'override di progetto, stesso titolo come `--name`, stesso permission mode, `LOOM_TASK` della task, binding e nota nel sidecar **prima** del processo — la conversazione compare nel deck sotto la sua task, e `⏎` la riprende in una tab. Rifiuta ciò che rifiuta l'endpoint (task assente, run su una lista custom, DLV inesistenti, ritirati o già chiusi, dipendenze aperte, DLV aperti senza id) e in più `run` e `checkpoint` su un progetto con `permissionMode` `manual`, dove nessuno approverebbe i comandi. Con **`--context <testo>`**, o `--context -` per leggerlo da stdin, il testo entra in coda al prompt dell'azione dopo una riga vuota: il prompt è uno slash command, e la skill del passo lo riceve fra le sue Note utente. È il canale per un'istruzione al passo; `--note` resta la nota del titolo, che il passo non vede. Solo su `open`: `loom-deck-spawn` non lo accetta.
-- **`reply`** manda un messaggio a una conversazione **ferma** del progetto, nata headless o in una tab, con task, nota e modello che il deck userebbe per riprenderla. Rifiuta se la conversazione ha un processo vivo di qualunque forma — una tab aperta o un turno headless in corso: due processi sullo stesso transcript non devono esistere. Con **`--orchestrator`** scrive nel sidecar, prima del processo, la conversazione che risponde (`orchestratorSession`, dal proprio `CLAUDE_CODE_SESSION_ID`), come `open`: cockpit mostra così chi gestisce la conversazione, anche dopo un passaggio di consegne. Quando l'utente scrive da cockpit nella conversazione, cockpit registra nello stesso campo un valore vuoto, e da quel momento `reply --orchestrator` viene rifiutato. Un `reply` senza `--orchestrator` non registra niente e non viene rifiutato per questo motivo.
-- **`status`** dà l'esito dell'ultimo turno in quattro classi, col testo finale: `in corso` (uscita `3`), `turno chiuso` (`0`), `permesso negato` (`4`, con gli strumenti negati: si riprende la conversazione in una tab per approvarli), `errore` (`1`: errore dell'API, o processo finito senza esito, con la coda dello stderr). Se un turno chiuso sia una domanda o una fine lo dice il testo, non il comando.
+- **`open`** accetta gli argomenti di `loom-deck-spawn` e apre la stessa conversazione che aprirebbe il tasto: stessa terna di catalogo con l'override di progetto, stesso titolo passato come `--name`, stesso permission mode, `LOOM_TASK` della task, binding e nota scritti nel sidecar **prima** dell'avvio del processo; la conversazione compare quindi nel deck sotto la sua task, e `⏎` la riprende in una tab. Il comando rifiuta ciò che rifiuta l'endpoint (task assente, run su una lista custom, DLV inesistenti, ritirati o già chiusi, dipendenze aperte, DLV aperti senza id) e inoltre `run` e `checkpoint` su un progetto con `permissionMode` `manual`, dove nessuno approverebbe i comandi. Con **`--context <testo>`**, o `--context -` per leggere il testo da stdin, il testo viene accodato al prompt dell'azione dopo una riga vuota: il prompt è uno slash command, e la skill del passo riceve il testo fra le sue Note utente. È il canale per dare un'istruzione al passo; `--note` resta la nota del titolo, che il passo non vede. L'opzione vale solo per `open`: `loom-deck-spawn` non la accetta.
+- **`reply`** invia un messaggio a una conversazione **ferma** del progetto, nata headless o in una tab, con la task, la nota e il modello che il deck userebbe per riprenderla. Il comando rifiuta la richiesta se la conversazione ha un processo vivo di qualunque forma, cioè una tab aperta o un turno headless in corso: due processi sullo stesso transcript non devono esistere. Con **`--orchestrator`**, come `open`, il comando scrive nel sidecar, prima dell'avvio del processo, la conversazione che risponde (`orchestratorSession`, letta dal proprio `CLAUDE_CODE_SESSION_ID`): così cockpit mostra chi gestisce la conversazione, anche dopo un passaggio di consegne. Quando l'utente scrive nella conversazione da cockpit, cockpit registra un valore vuoto nello stesso campo, e da quel momento `reply --orchestrator` viene rifiutato. Un `reply` senza `--orchestrator` non registra niente e non viene rifiutato per questo motivo.
+- **`status`** riporta l'esito dell'ultimo turno in quattro classi, insieme al testo finale: `in corso` (uscita `3`), `turno chiuso` (`0`), `permesso negato` (`4`, con gli strumenti negati: per approvarli si riprende la conversazione in una tab), `errore` (`1`: errore dell'API, o processo terminato senza esito, con la coda dello stderr). Il testo, non il comando, indica se un turno chiuso è una domanda o una fine.
 
-Il turno gira con `--permission-prompts none`: un permesso che chiederebbe approvazione è negato, il turno prosegue e lo riporta nell'esito invece di restare appeso. L'ambiente del turno è quello di chi lancia **meno** `PTYXIS_PROFILE` (gli hook di stato di una headless cambierebbero lo stato del progetto in compass, e il suo `end` cancellerebbe l'`ask` di una tab vera), `LOOM_TASK` e `PROJECT_ROOT` di chi lancia, e le dodici variabili con cui una conversazione Claude Code marca i processi lanciati dalla propria Bash (effort, canale dei messaggi, Remote Control, `CLAUDE_CODE_CHILD_SESSION`): una headless è una conversazione dell'utente come una tab, non una figlia dell'orchestrator.
+Il turno viene eseguito con `--permission-prompts none`: un permesso che richiederebbe approvazione viene negato, e il turno prosegue e lo riporta nell'esito invece di restare bloccato. L'ambiente del turno è quello di chi lancia il comando, **meno** `PTYXIS_PROFILE` (gli hook di stato di una headless cambierebbero lo stato del progetto in compass, e il suo `end` cancellerebbe l'`ask` di una tab vera), `LOOM_TASK` e `PROJECT_ROOT` di chi lancia il comando, e le dodici variabili con cui una conversazione Claude Code marca i processi lanciati dalla propria Bash (effort, canale dei messaggi, Remote Control, `CLAUDE_CODE_CHILD_SESSION`): una headless è una conversazione dell'utente come una tab, non una child dell'orchestrator.
 
-Lo stato sta in `.claude/loom/headless/`, accanto al sidecar: per conversazione lo stato dell'ultimo turno (`<sessionId>.json`, col pid), l'evento `result` scritto da `claude` (`<sessionId>.out.json`) e il suo stderr (`<sessionId>.err`), riscritti a ogni turno. Un turno in corso si ferma con `kill <pid>`; `status` lo riporta come errore. Uscite di `open` e `reply`: `0` turno avviato, `1` rifiuto, `2` errore d'uso.
+Lo stato viene salvato in `.claude/loom/headless/`, accanto al sidecar: per ogni conversazione, lo stato dell'ultimo turno (`<sessionId>.json`, con il pid), l'evento `result` scritto da `claude` (`<sessionId>.out.json`) e il suo stderr (`<sessionId>.err`), riscritti a ogni turno. Un turno in corso viene interrotto con `kill <pid>`, e `status` lo riporta come errore. Codici di uscita di `open` e `reply`: `0` turno avviato, `1` rifiuto, `2` errore d'uso.
 
 ### `f` — forkare una conversazione
 
-Il fork rama la sessione selezionata: `claude --resume <origine> --fork-session` apre un **sessionId nuovo** con il transcript copiato, lasciando l'origine intatta. Serve quando vuoi ripartire da un certo stato senza perdere il ramo originale — e siccome i due id sono distinti, non esistono mai due processi che scrivono lo stesso file (il vincolo *single-writer* dello store di Claude Code).
+Il fork crea un ramo della sessione selezionata: il comando `claude --resume <origine> --fork-session` crea un **sessionId nuovo** con una copia del transcript e lascia intatta l'origine. Il fork permette di ripartire da un certo stato senza perdere il ramo originale. Poiché i due id sono distinti, due processi non scrivono mai lo stesso file (il vincolo *single-writer* dello store di Claude Code).
 
-Il nuovo id lo genera il deck e lo pinna con `--session-id`, per due ragioni:
+Il deck genera il nuovo id e lo fissa con `--session-id` per due ragioni:
 
-- il ramo **eredita la task** dell'origine (senza id noto in anticipo il fork di una sessione scoped comparirebbe come spot);
-- il **lineage** finisce nel sidecar `.claude/loom/session-tasks.jsonl` come campo `forkOf`. Serve perché il transcript del fork **non nomina** la sessione d'origine da nessuna parte: è una copia verbatim (stessi uuid dei messaggi) e `parentUuid` incatena i messaggi dentro un transcript, non le sessioni fra loro. Senza quel record un ramo sarebbe una riga gemella dell'originale, di cui eredita anche il titolo.
+- il ramo **eredita la task** dell'origine (senza un id noto in anticipo, il fork di una sessione scoped comparirebbe come spot);
+- il **lineage** viene registrato nel sidecar `.claude/loom/session-tasks.jsonl`, nel campo `forkOf`. Il campo è necessario perché il transcript del fork **non nomina** in nessun punto la sessione d'origine: il transcript è una copia letterale, con gli stessi uuid dei messaggi, e `parentUuid` collega i messaggi all'interno di un transcript, non le sessioni fra loro. Senza quel record un ramo comparirebbe come una riga gemella dell'originale, di cui eredita anche il titolo.
 
-Un ramo si riconosce dal marker `⑂` nella lista e dalla riga `⑂ da <id>` nel pannello di dettaglio; la sua tab Ptyxis titola `<label> · <task> · fork`.
+Un ramo è riconoscibile dal marker `⑂` nella lista e dalla riga `⑂ da <id>` nel pannello di dettaglio, e la sua tab di Ptyxis ha il titolo `<label> · <task> · fork`.
 
-> **Nota di migrazione (0.6.0)**: `c` → **`C`** per creare una task, e le voci
-> `codium`/`idea` non hanno più una lettera dedicata (erano `C`/`I` hardcoded):
-> ora sono voci `launch` del file config, raggiunte per indice `1`…`9`.
+> **Nota di migrazione (0.6.0)**: il tasto per creare una task passa da `c` a **`C`**,
+> e le voci `codium`/`idea` non hanno più una lettera dedicata (prima erano `C`/`I`
+> hardcoded): ora sono voci `launch` del file di config, selezionabili per indice `1`…`9`.
 
 ### `^F` — cercare dentro le conversazioni
 
-Il navigator trova una conversazione per **metadati** (titolo, data, turni). `^F` la trova per **contenuto**: «l'IA me l'ha detto 150k di testo fa, ricordo mezza parola». Claude Code non ha un find-in-conversation, ma i transcript sono tutti su disco e il deck li legge già.
+Il navigator trova una conversazione in base ai **metadati** (titolo, data, turni), mentre `^F` la trova in base al **contenuto**: «l'IA me l'ha detto 150k di testo fa, ricordo mezza parola». Claude Code non offre una ricerca dentro la conversazione, ma i transcript sono tutti su disco e il deck li legge già.
 
-Due campi, `tab` per passare dall'uno all'altro:
+La ricerca ha due campi, e il tasto `tab` sposta il cursore dall'uno all'altro:
 
-- **hash** — prefisso del `sessionId` (gli 8 char della statusline bastano), restringe a una conversazione. Vuoto = **tutte** quelle del progetto.
-- **chiave** — il termine cercato. La ricerca è **eager**: si aggiorna a ogni carattere, da 3 in su.
+- **hash** — il prefisso del `sessionId` (bastano gli 8 caratteri della statusline) limita la ricerca a una conversazione. Con il campo vuoto la ricerca copre **tutte** le conversazioni del progetto.
+- **chiave** — il termine cercato. La ricerca è **eager**: i risultati vengono aggiornati a ogni carattere digitato, a partire dal terzo.
 
-Sei toggle, tutti su `CTRL` perché i campi di testo occupano le lettere nude. Lo stato si legge da `[x]`/`[ ]`, non dal solo colore:
+I sei toggle usano tutti `CTRL`, perché i campi di testo ricevono le lettere senza modificatori. Lo stato di ogni toggle è indicato da `[x]`/`[ ]` e non solo dal colore:
 
 | Tasto | Toggle | Default |
 |---|---|---|
-| `^R` | la chiave è una **regex** invece che testo letterale | off |
+| `^R` | la chiave è una **regex** invece di un testo letterale | off |
 | `^A` | **case-sensitive** | off |
 | `^W` | solo **parole intere** | off |
 | `^B` | cerca nel testo **dell'IA** | **on** |
 | `^T` | cerca nei **tool** (`tool_use` / `tool_result`) | off |
 | `^U` | cerca nei prompt **umani** | off |
 
-Non esiste un toggle *thinking*: quei blocchi sono persistiti **senza testo** (il transcript porta la sola firma crittografica), quindi sarebbe una casella che non può mai produrre un risultato.
+Non esiste un toggle *thinking*: i blocchi di thinking vengono salvati **senza testo** (il transcript contiene solo la firma crittografica), quindi la casella non produrrebbe mai alcun risultato.
 
-Con l'hash vuoto la lista è **raggruppata per conversazione**; `⏎` è contestuale alla riga selezionata — su una riga-conversazione **riprende** la sessione (come dal pane Sessions), su una riga-occorrenza apre il **reader**. La selezione parte dalla prima *occorrenza*, non dalla riga di gruppo: quella è un segnaposto di navigazione, raggiungibile con le frecce ma non una destinazione.
+Con il campo hash vuoto la lista è **raggruppata per conversazione**, e l'effetto di `⏎` dipende dalla riga selezionata: su una riga di conversazione `⏎` **riprende** la sessione, come dal pane Sessions, e su una riga di occorrenza apre il **reader**. La selezione iniziale cade sulla prima *occorrenza* e non sulla riga di gruppo, che è un placeholder di navigazione: le frecce la raggiungono, ma non è una destinazione.
 
-L'estratto attorno al match **si allarga col terminale**: a 190 colonne sono ~170 caratteri di contesto, non i 50 di un valore fisso — ed è il contesto la ragione per cui si legge la riga invece di aprire il reader.
+L'estratto attorno al match **si allarga col terminale**: a 190 colonne mostra circa 170 caratteri di contesto, invece dei 50 di un valore fisso, e il contesto è proprio la ragione per cui si legge la riga invece di aprire il reader.
 
-Sotto la lista, un **pannello di anteprima** mostra il contesto attorno all'occorrenza selezionata e si aggiorna navigando con le frecce. Prende solo le righe che la lista non usa: con pochi risultati riempie il terminale, con molti sparisce e la lista se le riprende — quando c'è tanto da scorrere la priorità è vedere più occorrenze, il contesto è il premio per una ricerca già stretta.
+Sotto la lista, un **pannello di anteprima** mostra il contesto attorno all'occorrenza selezionata e si aggiorna quando la selezione si sposta con le frecce. Il pannello occupa solo le righe che la lista non usa: con pochi risultati riempie il terminale, mentre con molti risultati sparisce e la lista riprende quelle righe. Quando c'è molto da scorrere la priorità è vedere più occorrenze, e il contesto è il premio per una ricerca già ristretta.
 
-Il reader mostra il messaggio intero, aperto già **posizionato sull'occorrenza**
-col match evidenziato: `↑↓` riga, `PgUp`/`PgDn` pagina, `g`/`G` estremi, `esc`
-torna alla lista senza perdere query, toggle e selezione. (Gli estremi stanno su lettera e non su `Home`/`End` perché Ink non espone quei due tasti: arrivano indistinguibili da qualunque tasto ignoto.)
+Il reader mostra il messaggio intero e si apre già **posizionato sull'occorrenza**, con il match evidenziato: `↑↓` scorre di una riga, `PgUp`/`PgDn` di una pagina, `g`/`G` salta all'inizio o alla fine, ed `esc` torna alla lista senza perdere query, toggle e selezione. (I salti all'inizio e alla fine usano due lettere e non `Home`/`End` perché Ink non espone quei due tasti, che arrivano indistinguibili da qualunque tasto sconosciuto.)
 
-I toggle e la query sono **volatili**: sopravvivono alla chiusura del modale, non al riavvio del deck — comporre una ricerca non tocca il disco.
+I toggle e la query sono **volatili**: restano dopo la chiusura del modale ma si perdono al riavvio del deck, e la composizione di una ricerca non scrive nulla su disco.
 
-**Come fa a essere istantanea.** I corpi dei messaggi restano in RAM dentro la cache mtime-keyed che il deck usa già per la lista sessioni: quei file venivano comunque deserializzati per turni e titoli, e i corpi buttati. Trattenerli non aggiunge I/O, aggiunge memoria — e ne aggiunge poca, perché un JSONL è per l'85% overhead (misurato su un progetto reale: 57 MB su disco = 9,8 MB di testo cercabile). Cercarci dentro costa 1-9 ms; un prefiltro `grep` sugli stessi file ne costerebbe 26, perché rileggerebbe il volume pieno a ogni battuta.
+**Come fa a essere istantanea.** I corpi dei messaggi restano in RAM nella cache indicizzata per mtime che il deck usa già per la lista delle sessioni: quei file venivano comunque deserializzati per ricavare turni e titoli, e i corpi venivano scartati. Conservare i corpi non aggiunge I/O ma aggiunge memoria, e ne aggiunge poca, perché l'85% di un JSONL è overhead (misura su un progetto reale: 57 MB su disco contengono 9,8 MB di testo ricercabile). Una ricerca nei corpi richiede da 1 a 9 ms, mentre un prefiltro `grep` sugli stessi file ne richiederebbe 26, perché rileggerebbe l'intero volume a ogni tasto premuto.
 
 ### `^U` — il gitlink dei submodule
 
-Su un progetto **cappello** (un repo che aggrega altri repo come submodule) ogni membro è pinnato a un commit fisso. Quando il membro avanza — un commit nel deck, nel plugin — quel puntatore resta indietro finché qualcuno non lo bumpa, e il gesto vive nella memoria di chi committa. Il deck lo mette sotto gli occhi e lo rende un tasto.
+In un progetto **cappello**, cioè un repo che aggrega altri repo come submodule, ogni membro è fissato a un commit preciso. Quando un membro avanza, per esempio con un commit nel deck o nel plugin, quel puntatore resta indietro finché qualcuno non esegue il bump, e il bump dipende dalla memoria di chi committa. Il deck rende visibile il ritardo e associa il bump a un tasto.
 
-L'indicatore sta in coda alla riga della legenda:
+L'indicatore compare alla fine della riga della legenda:
 
 ```
 gitlink 2
@@ -345,66 +342,64 @@ gitlink 2
 
 | Corpo | Significato |
 |---|---|
-| _(assente)_ | il progetto non ha `.gitmodules`: nessun timer, nessuno spawn, nessuna colonna spesa |
-| `missing` | prima misura non ancora tornata |
-| `?` | plugin loom-works non installato su questa macchina, o script in errore |
-| `n/d` | su Windows, bash di Git non trovato: nessun timer, e `^U` nomina la causa |
-| `ok` | ogni membro coincide col proprio gitlink |
-| `2` | due membri col checkout diverso dal gitlink |
-| `⚠` in coda | l'ultimo bump è fallito, **oppure** un membro richiede un gesto che il bump non fa |
+| _(assente)_ | il progetto non ha `.gitmodules`: il deck non avvia timer né processi e non occupa colonne |
+| `missing` | il risultato della prima misura non è ancora arrivato |
+| `?` | il plugin loom-works non è installato su questa macchina, oppure lo script è terminato con un errore |
+| `n/d` | su Windows, la bash di Git non è stata trovata: il deck non avvia timer, e `^U` indica la causa |
+| `ok` | ogni membro coincide con il proprio gitlink |
+| `2` | due membri hanno il checkout diverso dal gitlink |
+| `⚠` in coda | l'ultimo bump è fallito, **oppure** un membro richiede un'operazione che il bump non esegue |
 
-Nel numero entrano solo i membri che un bump può sistemare. Un submodule non inizializzato o in conflitto di merge resta fuori e si dice col glifo: sommarlo darebbe un contatore che il tasto non porta mai a zero, e un contatore così smette di essere letto.
+Il numero conta solo i membri che un bump può allineare. Un submodule non inizializzato o in conflitto di merge viene escluso dal conteggio e segnalato dal glifo: includerlo produrrebbe un contatore che il tasto non riporta mai a zero, e un contatore del genere viene presto ignorato.
 
-**`^U` bumpa**, senza conferma: il commit è locale e si annulla con un `git reset` che non tocca nessun remote. Il deck non pusha il cappello — quel gesto resta al flusso normale, perché un gitlink pushato per sbaglio è già nella copia di chiunque abbia pullato.
+**`^U` esegue il bump** senza chiedere conferma: il commit è locale e viene annullato da un `git reset` che non modifica alcun remote. Il deck non esegue il push del cappello, che resta affidato al flusso di lavoro normale, perché un gitlink pushato per errore si trova già nella copia di chiunque abbia eseguito il pull.
 
-Il deck **non classifica da sé**: spawna `bump-gitlink.sh` del plugin (in `--dry-run` per la misura, nudo per il bump) e mostra il TSV che ne esce. Nessuna sessione Claude in mezzo — è un `execFile` con esito sincrono. Lo stesso script si lancia a mano da shell, ed è lì che vivono le due guardie che rendono il bump sicuro:
+Il deck **non classifica da sé**: avvia lo script `bump-gitlink.sh` del plugin, con `--dry-run` per la misura e senza opzioni per il bump, e mostra il TSV prodotto dallo script. Nessuna sessione Claude fa da intermediario: il deck usa un `execFile` con esito sincrono. Lo stesso script può essere lanciato a mano da shell, e contiene le due guardie che rendono sicuro il bump:
 
-- **il verso** — `git submodule status` marca con `+` un checkout diverso dal gitlink **in entrambi i versi**, senza distinguerli. Un cappello pullato senza `git submodule update` ha il checkout più vecchio del gitlink e porta lo stesso `+`: bumparlo pinnerebbe il cappello a un commit precedente. Quel membro si salta, e la riga di stato nomina `git submodule update`.
-- **il remote** — il cappello può pinnare solo commit già raggiungibili dal remote del membro. Un gitlink verso un commit locale produce un cappello che si clona ma non si ricostruisce, e il difetto è invisibile a chi lo introduce: nella sua copia quel commit esiste. Quel membro si salta, e la riga di stato nomina `git -C <membro> push`.
+- **il verso** — `git submodule status` marca con `+` un checkout diverso dal gitlink **in entrambi i versi**, senza distinguerli. In un cappello aggiornato con un pull ma senza `git submodule update`, il checkout è più vecchio del gitlink e porta lo stesso `+`: un bump fisserebbe il cappello a un commit precedente. Quel membro viene saltato, e la riga di stato indica `git submodule update`.
+- **il remote** — il cappello può fissare solo commit già raggiungibili dal remote del membro. Un gitlink che punta a un commit locale produce un cappello che si può clonare ma non ricostruire, e chi introduce il difetto non lo vede, perché nella sua copia quel commit esiste. Quel membro viene saltato, e la riga di stato indica `git -C <membro> push`.
 
-La riga di stato dopo il tasto riporta **un esito per membro**, non un totale: nel caso misto — uno pushato, uno no — un riassunto direbbe «1 bumpato» e lascerebbe fuori proprio il comando che sblocca l'altro.
+Dopo il tasto, la riga di stato riporta **un esito per membro** e non un totale: nel caso misto, con un membro pushato e uno no, un riassunto direbbe «1 bumpato» e ometterebbe proprio il comando che sblocca l'altro membro.
 
-Ogni 30 secondi il deck legge dal filesystem una **firma** di ciò che il dry-run legge — `.gitmodules`, HEAD, ref e indice del cappello, HEAD e remote-tracking ref di ogni membro — senza lanciare processi. Lo script parte solo quando la firma è cambiata, subito dopo un bump, e comunque ogni 10 minuti, che coprono ciò che la firma non vede. Il `--dry-run` non contatta la rete: il `fetch` che precede la guardia sul remote gira solo nel bump, quindi il contatore può dire «bumpabile» di un commit che il bump poi salta perché sparito dal remote. La guardia sta sull'azione, e un contatore non è un'autorizzazione.
+Ogni 30 secondi il deck calcola dal filesystem, senza lanciare processi, una **firma** dei dati che il dry-run legge: `.gitmodules`, HEAD, ref e indice del cappello, HEAD e remote-tracking ref di ogni membro. Lo script viene lanciato solo quando la firma cambia, subito dopo un bump e comunque ogni 10 minuti, per coprire i cambiamenti che la firma non rileva. Il `--dry-run` non accede alla rete: il `fetch` che precede la guardia sul remote viene eseguito solo durante il bump, quindi il contatore può segnalare come «bumpabile» un commit che il bump poi salta perché è sparito dal remote. La guardia protegge l'azione, e un contatore non è un'autorizzazione.
 
 ## Vista: filtri e ordinamenti
 
-La lista è una **vista** sulla `tasks.md`: si filtra e si ordina senza toccare il file.
+La lista è una **vista** sulla `tasks.md`: la vista viene filtrata e ordinata senza modificare il file.
 
-**`S` — sort chain.** Grammatica libera: la *sequenza* di tasti **è** la catena di
-ordinamento. Ogni tasto cicla `asc → desc → fuori dalla catena`; una chiave
-rimossa e ripremuta si riaccoda in fondo.
+**`S` — sort chain.** La grammatica è libera: la *sequenza* di tasti **è** la catena di
+ordinamento. Ogni tasto porta ciclicamente la propria chiave fra `asc → desc → fuori dalla catena`,
+e una chiave rimossa e poi premuta di nuovo torna in fondo alla catena.
 
 ```
 p  priorità     s  stato     i  id
 ```
 
-Partendo da catena vuota, digitare `ppi` produce `[pri ↓, id ↑]`. Il ciclo parte
-sempre **dallo stato corrente**, che il modale mostra dal vivo mentre digiti.
+A partire da una catena vuota, la sequenza `ppi` produce `[pri ↓, id ↑]`. Il ciclo parte
+sempre **dallo stato corrente**, che il modale mostra in tempo reale durante la digitazione.
 
-La catena ordina **solo la vista `Tasks`**, la prima dell'header, ed è l'unica
-vista che raggruppa un cappello con le sue figlie. `nascoste` e `archiviabili`
-sono liste piatte per **id discendente** (`T250` prima di `T249`), qualunque sia
-la catena: servono a vedere cosa un filtro nasconde o cosa si può archiviare, e
-lì l'ordine per id basta.
+La catena ordina **solo la vista `Tasks`**, la prima dell'header, che è anche l'unica
+vista a raggruppare un cappello con le sue child. Le viste `nascoste` e `archiviabili`
+sono liste piatte ordinate per **id discendente** (`T250` prima di `T249`), qualunque sia
+la catena: mostrano cosa un filtro nasconde o cosa può essere archiviato, e per questo
+scopo l'ordine per id è sufficiente.
 
-Sull'**id** il confronto è numerico (`T9` prima di `T10`, non lessicografico) e i due prefissi sono blocchi distinti — le `D` in coda alle `T`: i counter `T` e `D` sono separati nel contratto loom, quindi `T01` e `D01` non sono confrontabili come numeri soli. A parità su tutte le chiavi decide sempre l'`id` (confronto **numerico**: `T9`
-prima di `T10`) → l'ordine è deterministico, mai instabile fra un refresh e l'altro.
+Sull'**id** il confronto è numerico e non lessicografico (`T9` prima di `T10`), e i due prefissi formano blocchi distinti, con le `D` dopo le `T`: il contratto loom tiene separati i counter `T` e `D`, quindi `T01` e `D01` non sono confrontabili solo come numeri. A parità su tutte le chiavi l'ordine è sempre deciso dall'`id` (confronto **numerico**: `T9`
+prima di `T10`), quindi l'ordine è deterministico e non cambia mai fra un refresh e l'altro.
 
-**`F` — filtri.** Un toggle per ogni priorità e per ogni stato, componibili in AND.
-`↑↓` cambia riga, `←→` scorre i valori, `spazio` mostra/nasconde.
+**`F` — filtri.** Il modale offre un toggle per ogni priorità e per ogni stato, e i toggle si combinano in AND.
+`↑↓` cambia riga, `←→` scorre i valori e `spazio` mostra o nasconde il valore.
 
-In entrambi i modali la lista si aggiorna **dal vivo**; `⏎` conferma, `esc` ripristina la vista com'era all'apertura.
+In entrambi i modali la lista si aggiorna **dal vivo**. `⏎` conferma, mentre `esc` ripristina la vista com'era all'apertura del modale.
 
-Con un filtro attivo l'header dichiara sempre quanto sta nascondendo (`Tasks (9/25) · 16 nascoste`): il deck non finge mai una lista completa.
+Con un filtro attivo, l'header indica sempre quante task il filtro nasconde (`Tasks (9/25) · 16 nascoste`): il deck non presenta mai come completa una lista filtrata.
 
-**Persistenza.** La vista non si salva da sola — sperimentare non sporca nulla. `w` la scrive in `.claude/loom/deck-view.json` (macchina-locale, da gitignorare)
-e al riavvio viene ripristinata. File assente o corrotto → default puliti.
+**Persistenza.** La vista non viene salvata automaticamente, quindi le prove non modificano nulla. Il tasto `w` scrive la vista in `.claude/loom/deck-view.json`, un file locale alla macchina da escludere da git,
+e la vista viene ripristinata al riavvio. Se il file manca o è corrotto, il deck usa i default puliti.
 
 ## L'header è un selettore di vista
 
-Ogni segmento dell'header nomina un sottoinsieme che il deck sa già calcolare.
-`tab` lo rende **raggiungibile**: la voce attiva si evidenzia in video
-inverso e la lista sotto mostra quel sottoinsieme.
+Ogni segmento dell'header nomina un sottoinsieme che il deck sa già calcolare. Il tasto `tab` rende quel sottoinsieme **raggiungibile**: la voce attiva viene evidenziata in video inverso e la lista sottostante mostra quel sottoinsieme.
 
 ```
 Tasks (20/78) · 58 nascoste · 23 archiviabili · ↑7 · ↓9
@@ -416,15 +411,14 @@ Sessions · tutte (317) · ●2 vive · 📌4 · +213 più vecchie · ↑7 · �
 | Tasks | `Tasks (n/N)` (filtri applicati) · `N nascoste` (il complemento esatto di quei filtri) · `N archiviabili` (Done oltre `archivableDays`, cieca ai filtri) |
 | Sessions | `{parent} (N)` · `●N vive` · `📌N` · `+N più vecchie` (le contestuali che il cap `maxContext` tronca) |
 
-- **Il catalogo è fisso**, anche a contatore 0 (la voce si mostra dim). Un catalogo che si accorcia sposta le voci sotto le dita, e la vista corrente può svanire mentre la guardi — togliere un filtro mentre sei su `nascoste`.
-- **`↑N` `↓N` non sono viste**: contano elementi fuori finestra per altezza del
-  terminale, cioè una posizione, non un insieme. Restano in coda, non selezionabili.
-- **Due assi ortogonali**: il pane task sceglie il *parent* delle conversazioni (`≡ tutte` / `○ spot` / una task), l'header sceglie *quale sottoinsieme* di quel parent. Cambiare parent non azzera la vista, che si ricalcola dentro il nuovo.
-- **`F` è inerte fuori dalla vista `Tasks`** e lo dice con una nota: su `nascoste` riapplicare i filtri non ha senso, `archiviabili` è cieca per scelta.
-- **`S` è inerte fuori dalla vista `Tasks`** e lo dice con una nota, come `F`: `nascoste` e `archiviabili` ordinano per id↓ e ignorano la catena, quindi editarla da lì sposterebbe righe che non stai guardando. Sulle due viste la riga `sort:` mostra `id↓`, l'ordine che è a schermo.
-- **La vista è volatile**: non entra in `deck-view.json`, il deck riapre sempre sulla voce 1. Un filtro salvato lo si è scelto; una vista non-default riaperta a freddo si leggerebbe come la lista intera.
-- **Cambiare vista riporta la selezione in cima**, righe meta comprese: nessuna regola di mantenimento, nessun tentativo di ritrovare l'elemento precedente.
-- Su un terminale stretto **la voce attiva è servita per prima** dal budget di larghezza: sparisce un contatore, mai la voce che dice dove sei.
+- **Il catalogo è fisso**, anche quando il contatore vale 0: in quel caso la voce viene mostrata dim. Un catalogo che si accorcia sposta le voci sotto le dita dell'utente, e la vista corrente può sparire mentre l'utente la guarda, per esempio quando rimuove un filtro mentre si trova su `nascoste`.
+- **`↑N` `↓N` non sono viste**: contano gli elementi che l'altezza del terminale lascia fuori dalla finestra, cioè indicano una posizione e non un insieme. Restano in coda e non sono selezionabili.
+- **Due assi ortogonali**: il pane delle task seleziona il *parent* delle conversazioni (`≡ tutte` / `○ spot` / una task), e l'header seleziona *quale sottoinsieme* di quel parent mostrare. Il cambio di parent non azzera la vista, che viene ricalcolata dentro il nuovo parent.
+- **`F` è inerte fuori dalla vista `Tasks`** e il deck lo segnala con una nota: su `nascoste` riapplicare i filtri non ha senso, e `archiviabili` è cieca ai filtri per scelta.
+- **`S` è inerte fuori dalla vista `Tasks`** e il deck lo segnala con una nota, come per `F`: `nascoste` e `archiviabili` ordinano per id↓ e ignorano la catena, quindi modificarla da lì sposterebbe righe che l'utente non sta guardando. Su queste due viste la riga `sort:` mostra `id↓`, cioè l'ordine visibile a schermo.
+- **La vista è volatile**: non viene salvata in `deck-view.json`, e il deck si riapre sempre sulla voce 1. Un filtro salvato è stato scelto dall'utente, mentre una vista non-default riaperta a freddo verrebbe scambiata per la lista intera.
+- **Cambiare vista riporta la selezione in cima**, righe meta comprese: il deck non applica alcuna regola di mantenimento e non tenta di ritrovare l'elemento selezionato in precedenza.
+- Su un terminale stretto il budget di larghezza **assegna lo spazio prima alla voce attiva**: sparisce un contatore, mai la voce che indica dove si trova l'utente.
 
 ## Installazione
 
@@ -437,17 +431,15 @@ npx @lamemind/loom-deck
 ## Requisiti runtime
 
 - **Node.js ≥ 18** (dichiarato in `engines`).
-- **[Ptyxis](https://gitlab.gnome.org/chergert/ptyxis)** (terminale GNOME), su Linux — **dipendenza di runtime, non risolvibile da npm**. Lo spawn di una tab (`scripts/deck-run`) invoca il binario `ptyxis`: l'**install riesce anche senza**, ma al momento dello spawn il comando
-  fallisce (gestito: handler `error` → la TUI resta viva, mostra la nota). Senza una GUI
-  GNOME con Ptyxis installato, il deck naviga i task ma **non apre sessioni**.
-- **[Claude Code](https://claude.com/claude-code)** nel `PATH` — la tab spawnata avvia `claude`.
-- **`notify-send`**, su Linux, facoltativo — porta in notifica l'esito di una voce `launch` con `capture` e lo spawn chiesto da una conversazione e messo in coda. Senza, non succede **niente**: nessuna riga, nessun messaggio. L'assenza di un binario è una proprietà stabile della macchina, e segnalarla a ogni esito sarebbe rumore ripetuto su una funzione accessoria.
+- **[Ptyxis](https://gitlab.gnome.org/chergert/ptyxis)** (terminale GNOME), su Linux: è una **dipendenza di runtime, che npm non può risolvere**. Per lo spawn di una tab, `scripts/deck-run` invoca il binario `ptyxis`: l'**installazione riesce anche senza Ptyxis**, ma il comando fallisce al momento dello spawn. Il fallimento è gestito: l'handler `error` mantiene attiva la TUI, che mostra la nota. Senza una GUI GNOME con Ptyxis installato, il deck permette di navigare le task ma **non apre sessioni**.
+- **[Claude Code](https://claude.com/claude-code)** nel `PATH`: la tab creata dallo spawn avvia `claude`.
+- **`notify-send`**, su Linux, facoltativo: mostra in una notifica l'esito di una voce `launch` con `capture` e lo spawn richiesto da una conversazione e messo in coda. Se il binario manca, non succede **niente**: nessuna riga e nessun messaggio. L'assenza di un binario è una proprietà stabile della macchina, e segnalarla a ogni esito produrrebbe un rumore ripetuto su una funzione accessoria.
 
 ### Su Windows
 
-Le tab si aprono in **Windows Terminal** (`wt.exe`, l'alias d'esecuzione che l'installazione dello Store mette nel `PATH`), nella finestra usata per ultima: `wt.exe -w 0 new-tab -p loom-deck -d <root> --title <titolo> --suppressApplicationTitle -- <node> <dist/tab-wrapper.js>`. L'argv di `claude` — nome, flag, prompt — non sta su quella riga: viaggia come JSON nella variabile `LOOM_DECK_TAB_ARGV`, che la tab eredita dal processo che lancia `wt.exe`, e il wrapper lo passa a `claude` senza shell. Il prompt non passa quindi né dal parser di `wt`, che legge `;` come separatore di sottocomandi in qualunque argomento, né da cmd o PowerShell.
+Le tab vengono aperte in **Windows Terminal** (`wt.exe`, l'alias d'esecuzione che l'installazione dallo Store inserisce nel `PATH`), nella finestra usata per ultima: `wt.exe -w 0 new-tab -p loom-deck -d <root> --title <titolo> --suppressApplicationTitle -- <node> <dist/tab-wrapper.js>`. L'argv di `claude` (nome, flag e prompt) non compare su quella riga: viene passato come JSON nella variabile `LOOM_DECK_TAB_ARGV`, che la tab eredita dal processo che lancia `wt.exe`, e il wrapper lo passa a `claude` senza shell. Il prompt quindi non attraversa né il parser di `wt`, che interpreta `;` come separatore di sottocomandi in qualunque argomento, né cmd o PowerShell.
 
-Le tab usano il profilo di Windows Terminal **`loom-deck`**, uno solo per tutti i progetti. Il deck non lo crea e non scrive `settings.json`: lo si aggiunge a mano in `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`, sotto `profiles.list`, nascosto dal menu. Porta solo ciò che i flag di `wt` non sanno dire — titolo, cartella e comando li passa il deck, e battono quelli del profilo:
+Le tab usano il profilo di Windows Terminal **`loom-deck`**, uno solo per tutti i progetti. Il deck non crea il profilo e non scrive `settings.json`: il profilo va aggiunto a mano in `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`, sotto `profiles.list`, nascosto dal menu. Il profilo contiene solo le impostazioni che i flag di `wt` non possono esprimere; titolo, cartella e comando vengono passati dal deck e prevalgono su quelli del profilo:
 
 ```jsonc
 {
@@ -460,15 +452,15 @@ Le tab usano il profilo di Windows Terminal **`loom-deck`**, uno solo per tutti 
 }
 ```
 
-`colorScheme` fissa i colori di tutte le tab del deck: è il nome di uno schema predefinito di Windows Terminal o di uno dichiarato sotto `schemes` nello stesso `settings.json`. `commandline` è la shell del tasto `t`; nelle conversazioni il comando del deck prende il suo posto. `closeOnExit` decide cosa resta della tab quando `claude` esce (il wrapper esce col suo codice). Senza il profilo la tab si apre comunque, col profilo di default. Il nome si cambia con `LOOM_DECK_WT_PROFILE` (vuota = nessun `-p`).
+`colorScheme` fissa i colori di tutte le tab del deck: il valore è il nome di uno schema predefinito di Windows Terminal o di uno schema dichiarato sotto `schemes` nello stesso `settings.json`. `commandline` è la shell aperta dal tasto `t`; nelle conversazioni il comando del deck la sostituisce. `closeOnExit` determina cosa resta della tab quando `claude` termina (il wrapper termina con l'exit code di `claude`). Senza il profilo la tab si apre comunque, con il profilo di default. Il nome del profilo si cambia con `LOOM_DECK_WT_PROFILE` (se la variabile è vuota, il deck non passa `-p`).
 
-La tab eredita tutto l'env del deck, tranne i marker che una sessione Claude Code inietta nei figli (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, …): con quelli una conversazione aperta da un deck lanciato dentro Claude Code non salverebbe il transcript. Se manca, il deck aggiunge `CLAUDE_CODE_GIT_BASH_PATH`: col `PATH` di Git Bash `claude` eseguirebbe gli hook del plugin in PowerShell, e la task non arriverebbe in contesto.
+La tab eredita tutto l'env del deck, tranne i marker che una sessione Claude Code inietta nei processi child (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, …): con quei marker, una conversazione aperta da un deck lanciato dentro Claude Code non salverebbe il transcript. Se `CLAUDE_CODE_GIT_BASH_PATH` manca, il deck la aggiunge: con il `PATH` di Git Bash, `claude` eseguirebbe gli hook del plugin in PowerShell, e la task non arriverebbe nel contesto.
 
-Gli script `.sh` del plugin — oggi `bump-gitlink.sh`, dietro l'indicatore del gitlink e `^U` — partono col bash di Git for Windows, che il deck trova da `CLAUDE_CODE_GIT_BASH_PATH` o risalendo da ogni `git.exe` del `PATH` fino a `bin\bash.exe`; mai `bash` dal `PATH`, che può essere il lanciatore di WSL. Senza quel bash l'indicatore dice `gitlink n/d`, e `^U` risponde `bump del gitlink n/d su Windows: bash di Git non trovato`. Un giro di misura dura secondi e non centesimi, perché ogni sottoprocesso di Git Bash costa intorno ai 150 ms: gira in un figlio, e il deck resta reattivo. A repo fermi la firma non cambia, e il giro parte solo ogni 10 minuti.
+Gli script `.sh` del plugin (oggi `bump-gitlink.sh`, usato dall'indicatore del gitlink e da `^U`) vengono eseguiti con il bash di Git for Windows, che il deck trova in `CLAUDE_CODE_GIT_BASH_PATH` oppure risalendo da ogni `git.exe` del `PATH` fino a `bin\bash.exe`; il deck non usa mai il `bash` del `PATH`, che può essere il lanciatore di WSL. Senza quel bash l'indicatore mostra `gitlink n/d`, e `^U` risponde `bump del gitlink n/d su Windows: bash di Git non trovato`. Un run dura secondi e non centesimi di secondo, perché ogni sottoprocesso di Git Bash costa circa 150 ms: il run viene eseguito in un processo child, e il deck resta reattivo. Se i repo non cambiano, la firma non cambia e il run parte solo ogni 10 minuti.
 
-Le voci `launch` di `.claude/loom-works.json` portano il comando di Linux in `command` e quello di Windows in `windows`, almeno uno dei due: il file è committato e viaggia su tutte e due le macchine. Su Windows il deck esegue `windows` nello stesso bash di Git, con `bash -lc`, quindi il comando si scrive nella sintassi di Linux (`code .`, `explorer .`, `git pull --ff-only`) e il suo exit code vale per `capture` e `noOutcome` come su Linux. Il bash parte da un `node` tramite lanciato staccato: il comando sopravvive alla chiusura del deck, e i programmi console che lancia, come `git`, non aprono finestre. Una voce senza il comando della piattaforma resta nella riga launch e nella pagina `^L` col marcatore `n/d`, e la sua cifra risponde `<label> n/d su Windows: manca il campo windows`; startup e scadenza la saltano, e all'apertura una nota nomina le voci saltate. Vale allo stesso modo su Linux per una voce col solo `windows`. Senza bash di Git le voci rispondono `voci launch n/d su Windows: bash di Git non trovato`.
+Le voci `launch` di `.claude/loom-works.json` contengono il comando di Linux in `command` e quello di Windows in `windows`, e almeno uno dei due è presente: il file è committato e viene usato su entrambe le macchine. Su Windows il deck esegue `windows` nello stesso bash di Git, con `bash -lc`, quindi il comando si scrive nella sintassi di Linux (`code .`, `explorer .`, `git pull --ff-only`) e il suo exit code vale per `capture` e `noOutcome` come su Linux. Il bash viene avviato da un processo `node` detached: il comando sopravvive alla chiusura del deck, e i programmi console che lancia, come `git`, non aprono finestre. Una voce senza il comando della piattaforma resta nella riga launch e nella pagina `^L` con il marcatore `n/d`, e la sua cifra risponde `<label> n/d su Windows: manca il campo windows`; il deck la salta allo startup e alla scadenza, e all'apertura una nota elenca le voci saltate. Lo stesso vale su Linux per una voce che contiene solo `windows`. Senza il bash di Git le voci rispondono `voci launch n/d su Windows: bash di Git non trovato`.
 
-Su Windows il resume di una conversazione e il restore (`^T`) restano spenti con un avviso finché il deck non sa quali conversazioni sono vive: senza quella informazione un resume può riaprire una conversazione già aperta in un'altra tab. Il fork resta acceso, perché apre un transcript nuovo.
+Su Windows il resume di una conversazione e il restore (`^T`) restano disattivati, con un avviso, finché il deck non sa quali conversazioni sono vive: senza quell'informazione un resume può riaprire una conversazione già aperta in un'altra tab. Il fork resta attivo, perché apre un transcript nuovo.
 
 ## Uso (spike ①)
 
@@ -479,12 +471,11 @@ scripts/deck-run T18 --prompt-kind none|recap|preflight|run|checkpoint
 scripts/deck-run T18 --prompt 'testo letterale del prompt'
 ```
 
-Apre una tab Ptyxis nella window attiva con `LOOM_TASK=T18 claude 'recap stato task T18'`. Il prompt iniziale è il terzo asse dello spawn, ortogonale al binding task (`<TaskID>` vs `--no-task`) e alla continuità (nuova vs `--resume`/`--fork`): senza flag resta `recap`, `none` apre la sessione bound **senza** alcun prompt. `LOOM_DECK_ENTER_PROMPT` (placeholder `{TASK}`) resta un override che vince sul kind — tranne su `none`, che è una richiesta esplicita di non averne.
+Lo script apre una tab Ptyxis nella finestra attiva con `LOOM_TASK=T18 claude 'recap stato task T18'`. Il prompt iniziale è il terzo asse dello spawn, ortogonale al binding della task (`<TaskID>` vs `--no-task`) e alla continuità (sessione nuova vs `--resume`/`--fork`): senza flag il prompt resta `recap`, e `none` apre la sessione bound **senza** alcun prompt. `LOOM_DECK_ENTER_PROMPT` (placeholder `{TASK}`) resta un override che prevale sul kind, tranne su `none`, che richiede esplicitamente di non avere un prompt.
 
-I testi del catalogo stanno in `scripts/prompt-catalog` (formato `kind<TAB>template`, `{TASK}` interpolato), non dentro lo script: li legge anche il deck, per mostrare nel detail il prompt prima dello spawn. `--prompt` passa invece un testo **letterale** ed è esclusivo con `--prompt-kind` — sono due modi di dire la stessa cosa, e accettarli insieme costringerebbe a stabilire quale vince. Il testo viene quotato per la shell in-tab, apici singoli compresi: è l'unico ingresso di testo libero in una riga che una shell parsa.
+I testi del catalogo si trovano in `scripts/prompt-catalog` (formato `kind<TAB>template`, `{TASK}` interpolato) e non dentro lo script, perché li legge anche il deck per mostrare nel detail il prompt prima dello spawn. `--prompt` passa invece un testo **letterale** ed è esclusivo con `--prompt-kind`: le due opzioni esprimono la stessa cosa in due modi, e accettarle insieme richiederebbe di stabilire quale prevale. Lo script quota il testo per la shell nella tab, apici singoli compresi: è l'unico ingresso di testo libero in una riga che una shell interpreta.
 
-La tab porta anche `PTYXIS_PROFILE` forzata all'`id` del progetto, letto da `.claude/loom-works.json`: è la chiave con cui loom-compass associa a un progetto lo stato annunciato dagli hook (running/ask/done). Il nome della variabile è storico — non contiene l'UUID di un profilo Ptyxis. Una tab `ptyxis --tab` nuda porterebbe l'UUID del profilo di default, e l'annuncio finirebbe keyed su una chiave che nessun progetto dichiara — badge fermo, senza alcun errore visibile. Un `id` fuori da `^[A-Za-z0-9_-]+$` viene scartato con un avviso su stderr, perché il valore entra in una riga che una shell parsa. Override o disattivazione via `LOOM_DECK_STATE_PROFILE`
-(settata a vuoto → nessun annuncio); progetto senza file config → nessun prefisso.
+La tab riceve anche `PTYXIS_PROFILE`, forzata sull'`id` del progetto letto da `.claude/loom-works.json`: è la chiave con cui loom-compass associa a un progetto lo stato annunciato dagli hook (running/ask/done). Il nome della variabile è storico e non contiene l'UUID di un profilo Ptyxis. Una tab `ptyxis --tab` senza la variabile porterebbe l'UUID del profilo di default, e l'annuncio verrebbe registrato su una chiave che nessun progetto dichiara: il badge resterebbe fermo, senza alcun errore visibile. Un `id` che non corrisponde a `^[A-Za-z0-9_-]+$` viene scartato con un avviso su stderr, perché il valore entra in una riga che una shell interpreta. La variabile si sovrascrive o si disattiva con `LOOM_DECK_STATE_PROFILE` (se è impostata a vuoto, nessuno stato viene annunciato); se il progetto non ha il file di config, non viene aggiunto alcun prefisso.
 
 ## Sviluppo (TUI Ink)
 
@@ -495,12 +486,11 @@ npm run build    # tsc → dist/
 npm test         # node:test sul core vista (src/view.ts), senza Ink né terminale
 ```
 
-Il core di filtri e ordinamenti (`src/view.ts`) è **puro**: nessun import da Ink o React, nessun I/O. È il motivo per cui è testabile con `node:test` su array fixture, mentre la TUI resta un guscio sottile che lo consuma.
+Il core di filtri e ordinamenti (`src/view.ts`) è **puro**: non importa nulla da Ink o da React e non esegue I/O. Per questo è testabile con `node:test` su array fixture, mentre la TUI resta un guscio sottile che lo usa.
 
-Il deck legge la lista delle task in `$PWD/tasks/0-tasks.md`, con i task file in `$PWD/tasks/`, quando quel file esiste; altrimenti in `$PWD/docs/tasks.md`, con i task file in `$PWD/docs/tasks/`. È la stessa cascata del plugin, e la sede non si configura. Il deck risolve la sede all'avvio: un deck aperto prima dello spostamento delle task in `tasks/` resta sulla sede vecchia fino al riavvio.
+Il deck legge la lista delle task da `$PWD/tasks/0-tasks.md`, con i task file in `$PWD/tasks/`, quando quel file esiste; altrimenti la legge da `$PWD/docs/tasks.md`, con i task file in `$PWD/docs/tasks/`. È la stessa cascata del plugin, e la sede non è configurabile. Il deck risolve la sede all'avvio: un deck aperto prima che le task venissero spostate in `tasks/` resta sulla sede vecchia fino al riavvio.
 
-La lista si **auto-aggiorna** quando `tasks.md` cambia sotto (poll su `mtime`, ~1.5s):
-crei/checkpoint una task da un'altra sessione → il deck la riflette senza riavvio.
+La lista si **auto-aggiorna** quando `tasks.md` cambia su disco (poll su `mtime`, ~1.5s): se un'altra sessione crea una task o ne esegue il checkpoint, il deck mostra la modifica senza riavvio.
 
 ## Licenza
 
