@@ -11,7 +11,7 @@
 //   binding task   <TaskID> ..... --no-task
 //   continuità     nuova ........ --resume [--fork]
 //   prompt         --prompt-kind none|recap|… | --prompt <testo>
-//   modello        --model fable|opus|sonnet|haiku
+//   modello        --model <id o alias> · --effort <livello>
 // Fuori dai quattro, e volutamente non un asse: --new-window, che cambia SOLO
 // dove nasce la tab (finestra nuova invece della finestra attiva), e --orchestrator,
 // che dice alla conversazione quale orchestrator l'ha aperta.
@@ -19,6 +19,7 @@
 // Modulo PURO: argv in ingresso, richiesta o errore d'uso in uscita. Le regole e
 // i messaggi sono fissati parola per parola: il gate di parità
 // su Linux (`test/deck-run.test.ts`) li asserisce sullo stderr.
+import { EFFORT_LEVELS } from './activity-models.js';
 import type { PromptKind } from './spawn-catalog.js';
 import { ORCHESTRATOR_RE } from './tasks.js';
 
@@ -54,9 +55,10 @@ export interface TabRequest {
    *  svuotato il campo), quindi la presenza del flag sta in `promptGiven`. */
   promptText: string;
   promptGiven: boolean;
-  /** Vuoto = flag non passato: la cascata (env, catalogo, default) si risolve
-   *  nella composizione. */
+  /** Vuoto = flag non passato: la cascata (env, conversazione ripresa, attività)
+   *  si risolve nella composizione. Vale anche per `effort`. */
   model: string;
+  effort: string;
   /** L'id del perimetro orchestrabile dell'orchestrator che apre la conversazione (`T<numero>`), vuoto
    *  se nessun orchestrator l'ha chiesta. Diventa `LOOM_ORCHESTRATOR` nella sessione
    *  (`memberOrchestrator`). */
@@ -94,7 +96,7 @@ export interface HelpRequest {
   help: true;
 }
 
-export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <kind>] [--session-id <uuid>]
+export const USAGE = `uso: deck-run <TaskID> [--model <modello>] [--effort <livello>] [--prompt-kind <kind>] [--session-id <uuid>]
                                                    (es. deck-run T18)
      | deck-run --no-task                          (sessione nuda, senza task)
      | deck-run <TaskID> --resume <uuid>           (riprende sessione scoped)
@@ -118,9 +120,11 @@ export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <k
                  prompt. Ammesso anche con --no-task: un testo già scritto non
                  ha una task da nominare, a differenza dei kind del catalogo
 
-  --model        modello della sessione: fable|opus|sonnet|haiku
-                 (default: il modello del kind in catalogo, o 'fable' fuori catalogo)
-                 valore ignoto → fallback sul default, con avviso su stderr
+  --model        modello della sessione: un id completo, per esempio
+                 claude-opus-5-6, o un alias
+  --effort       ${EFFORT_LEVELS.join('|')}
+                 (default dei due: i valori della conversazione ripresa, o quelli
+                 dell'attività) valore non valido → default, con avviso su stderr
 
   --title-note   nota della conversazione, appesa al titolo tab
                  (ridotta a lettere/cifre/spazi/-/_, cap 60 char)
@@ -135,6 +139,7 @@ export const USAGE = `uso: deck-run <TaskID> [--model <alias>] [--prompt-kind <k
 
 const VALUED: Readonly<Record<string, keyof TabRequest>> = {
   '--model': 'model',
+  '--effort': 'effort',
   '--title-note': 'titleNote',
   '--prompt-kind': 'promptKind',
   '--prompt': 'promptText',
@@ -178,6 +183,7 @@ export function parseTabArgs(argv: readonly string[]): TabRequest | UsageError |
     promptText: '',
     promptGiven: false,
     model: '',
+    effort: '',
     orchestrator: '',
   };
   for (let i = 0; i < argv.length; i++) {

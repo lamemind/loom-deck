@@ -25,6 +25,7 @@ const sess = (over: Partial<Session> = {}): Session => ({
   firstPromptTs: 0,
   lastReplyTs: 0,
   model: '',
+  effort: '',
   bodies: [],
   ...over,
 });
@@ -113,7 +114,7 @@ test('buchi: nessuna pinnata → nessun lavoro', () => {
 test('buchi: pinnata senza titolo nel sidecar → append di title e model', () => {
   const s = sess({ sessionId: 'a', title: 'come chiudo una lane?', model: 'claude-opus-5' });
   assert.deepEqual(gapsOf({ pinned: [['a', 0]], sessions: [s] }), [
-    { sessionId: 'a', title: 'come chiudo una lane?', model: 'opus' },
+    { sessionId: 'a', title: 'come chiudo una lane?', model: 'claude-opus-5' },
   ]);
 });
 
@@ -146,7 +147,7 @@ test('buchi: titolo cambiato sotto → riallineamento del solo title', () => {
       pinned: [['a', 0]],
       sessions: [s],
       titles: [['a', 'titolo vecchio']],
-      models: [['a', 'opus']],
+      models: [['a', 'claude-opus-5']],
     }),
     [{ sessionId: 'a', title: 'titolo nuovo' }],
   );
@@ -166,10 +167,10 @@ test('buchi: residuo vuoto → nessun append, non la cancellazione del campo', (
   assert.deepEqual(gapsOf({ pinned: [['a', 0]], sessions: [s], bindings: [['a', 'T32']] }), []);
 });
 
-test('buchi: modello non riconducibile a un alias → si scrive il solo titolo', () => {
-  const s = sess({ sessionId: 'a', title: 'titolo', model: 'qualcosa-di-ignoto' });
-  assert.deepEqual(gapsOf({ pinned: [['a', 0]], sessions: [s] }), [
-    { sessionId: 'a', title: 'titolo' },
+test('buchi: un alias di una versione precedente viene sostituito dalla versione completa', () => {
+  const s = sess({ sessionId: 'a', title: 'titolo', model: 'claude-opus-5' });
+  assert.deepEqual(gapsOf({ pinned: [['a', 0]], sessions: [s], titles: [['a', 'titolo']], models: [['a', 'opus']] }), [
+    { sessionId: 'a', model: 'claude-opus-5' },
   ]);
 });
 
@@ -212,7 +213,7 @@ function fillInSubprocess(root: string, brake: boolean): { status: number | null
       pinned: new Map([['a', 0]]),
       sessions: [{sessionId:'a', cwd:'/p', gitBranch:'', parentUuid:null, title:'titolo',
                   ts:0, path:'/p/a.jsonl', sizeBytes:1, turns:1, customTitle:'',
-                  firstPrompt:'', lastReply:'', firstPromptTs:0, lastReplyTs:0, model:'claude-opus-5', bodies:[]}],
+                  firstPrompt:'', lastReply:'', firstPromptTs:0, lastReplyTs:0, model:'claude-opus-5', effort:'', bodies:[]}],
       bindings: new Map(), titles: new Map(), models: new Map(), core: null,
     });
     process.stdout.write(String(n));
@@ -233,7 +234,7 @@ test('scrittura: il buco finisce su disco, e il giro dopo non trova niente', () 
   assert.equal(r.status, 0, r.err);
   const idx = loadSessionIndex(root);
   assert.equal(idx.titles.get('a'), 'titolo');
-  assert.equal(idx.models.get('a'), 'opus');
+  assert.equal(idx.models.get('a'), 'claude-opus-5');
   assert.equal(readFileSync(taskIndexPath(root), 'utf8').trim().split('\n').length, 1);
   // CONVERGENZA su disco, non solo in memoria: il giro successivo del poll
   // rilegge l'indice appena scritto e non deve trovare nulla da fare.

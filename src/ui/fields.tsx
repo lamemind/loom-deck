@@ -59,7 +59,7 @@ export const LABEL_W = 8;
  * soli bottoni dentro una cornice propria (nessun caret, un'etichetta diversa
  * da `label.padEnd`), e riscriverne la resa produrrebbe la seconda copia della
  * regola di troncamento e sottolineatura — quella che diverge al primo modello
- * aggiunto a `MODELS`.
+ * aggiunto a `MODEL_FAMILIES`.
  */
 export function choiceButtons(
   values: readonly string[],

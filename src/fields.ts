@@ -10,7 +10,7 @@
 //
 // Logica pura, zero React: il chiamante possiede lo stato e passa le due
 // funzioni con cui si legge e si scrive. Ne discende che i VALORI restano
-// tipizzati dove vivono (`PriName` nell'edit, `ModelKind` nel detail) invece di
+// tipizzati dove vivono (`PriName` nell'edit, `ModelSetting` nel detail) invece di
 // essere schiacciati in un record generico — il modulo governa la grammatica,
 // non il modello dati.
 import type { Key } from 'ink';

@@ -15,7 +15,8 @@
 import type { ChildProcess } from 'node:child_process';
 import { checkScope, dlvPrompt } from './deliverables.js';
 import { INTAB_MARKER, TITLE_MARKER, type Spawned } from './spawn.js';
-import { specializeRecap, type ModelKind, type PromptKind } from './spawn-catalog.js';
+import { firstSetting, type ModelSetting } from './activity-models.js';
+import { specializeRecap, type PromptKind } from './spawn-catalog.js';
 import type { ResolvedSpawn } from './spawn-config.js';
 import {
   CHANNEL_REFUSALS,
@@ -61,7 +62,7 @@ export interface SpawnRequestDeps extends SpawnPlanDeps {
    *  assente = lo sceglie lo spawn. */
   spawn: (
     id: string,
-    model: ModelKind,
+    modelSetting: ModelSetting,
     note: string,
     prompt: string,
     orchestrator: OrchestratorOrigin | null,
@@ -99,7 +100,7 @@ export type SpawnPlan =
   | {
       ok: true;
       kind: PromptKind;
-      model: ModelKind;
+      modelSetting: ModelSetting;
       note: string;
       prompt: string;
       orchestrator: OrchestratorOrigin | null;
@@ -155,9 +156,9 @@ export async function spawnPlanned(
   warning: string | null = null,
   sessionId?: string,
 ): Promise<SpawnReply> {
-  const { kind, model, note, prompt, orchestrator, handoff } = plan;
+  const { kind, modelSetting, note, prompt, orchestrator, handoff } = plan;
   const warnings = [plan.warning, warning].filter(Boolean);
-  const out = deps.spawn(req.task, model, note, prompt, orchestrator, sessionId);
+  const out = deps.spawn(req.task, modelSetting, note, prompt, orchestrator, sessionId);
   if (!out) return { ok: false, reason: 'spawn rifiutato dal deck' };
   const announced = await awaitAnnounce(out.spawned.child, deps.announceTimeoutMs ?? ANNOUNCE_TIMEOUT_MS);
   if ('error' in announced) return { ok: false, reason: announced.error };
@@ -172,7 +173,7 @@ export async function spawnPlanned(
     sessionId: out.sessionId,
     task: req.task,
     kind,
-    model,
+    ...modelSetting,
     prompt,
     orchestrator: orchestrator?.orchestrator ?? null,
     ...(handoff && deps.markHandoff ? { handoff } : {}),
@@ -255,7 +256,7 @@ export function planSpawnRequest(
   // del modo DLV del detail: un override di progetto sul prompt di `run` vale
   // anche qui.
   const prompt = req.scope ? dlvPrompt(d.prompt, checked.scope) : (d.prompt ?? '');
-  const model = req.model ?? d.model;
+  const modelSetting = firstSetting(req, d.modelSetting);
   const note = req.note ?? d.title ?? '';
   // Una conversazione che è a sua volta un orchestrator non riceve
   // l'orchestrator che la chiede. Qui e non solo in `composeTab`: dal deck il prompt
@@ -270,7 +271,7 @@ export function planSpawnRequest(
       }
     : null;
   const warning = checked.skipped.length ? `${req.task} non ha DLV ${checked.skipped.join(',')}: saltati` : '';
-  return { ok: true, kind, model, note, prompt, orchestrator, ...(warning ? { warning } : {}), ...(kind === 'orchestrator' && req.from ? { handoff: req.from } : {}) };
+  return { ok: true, kind, modelSetting, note, prompt, orchestrator, ...(warning ? { warning } : {}), ...(kind === 'orchestrator' && req.from ? { handoff: req.from } : {}) };
 }
 
 /**

@@ -429,7 +429,7 @@ export function useDeckInput({
               : 'nessuna sessione da riprendere',
           );
         } else {
-          actions.openSession(s.sessionId, model.resumeModel);
+          actions.openSession(s.sessionId, model.resumeSetting);
         }
       }
     } else if (key.delete) {

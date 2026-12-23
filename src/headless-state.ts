@@ -23,7 +23,7 @@
 // cambia forma.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ModelKind } from './spawn-catalog.js';
+import type { EffortLevel } from './activity-models.js';
 
 export function headlessDir(root: string): string {
   return join(root, '.claude', 'loom', 'headless');
@@ -85,7 +85,9 @@ export interface HeadlessState {
   /** L'azione di catalogo che ha aperto la conversazione (`preflight`, `run`,
    *  …); `reply` per una conversazione nata altrove e ripresa qui. */
   kind: string;
-  model: ModelKind;
+  model: string;
+  /** Absent from the state of a turn that an older version launched. */
+  effort?: EffortLevel;
   /** Il nome della conversazione (`--name`), lo stesso di una tab. */
   title: string;
   permissionMode: string;

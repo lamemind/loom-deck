@@ -25,6 +25,7 @@ const sess = (sessionId: string): Session => ({
   firstPromptTs: 0,
   lastReplyTs: 0,
   model: '',
+  effort: '',
   bodies: [],
 });
 

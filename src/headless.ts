@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs';
 import { configFilePath } from './config.js';
 import { planSpawnRequest, resolveOrchestrator, type OrchestratorOrigin } from './endpoint-spawn.js';
 import { claudeEnv } from './git-bash.js';
-import { modelAlias } from './glyphs.js';
+import { firstSetting, isModelName, readSetting, type ModelSetting, type PartialSetting } from './activity-models.js';
 import {
   classifyTurn,
   dropHeadlessState,
@@ -41,9 +41,8 @@ import {
   type Outcome,
 } from './headless-state.js';
 import type { SessionProcess } from './live-sessions.js';
-import { loadPromptCatalog, PROMPT_CATALOG, type CatalogEntry } from './prompt-catalog.js';
-import { transcriptIds, transcriptModel } from './sessions.js';
-import { isModelKind, MODEL_DEFAULT, type ModelKind } from './spawn-catalog.js';
+import { loadSpawnCatalog, PROMPT_CATALOG, type CatalogEntry } from './prompt-catalog.js';
+import { transcriptIds, transcriptSetting } from './sessions.js';
 import { loadSpawnOverrides, resolveSpawnId, taskHoles } from './spawn-config.js';
 import { normalizeSession, type SpawnRequest } from './spawn-endpoint.js';
 import { orchestratorSessionOf } from './spawn-client.js';
@@ -200,6 +199,8 @@ interface ProjectContext {
   config: unknown;
   catalog: Map<string, CatalogEntry>;
   catalogPath: string;
+  /** What the declaration and the user file have of not valid. */
+  warnings: string[];
 }
 
 function projectContext(root: string, io: HeadlessIo): ProjectContext {
@@ -211,13 +212,8 @@ function projectContext(root: string, io: HeadlessIo): ProjectContext {
   } catch {
     // senza file di progetto: titolo `cc`, permission mode `manual`
   }
-  return {
-    tasksPath,
-    tasksDir,
-    config,
-    catalog: loadPromptCatalog(catalogPath),
-    catalogPath,
-  };
+  const { entries: catalog, warnings } = loadSpawnCatalog(catalogPath, io.env);
+  return { tasksPath, tasksDir, config, catalog, catalogPath, warnings };
 }
 
 /** La composizione della tab sugli argomenti di `deck-run`, senza tab: titolo,
@@ -319,7 +315,7 @@ export async function openHeadless(
   }
   pruneHeadless(root, io);
   const ctx = projectContext(root, io);
-  const overrides = loadSpawnOverrides(root).entries;
+  const { entries: overrides, warnings: overrideWarnings } = loadSpawnOverrides(root);
   const plan = planSpawnRequest(req, {
     ...taskLookup(ctx),
     defaults: (kind, id) => resolveSpawnId(kind, overrides, ctx.catalog, taskHoles(ctx.tasksDir, id)),
@@ -341,7 +337,7 @@ export async function openHeadless(
       sessionId: io.newId(),
       task: req.task,
       kind: plan.kind,
-      model: plan.model,
+      modelSetting: plan.modelSetting,
       note: plan.note,
       prompt: withContext(plan.prompt, context),
       orchestrator: plan.orchestrator,
@@ -349,7 +345,9 @@ export async function openHeadless(
     root,
     io,
   );
-  return reply.ok && plan.warning ? { ...reply, warnings: [plan.warning, ...reply.warnings] } : reply;
+  if (!reply.ok) return reply;
+  const planWarnings = plan.warning ? [plan.warning] : [];
+  return { ...reply, warnings: [...planWarnings, ...ctx.warnings, ...overrideWarnings, ...reply.warnings] };
 }
 
 /** Il primo turno di una conversazione nuova su una task, già deciso. */
@@ -357,7 +355,7 @@ interface TaskTurn {
   sessionId: string;
   task: string;
   kind: string;
-  model: ModelKind;
+  modelSetting: ModelSetting;
   note: string;
   prompt: string;
   orchestrator: OrchestratorOrigin | null;
@@ -366,18 +364,18 @@ interface TaskTurn {
 /** Scrive il binding nel sidecar e lancia il turno. I rifiuti spettano a chi
  *  chiama. */
 async function openTaskTurn(turn: TaskTurn, root: string, io: HeadlessIo): Promise<TurnReply> {
-  const { sessionId, task, kind, model, note, prompt, orchestrator } = turn;
+  const { sessionId, task, kind, modelSetting, note, prompt, orchestrator } = turn;
   const ctx = projectContext(root, io);
-  const tab = compose(deckArgs(task, sessionId, model, note, '', orchestrator?.orchestrator), ctx, io);
+  const tab = compose(deckArgs(task, sessionId, modelSetting, note, '', orchestrator?.orchestrator), ctx, io);
 
   // Il binding prima del processo, con gli stessi campi del tasto del deck
-  // (`spawnForTask`), più l'alias del modello: una risposta lo ritrova anche
+  // (`spawnForTask`), più il modello: una risposta lo ritrova anche
   // prima che il transcript ne nomini uno. Il sidecar riceve anche l'orchestrator
   // che apre il turno, come in uno spawn dall'endpoint.
   appendTaskBinding(root, sessionId, task);
   if (orchestrator) appendOrchestrator(root, sessionId, orchestrator.orchestrator, orchestrator.session, orchestrator.root);
   if (note) appendNote(root, sessionId, note);
-  appendSessionMeta(root, sessionId, { model });
+  appendSessionMeta(root, sessionId, { model: modelSetting.model });
 
   const state = await launchTurn(
     root,
@@ -386,7 +384,7 @@ async function openTaskTurn(turn: TaskTurn, root: string, io: HeadlessIo): Promi
       sessionId,
       task,
       kind,
-      model,
+      ...modelSetting,
       title: tab.title,
       permissionMode: permissionMode({ env: io.env, config: ctx.config }, []),
       turn: 1,
@@ -438,9 +436,10 @@ function describeProcess(p: SessionProcess): string {
  * due processi sullo stesso transcript non devono esistere, e
  * una coda di messaggi non c'è.
  *
- * Task, nota e modello vengono da dove li prende il deck quando la riprende in
- * una tab: il binding e la nota dal sidecar, il modello dal transcript,
- * poi dal sidecar, poi il default.
+ * Task, nota, modello ed effort vengono da dove li prende il deck quando la
+ * riprende in una tab: il binding e la nota dal sidecar, il modello e l'effort dal
+ * transcript, poi dallo stato del turno precedente e dal sidecar, poi
+ * dall'attività di una chat senza un'azione.
  *
  * `orchestrator` is the orchestrator that answers, which every turn declares
  * (`reply --orchestrator`): a turn is a new process, `SessionStart` fires at every
@@ -456,7 +455,7 @@ export async function replyHeadless(
   message: string,
   root: string,
   io: HeadlessIo,
-  modelOverride?: ModelKind,
+  chosenSetting: PartialSetting = {},
   orchestrator?: string,
   orchestratorRoot?: string,
 ): Promise<TurnReply> {
@@ -501,14 +500,15 @@ export async function replyHeadless(
   }
   const note = index.notes.get(sessionId);
   const sidecarModel = index.models.get(sessionId);
-  const model: ModelKind =
-    modelOverride ??
-    modelAlias(transcriptModel(root, sessionId)) ??
-    (isModelKind(sidecarModel) ? sidecarModel : null) ??
-    prev?.model ??
-    MODEL_DEFAULT;
+  const modelSetting = firstSetting(
+    chosenSetting,
+    transcriptSetting(root, sessionId),
+    prev && readSetting(prev, sessionId, []),
+    isModelName(sidecarModel) ? { model: sidecarModel } : null,
+    ctx.catalog.get(prev?.kind ?? 'bare')?.modelSetting ?? ctx.catalog.get('bare')?.modelSetting,
+  );
 
-  const tab = compose(resumeArgs(task, sessionId, model, note, identity?.orchestrator), ctx, io);
+  const tab = compose(resumeArgs(task, sessionId, modelSetting, note, identity?.orchestrator), ctx, io);
   if (identity) {
     appendOrchestrator(root, sessionId, identity.orchestrator, orchestratorSessionOf(io.env) ?? undefined, identity.root);
   }
@@ -519,7 +519,7 @@ export async function replyHeadless(
       sessionId,
       task,
       kind: prev?.kind ?? 'reply',
-      model,
+      ...modelSetting,
       title: tab.title,
       permissionMode: permissionMode({ env: io.env, config: ctx.config }, []),
       turn: (prev?.turn ?? 0) + 1,
@@ -531,7 +531,7 @@ export async function replyHeadless(
     headlessEnv(io.env, { task, orchestrator: tab.sessionEnv.LOOM_ORCHESTRATOR ?? null }, io.platform),
   );
   if (state.launchError) return { ok: false, reason: state.launchError };
-  return { ok: true, state, warnings: tab.warnings };
+  return { ok: true, state, warnings: [...ctx.warnings, ...tab.warnings] };
 }
 
 /**

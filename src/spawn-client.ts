@@ -28,7 +28,7 @@
 // socket sta in `endpoint-client.ts`, condiviso con `loom-deck-close`.
 import { resolve } from 'node:path';
 import { exchange, REPLY_TIMEOUT_MS, type ClientIo } from './endpoint-client.js';
-import { isModelKind, MODELS } from './spawn-catalog.js';
+import { EFFORT_LEVELS, isEffortLevel, isModelName, modelLabel } from './activity-models.js';
 import {
   ENDPOINT_SINCE,
   endpointFor,
@@ -42,11 +42,11 @@ import {
 import { PROMPT_KINDS } from './tab-args.js';
 import { findProjectRoot } from './tab-launch.js';
 
-export const CLIENT_USAGE = `uso: loom-deck-spawn <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
+export const CLIENT_USAGE = `uso: loom-deck-spawn <TaskID> <kind> [perimetro eseguibile] [--model <modello>] [--effort <livello>] [--note <testo>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
 
 Chiede al deck acceso sul progetto di aprire una conversazione sulla task, come
-il tasto del deck: stesso binding, titolo e modello (override di progetto
-compreso).
+il tasto del deck: stesso binding, titolo, modello ed effort (override di
+progetto compreso).
 
   <kind>       ${requestKinds('endpoint').join(' | ')}
                orchestrator: il successore di un orchestrator che passa le consegne, chiesto
@@ -54,7 +54,9 @@ compreso).
                (CLAUDE_CODE_SESSION_ID) chiudibile dal successore
   [perimetro eseguibile]
                solo con run: DLV come in run-task, 1,3-5 (assente = tutti gli aperti)
-  --model      ${MODELS.join(' | ')} (assente = il modello dell'azione nel deck)
+  --model      un id completo, per esempio claude-opus-5-6, o un alias
+  --effort     ${EFFORT_LEVELS.join(' | ')}
+               (assenti = i valori dell'azione nel deck)
   --note       nota del titolo della tab (assente = il titolo dell'azione)
   --orchestrator
                l'orchestrator che chiede, con l'id del suo perimetro orchestrabile
@@ -91,6 +93,7 @@ export function parseClientArgs(
 ): ClientArgs {
   const positional: string[] = [];
   let model: string | undefined;
+  let effort: string | undefined;
   let note: string | undefined;
   let orchestrator: string | undefined;
   let orchestratorRoot: string | undefined;
@@ -98,11 +101,12 @@ export function parseClientArgs(
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === '-h' || a === '--help') return { help: true };
-    if (a === '--model' || a === '--note' || a === '--orchestrator' || a === '--orchestrator-root' || a === '--root') {
+    if (a === '--model' || a === '--effort' || a === '--note' || a === '--orchestrator' || a === '--orchestrator-root' || a === '--root') {
       const v = argv[i + 1];
       if (v === undefined) return { usage: [`${a} senza valore`] };
       i++;
       if (a === '--model') model = v;
+      else if (a === '--effort') effort = v;
       else if (a === '--note') note = v;
       else if (a === '--orchestrator') orchestrator = v;
       else if (a === '--orchestrator-root') orchestratorRoot = v;
@@ -128,8 +132,12 @@ export function parseClientArgs(
     if (scope.scopeFromRanges.length) request.scopeFromRanges = scope.scopeFromRanges;
   }
   if (model !== undefined) {
-    if (!isModelKind(model)) return { usage: [`modello ignoto: '${model}' (usa ${MODELS.join('|')})`] };
+    if (!isModelName(model)) return { usage: [`modello non valido: '${model}'`] };
     request.model = model;
+  }
+  if (effort !== undefined) {
+    if (!isEffortLevel(effort)) return { usage: [`effort non valido: '${effort}' (usa ${EFFORT_LEVELS.join('|')})`] };
+    request.effort = effort;
   }
   if (note !== undefined) {
     if (/[\r\n]/.test(note)) return { usage: ['--note: una riga sola'] };
@@ -220,7 +228,7 @@ export async function runClient(argv: readonly string[], io: ClientIo): Promise<
     // Uscita 0 lo stesso: la tab a questo punto esiste già.
     ...nonNull(orchestratorWarning(args.request, r)),
     `sessionId: ${r.sessionId}`,
-    `task:      ${r.task} · ${r.kind} · ${r.model}`,
+    `task:      ${r.task} · ${r.kind} · ${modelLabel(r)}`,
     `prompt:    ${r.prompt || '(nessuno)'}`,
   ];
   if (r.orchestrator) lines.push(`orchestrator:     ${r.orchestrator} (LOOM_ORCHESTRATOR)`);
@@ -257,7 +265,7 @@ export function queuedLines(q: QueuedSpawn, root: string, nowMs: number, reason:
   const lines = [
     `⏳ in coda sul deck di ${root}: ${reason.replace(/^in coda: /, '')}`,
     `sessionId: ${q.sessionId}`,
-    `task:      ${q.task} · ${q.kind} · ${q.model}`,
+    `task:      ${q.task} · ${q.kind} · ${modelLabel(q)}`,
     `prompt:    ${q.prompt || '(nessuno)'}`,
   ];
   if (q.orchestrator) lines.push(`orchestrator:     ${q.orchestrator} (LOOM_ORCHESTRATOR)`);

@@ -25,13 +25,10 @@ import { cpLen, insertAt, isDone, removeAt } from '../layout.js';
 import { sanitizeTyped } from '../glyphs.js';
 import {
   DETAIL_ACTIONS,
-  MODELS,
-  MODEL_DEFAULT,
   actionHotkeys,
   detailActions,
   specializeRecap,
   type DetailAction,
-  type ModelKind,
   type PromptKind,
   type SpawnActionId,
 } from '../spawn-catalog.js';
@@ -39,6 +36,7 @@ import { loadTaskFileText, taskShape, type Task } from '../tasks.js';
 import { fieldsKey, type FieldSpec, type FieldsCursor, type FieldsIO } from '../fields.js';
 import { useDlvMode } from './dlv-mode.js';
 import type { ResolvedSpawn } from '../spawn-config.js';
+import { FALLBACK_SETTING, familyIndex, MODEL_FAMILIES, modelOfButton, type ModelSetting } from '../activity-models.js';
 import type { Mode } from '../model.js';
 
 export interface Sheet {
@@ -95,7 +93,7 @@ export interface SheetOverlayDeps {
    *  descrive più, quindi il kind non serve più a valle. */
   onAction: (
     taskId: string,
-    model: ModelKind,
+    modelSetting: ModelSetting,
     spawnNote: string,
     prompt: string,
     priority: boolean,
@@ -126,7 +124,7 @@ export function detailFields(actions: ReadonlyArray<DetailAction>): readonly Fie
   return [
     { kind: 'choice', count: actions.length, hotkeys: actionHotkeys(actions) },
     { kind: 'text' },
-    { kind: 'choice', count: MODELS.length },
+    { kind: 'choice', count: MODEL_FAMILIES.length },
     { kind: 'text' },
     { kind: 'choice', count: PRIORITY_CHOICES.length },
   ];
@@ -141,7 +139,9 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
   // Il modello con cui partirà la sessione. Stato del DETAIL e non del
   // deck: si azzera a ogni apertura come scroll e azione, quindi non esiste una
   // selezione invisibile che cambi il comportamento dei tasti della lista.
-  const [model, setModel] = useState<ModelKind>(MODEL_DEFAULT);
+  const [modelSetting, setModelSetting] = useState<ModelSetting>(FALLBACK_SETTING);
+  /** The model of the action, whose button keeps its version when the user comes back to it. */
+  const [actionModel, setActionModel] = useState(FALLBACK_SETTING.model);
   // Il titolo con cui nascerà la conversazione (nel sidecar e in
   // `deck-run` il dato si chiama ancora `note`: il rename è di sola etichetta).
   // Si azzera a ogni apertura come scroll, azione e modello: un titolo armato
@@ -247,7 +247,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     // specializza a `recap-epic`, che può portare valori diversi da `recap`.
     // Lo stesso su una lista custom: il suo recap è `recap-status-epic`.
     const d = defaults(kind, next.id);
-    setModel(d.model);
+    selectActionSetting(d.modelSetting);
     setSpawnNote(d.title ?? '');
     setPrompt(d.prompt ?? '');
     setPriority(false);
@@ -267,6 +267,11 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setMode('detail');
   }
 
+  function selectActionSetting(setting: ModelSetting) {
+    setModelSetting(setting);
+    setActionModel(setting.model);
+  }
+
   /** Cambia l'azione e RISCRIVE i tre campi col default del nuovo kind.
    *
    *  Nessuna preservazione delle scelte fatte a mano: col fuoco per riga un
@@ -283,12 +288,12 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     const kind = specializeRecap(actions[index]!.kind, perimeter);
     const d = defaults(kind, id);
     setPrompt(d.prompt ?? '');
-    setModel(d.model);
+    selectActionSetting(d.modelSetting);
     setSpawnNote(d.title ?? '');
   }
 
   // Il ponte fra le righe e gli stati. Le righe restano
-  // TIPIZZATE dove vivono (`ModelKind`, indice dell'azione) invece di finire in
+  // TIPIZZATE dove vivono (`ModelSetting`, indice dell'azione) invece di finire in
   // un record generico: `fields.ts` governa la grammatica, non il modello dati.
   const fieldsIO: FieldsIO = {
     text: (row) => (row === DROW.prompt ? prompt : spawnNote),
@@ -300,11 +305,11 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
           ? priority
             ? 1
             : 0
-          : Math.max(0, MODELS.indexOf(model)),
+          : familyIndex(modelSetting.model),
     setChoice: (row, index) => {
       if (row === DROW.action) selectAction(index);
       else if (row === DROW.priority) setPriority(index === 1);
-      else setModel(MODELS[index]!);
+      else setModelSetting({ ...modelSetting, model: modelOfButton(index, actionModel) });
     },
   };
 
@@ -411,7 +416,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
       if (!launch) return;
       const id = sheet?.id;
       close();
-      if (id) onAction(id, launch.model, launch.title, launch.prompt, false);
+      if (id) onAction(id, launch.modelSetting, launch.title, launch.prompt, false);
       return;
     }
     if (key.return) {
@@ -424,7 +429,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
       const note = spawnNote.trim();
       const text = prompt.trim();
       close();
-      if (id) onAction(id, model, note, text, priority);
+      if (id) onAction(id, modelSetting, note, text, priority);
       return;
     }
     if (key.pageUp) {
@@ -454,7 +459,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     top,
     action,
     actions,
-    model,
+    model: modelSetting.model,
     spawnNote,
     prompt,
     priority,

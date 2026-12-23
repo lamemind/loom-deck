@@ -13,6 +13,7 @@
 // vivono la lettura del file, la validazione al confine e la risoluzione della
 // terna. Qui ci sono solo i default del deck.
 
+import type { ActivityId } from './activity-models.js';
 import type { TaskShape } from './tasks.js';
 
 // Quale prompt iniziale riceve una sessione aperta su una task. È un
@@ -53,34 +54,6 @@ export function specializeRecap(kind: PromptKind, perimeter: boolean): PromptKin
   if (kind !== 'recap') return kind;
   return perimeter ? 'recap-epic' : 'recap-task';
 }
-
-// Quale modello riceve la sessione appena aperta. Quarto asse di
-// deck-run, indipendente dagli altri tre: vale su una sessione bound come su una
-// nuda, su una nuova come su una ripresa.
-//
-// Le voci sono gli ALIAS del CLI e restano tali fino dentro `claude --model`:
-// un id versionato (`claude-opus-5`) cablato qui diventerebbe falso al primo
-// cambio di generazione, e fallirebbe come modello inesistente invece che come
-// configurazione da aggiornare.
-export type ModelKind = 'fable' | 'opus' | 'sonnet' | 'haiku';
-
-// L'ordine È il giro di `tab` nel detail, non una preferenza di lettura:
-// cambiarlo sposta le voci sotto le dita di chi le ha imparate.
-export const MODELS: readonly ModelKind[] = ['fable', 'opus', 'sonnet', 'haiku'];
-
-/** Guardia del confine, per il testo scritto a mano o arrivato da un altro
- *  processo. */
-export function isModelKind(v: unknown): v is ModelKind {
-  return typeof v === 'string' && (MODELS as readonly string[]).includes(v);
-}
-
-// Default del selettore e FALLBACK ultimo di ogni risoluzione, anche di
-// `deck-run` (`tab-compose.ts` lo importa da qui).
-//
-// Non è il default di nessuna azione in particolare: ogni riga del
-// catalogo porta il proprio (o lo prende dal catalogo dati), e qui si cade solo
-// quando nessuna delle due sorgenti ha una voce.
-export const MODEL_DEFAULT: ModelKind = 'fable';
 
 // Le azioni del detail. Non sono un catalogo a parte: ognuna nomina una
 // riga di questo catalogo, per kind, e tutte passano dallo stesso `spawnForTask`
@@ -186,9 +159,8 @@ export interface SpawnAction {
    * `deck-run` e restano suoi.
    */
   title: string | null;
-  /** Modello cablato dell'azione. `null` = lo porta la riga di `kind` nel
-   *  catalogo dati. */
-  model: ModelKind | null;
+  /** The activity that gives the action its model and its effort. */
+  activity: ActivityId;
   /**
    * Prompt cablato. `null` con un `kind` = lo porta il catalogo dati; `null`
    * senza `kind` = il testo lo compone il CHIAMANTE; `''` = nessun prompt, che
@@ -215,9 +187,8 @@ export interface SpawnAction {
  * Il perimetro: entra una riga se ha almeno una cella editabile.
  * Ne restano fuori resume e fork — lì il modello non è una preferenza ma
  * un'EREDITÀ, letta dal transcript della conversazione d'origine, e un override
- * sarebbe una cella che mente — insieme a `create-task` e `clean-tasks`, che non
- * passano `--model` e girano sul default del CLI (dargliene una sarebbe un
- * cambio di comportamento fatto per riempire una riga), al terminale e alle voci
+ * sarebbe una cella che mente — insieme a `create-task`, i cui valori si
+ * scelgono nella pagina dei modelli di cockpit, al terminale e alle voci
  * `launch`, che non sono sessioni Claude e non hanno né modello né prompt.
  *
  * Le emoji dei titoli sono ASTRALI (code point ≥ U+10000) per necessità,
@@ -238,10 +209,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     // Nessun prefisso: `open` è "nessuna azione", e inventargliene
     // uno contraddirebbe l'intenzione di chi la sceglie.
     title: '{slug}',
-    // Cablato qui e non nel catalogo dati: `none` non ha una riga in
-    // `prompt-catalog` (nessun prompt non è un template vuoto), quindi senza
-    // un valore proprio cadrebbe su `MODEL_DEFAULT`.
-    model: 'opus',
+    activity: 'chat',
     prompt: '',
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -254,7 +222,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     // Le tre varianti di recap condividono il prefisso: la
     // specializzazione sceglie quale skill parte, non cosa si sta chiedendo.
     title: '📊 {slug}',
-    model: null,
+    activity: 'recap-checkpoint',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -265,7 +233,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail s · lista ^K',
     kind: 'recap-task',
     title: '📊 {slug}',
-    model: null,
+    activity: 'recap-checkpoint',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -276,7 +244,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail s · lista ^K · cappello',
     kind: 'recap-epic',
     title: '📊 {slug}',
-    model: null,
+    activity: 'recap-checkpoint',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -287,7 +255,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail p · lista ^P',
     kind: 'preflight',
     title: '📐 {slug}',
-    model: null,
+    activity: 'preflight',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -298,7 +266,8 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail r · lista ^R',
     kind: 'run',
     title: '🚀 {slug}',
-    model: null,
+    // The deck does not know what the deliverables are like, so it applies the most demanding of the three run activities.
+    activity: 'run-judgment',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -309,7 +278,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail c',
     kind: 'checkpoint',
     title: '🏁 {slug}',
-    model: null,
+    activity: 'recap-checkpoint',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -317,8 +286,8 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
   {
     // L'orchestrator di un perimetro orchestrabile, epica o lista custom: la
     // conversazione lancia `orchestrate-perimeter`, che segue i membri per ore. Il
-    // modello (opus) e il prompt vengono dalla riga `orchestrator` di
-    // `scripts/prompt-catalog`, come per gli altri kind.
+    // prompt viene dalla riga `orchestrator` di `scripts/prompt-catalog`, come per
+    // gli altri kind.
     //
     // 🎬 è il glifo che lo stato dell'orchestrator su disco usa già: la tab e
     // il quadro dell'orchestrator si riconoscono a colpo d'occhio.
@@ -331,7 +300,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'detail d · perimetro orchestrabile',
     kind: 'orchestrator',
     title: '🎬 {slug}',
-    model: null,
+    activity: 'orchestrator',
     prompt: null,
     holes: ['TASK', 'slug'],
     fixed: {},
@@ -345,7 +314,7 @@ export const SPAWN_ACTIONS: readonly SpawnAction[] = [
     surface: 'tasto c',
     kind: null,
     title: null,
-    model: 'opus',
+    activity: 'chat',
     prompt: '',
     holes: [],
     fixed: {

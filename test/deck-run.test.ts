@@ -539,7 +539,7 @@ test('--model senza flag: il modello del kind implicito, passato comunque', () =
   // invece di dipendere dal default del CLI, che cambia fra versioni.
   // Senza `--prompt-kind` il kind implicito è `recap`, quindi il valore non
   // viene dal fallback ma dalla sua riga di catalogo.
-  assert.match(inTabCmd(['T108']), /--model opus\b/);
+  assert.match(inTabCmd(['T108']), /--model claude-sonnet-5-6 --effort medium /);
 });
 
 test('--model viaggia anche su --no-task e su --resume', () => {
@@ -547,15 +547,15 @@ test('--model viaggia anche su --no-task e su --resume', () => {
   assert.match(inTabCmd(['T108', '--resume', SID, '--model', 'sonnet']), /--model sonnet\b/);
 });
 
-test('--model ignoto: fallback sul default con avviso, mai una tab rotta', () => {
+test('--model non valido: il default con avviso, mai una tab rotta', () => {
   // Regime opposto a --prompt-kind: quel valore si ferma dentro lo script, il
   // modello arriverebbe al CLI e produrrebbe un comando che fallisce all'avvio.
-  const r = deckRun(['T108', '--model', 'bogus']);
+  const r = deckRun(['T108', '--model', '-bogus', '--effort', 'enorme']);
   assert.equal(r.ok, true);
   const cmd = r.out.trimEnd().split('\n').pop() ?? '';
-  assert.match(cmd, /--model fable\b/, `fallback non applicato: ${cmd}`);
-  assert.ok(!cmd.includes('bogus'), `valore ignoto passato in-tab: ${cmd}`);
-  assert.match(r.err, /modello ignoto: 'bogus'/);
+  assert.match(cmd, /--model claude-sonnet-5-6 --effort medium /, `default non applicato: ${cmd}`);
+  assert.match(r.err, /modello non valido, ignorato: "-bogus"/);
+  assert.match(r.err, /effort non valido, ignorato: "enorme"/);
 });
 
 test('LOOM_DECK_MODEL: default d’ambiente, il flag esplicito vince', () => {
@@ -569,10 +569,10 @@ test('LOOM_DECK_MODEL: default d’ambiente, il flag esplicito vince', () => {
 // Il default del modello viaggia col KIND, letto dal catalogo: il frontmatter
 // delle skill non riscrive il modello di sessione, quindi senza questo default
 // `run` partirebbe sul fallback come un kind qualunque.
-test('--prompt-kind run senza --model: il default è quello del catalogo (opus)', () => {
+test('--prompt-kind run senza --model: valgono i valori dell’attività', () => {
   assert.match(
     inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'run']),
-    /--model opus\b/,
+    /--model claude-opus-5-6 --effort high /,
   );
 });
 
@@ -583,12 +583,12 @@ test('--prompt-kind run con --model esplicito: il flag vince sul catalogo', () =
   );
 });
 
-// L'orchestrator: opus dal catalogo dati, senza `--model` né override. È il
+// L'orchestrator: i valori della sua attività, senza `--model` né override. È il
 // percorso di chi la lancia a mano da `deck-run`; dal detail il modello arriva
 // già risolto come `--model`.
-test('--prompt-kind orchestrator senza --model: opus, e il prompt della skill di orchestrator', () => {
+test('--prompt-kind orchestrator senza --model: i valori dell’attività, e il prompt della skill di orchestrator', () => {
   const cmd = inTabCmd(['T56', '--prompt-kind', 'orchestrator']);
-  assert.match(cmd, /--model opus\b/, `modello dell'orchestrator: ${cmd}`);
+  assert.match(cmd, /--model claude-opus-5-6 --effort medium /, `modello dell'orchestrator: ${cmd}`);
   assert.ok(cmd.endsWith("'/loom-works:orchestrate-perimeter T56'"), `prompt dell'orchestrator: ${cmd}`);
 });
 
@@ -598,10 +598,10 @@ test('--prompt-kind orchestrator senza task: errore d’uso, come ogni kind', ()
   assert.match(r.err, /--prompt-kind richiede una task/);
 });
 
-test('--prompt-kind preflight senza --model: il default del catalogo è fable', () => {
+test('--prompt-kind preflight senza --model: i valori dell’attività', () => {
   assert.match(
     inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'preflight']),
-    /--model fable\b/,
+    /--model claude-opus-5-6 --effort high /,
   );
 });
 
@@ -614,26 +614,21 @@ test('LOOM_DECK_MODEL batte il catalogo, non solo il default fisso', () => {
   );
 });
 
-test('--prompt-kind none: nessuna riga di catalogo da consultare, fallback sul default', () => {
+test('--prompt-kind none: l’attività di una chat senza un’azione', () => {
   assert.match(
     inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'none']),
-    /--model fable\b/,
+    /--model claude-opus-5-6 --effort high /,
   );
 });
 
-test('--no-task senza --model: nessun kind di catalogo, fallback sul default', () => {
-  assert.match(inTabCmd(['--no-task']), /--model fable\b/);
+test('--no-task senza --model: l’attività di una chat senza un’azione', () => {
+  assert.match(inTabCmd(['--no-task']), /--model claude-opus-5-6 --effort high\b/);
 });
 
-test('catalogo illeggibile: il modello degrada al default come il prompt', () => {
-  // Il kind è `run`, che in catalogo porta opus: leggere fable qui è la prova
-  // che il catalogo non è stato letto affatto.
-  assert.match(
-    inTabCmd(['T56', '--session-id', SID, '--prompt-kind', 'run'], {
-      LOOM_DECK_PROMPT_CATALOG: '/non/esiste/affatto',
-    }),
-    /--model fable\b/,
-  );
+test('dichiarazione delle attività assente: la tab parte con il ripiego, e lo dice', () => {
+  const r = deckRun(['--no-task'], { LOOM_DECK_ACTIVITIES: '/non/esiste/loom-activities.json' });
+  assert.match(r.out, /--model opus --effort medium /);
+  assert.match(r.err, /attività del plugin loom-works non dichiarate/);
 });
 
 test('deck-run annuncia su stdout il comando che eseguirà nella tab', () => {

@@ -1,3 +1,4 @@
+import { highSetting } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -19,7 +20,6 @@ import {
 } from '../src/spawn.js';
 import {
   DETAIL_ACTIONS,
-  MODEL_DEFAULT,
   specializeRecap,
   type SpawnActionId,
 } from '../src/spawn-catalog.js';
@@ -31,30 +31,26 @@ import { sanitize } from '../src/width.js';
 // La forma degli argv È il contratto col primitive `deck-run`: un flag
 // rinominato da un lato si scoprirebbe solo aprendo una tab.
 
-test('deckArgs pinna il sessionId e porta sempre il modello', () => {
-  // Il modello ha un default: i percorsi che non passano dal selettore
-  // del detail non hanno un intento da dichiarare, e il loro unico valore
-  // sensato è quello che il selettore stesso mostra all'apertura.
-  // Il VALORE del default non si ricopia qui: quale sia lo decide
-  // `spawn-catalog.ts`, e una cifra cablata in questa asserzione sarebbe una
-  // seconda dichiarazione da tenere allineata a mano.
-  assert.deepEqual(deckArgs('T104', 'sid-1'), [
+test('deckArgs pinna il sessionId e porta sempre modello ed effort', () => {
+  assert.deepEqual(deckArgs('T104', 'sid-1', highSetting('opus')), [
     'T104',
     '--session-id',
     'sid-1',
     '--prompt-kind',
     'none',
     '--model',
-    MODEL_DEFAULT,
+    'opus',
+    '--effort',
+    'high',
   ]);
-  assert.deepEqual(deckArgs('T104', 'sid-1', 'sonnet').slice(-2), ['--model', 'sonnet']);
+  assert.deepEqual(deckArgs('T104', 'sid-1', highSetting('sonnet')).slice(-4), ['--model', 'sonnet', '--effort', 'high']);
 });
 
 // La nota data alla nascita viaggia sullo STESSO flag del resume, perché
 // deck-run appende il suffisso al titolo prima che i rami si separino: il flag
 // non appartiene alla ripresa, vale su ogni spawn.
 test('deckArgs porta la nota nel titolo solo quando c\'è', () => {
-  assert.deepEqual(deckArgs('T111', 'sid-1', 'opus', 'baluba', 'fai la cosa'), [
+  assert.deepEqual(deckArgs('T111', 'sid-1', highSetting('opus'), 'baluba', 'fai la cosa'), [
     'T111',
     '--session-id',
     'sid-1',
@@ -62,22 +58,24 @@ test('deckArgs porta la nota nel titolo solo quando c\'è', () => {
     'fai la cosa',
     '--model',
     'opus',
+    '--effort',
+    'high',
     '--title-note',
     'baluba',
   ]);
   // Nota vuota = nessun flag, non `--title-note ''`: quello produrrebbe un `«»`
   // a vuoto nel titolo. Stesso regime già fissato per `resumeArgs`.
-  assert.ok(!deckArgs('T111', 'sid-1', 'opus', '').includes('--title-note'));
-  assert.ok(!deckArgs('T111', 'sid-1').includes('--title-note'));
+  assert.ok(!deckArgs('T111', 'sid-1', highSetting('opus'), '').includes('--title-note'));
+  assert.ok(!deckArgs('T111', 'sid-1', highSetting('opus')).includes('--title-note'));
 });
 
 // L'orchestrator in coda, solo quando c'è: ogni spawn da tasto non la passa.
 // Su una ripresa la passa solo `loom-deck-headless reply --orchestrator`.
 test('deckArgs e resumeArgs portano --orchestrator solo quando l’orchestrator c\'è', () => {
-  assert.deepEqual(deckArgs('T5', 'sid-1', 'opus', '', 'p', 'T197').slice(-2), ['--orchestrator', 'T197']);
-  assert.ok(!deckArgs('T5', 'sid-1', 'opus', '', 'p').includes('--orchestrator'));
-  assert.deepEqual(resumeArgs('T5', 'sid-1', 'opus', undefined, 'T197').slice(-2), ['--orchestrator', 'T197']);
-  assert.ok(!resumeArgs('T5', 'sid-1', 'opus').includes('--orchestrator'));
+  assert.deepEqual(deckArgs('T5', 'sid-1', highSetting('opus'), '', 'p', 'T197').slice(-2), ['--orchestrator', 'T197']);
+  assert.ok(!deckArgs('T5', 'sid-1', highSetting('opus'), '', 'p').includes('--orchestrator'));
+  assert.deepEqual(resumeArgs('T5', 'sid-1', highSetting('opus'), undefined, 'T197').slice(-2), ['--orchestrator', 'T197']);
+  assert.ok(!resumeArgs('T5', 'sid-1', highSetting('opus')).includes('--orchestrator'));
 });
 
 // Il prompt è un TESTO e non un simbolo, su OGNI percorso: dal
@@ -85,7 +83,7 @@ test('deckArgs e resumeArgs portano --orchestrator solo quando l’orchestrator 
 // (catalogo dati + override di progetto) sta nel deck. `--prompt` e
 // `--prompt-kind` sono mutuamente esclusivi in deck-run.
 test('deckArgs: il prompt viaggia come testo', () => {
-  assert.deepEqual(deckArgs('T117', 'sid-1', 'opus', '', 'fai la cosa'), [
+  assert.deepEqual(deckArgs('T117', 'sid-1', highSetting('opus'), '', 'fai la cosa'), [
     'T117',
     '--session-id',
     'sid-1',
@@ -93,6 +91,8 @@ test('deckArgs: il prompt viaggia come testo', () => {
     'fai la cosa',
     '--model',
     'opus',
+    '--effort',
+    'high',
   ]);
 });
 
@@ -100,26 +100,30 @@ test('deckArgs: prompt VUOTO → kind none, non un --prompt a vuoto', () => {
   // Senza flag deck-run cadrebbe sul proprio default `recap`, cioè su un prompt
   // che nessuno ha chiesto: «nessun prompt» va detto, non omesso. È il caso
   // dell'azione `open` e di un campo svuotato a mano.
-  assert.deepEqual(deckArgs('T117', 'sid-1', 'opus', '', '').slice(3, 5), [
+  assert.deepEqual(deckArgs('T117', 'sid-1', highSetting('opus'), '', '').slice(3, 5), [
     '--prompt-kind',
     'none',
   ]);
 });
 
 test('resumeArgs scoped porta la task, spot porta --no-task', () => {
-  assert.deepEqual(resumeArgs('T81', 'sid-1', 'opus'), [
+  assert.deepEqual(resumeArgs('T81', 'sid-1', highSetting('opus')), [
     'T81',
-    '--resume',
-    'sid-1',
     '--model',
     'opus',
+    '--effort',
+    'high',
+    '--resume',
+    'sid-1',
   ]);
-  assert.deepEqual(resumeArgs(null, 'sid-1', 'opus'), [
+  assert.deepEqual(resumeArgs(null, 'sid-1', highSetting('opus')), [
     '--no-task',
-    '--resume',
-    'sid-1',
     '--model',
     'opus',
+    '--effort',
+    'high',
+    '--resume',
+    'sid-1',
   ]);
 });
 
@@ -128,30 +132,34 @@ test('resumeArgs aggiunge la nota al titolo solo quando c\'è', () => {
   // presenza: la riga di stato taglia il comando al mezzo tenendo la coda, e un
   // `--title-note` in fondo — l'unico argomento a lunghezza libera — spinge
   // fuori `--resume <uuid>`, cioè l'unica cosa che distingue una ripresa da
-  // un'altra. Con la nota qui la coda porta sempre sessione e modello.
-  assert.deepEqual(resumeArgs('T81', 'sid-1', 'opus', 'parser'), [
+  // un'altra. Con la nota qui la coda porta sempre la sessione.
+  assert.deepEqual(resumeArgs('T81', 'sid-1', highSetting('opus'), 'parser'), [
     'T81',
     '--title-note',
     'parser',
-    '--resume',
-    'sid-1',
     '--model',
     'opus',
+    '--effort',
+    'high',
+    '--resume',
+    'sid-1',
   ]);
   // La coda dell'argv resta identica con e senza nota: è l'invariante che tiene
   // la riga di stato leggibile su un titolo di qualunque lunghezza.
   assert.deepEqual(
-    resumeArgs('T81', 'sid-1', 'opus', 'x'.repeat(200)).slice(-4),
-    resumeArgs('T81', 'sid-1', 'opus').slice(-4),
+    resumeArgs('T81', 'sid-1', highSetting('opus'), 'x'.repeat(200)).slice(-6),
+    resumeArgs('T81', 'sid-1', highSetting('opus')).slice(-6),
   );
   // Nota vuota = nessuna nota: un `--title-note ''` metterebbe nel titolo una
   // maniglia che in lista non compare.
-  assert.deepEqual(resumeArgs('T81', 'sid-1', 'opus', ''), [
+  assert.deepEqual(resumeArgs('T81', 'sid-1', highSetting('opus'), ''), [
     'T81',
-    '--resume',
-    'sid-1',
     '--model',
     'opus',
+    '--effort',
+    'high',
+    '--resume',
+    'sid-1',
   ]);
 });
 
@@ -160,15 +168,15 @@ test('resumeArgs aggiunge la nota al titolo solo quando c\'è', () => {
 // che il chiamante ha già deciso.
 test('resumeArgs porta --model con qualunque valore il chiamante scelga', () => {
   for (const m of ['fable', 'opus', 'sonnet', 'haiku'] as const) {
-    assert.ok(resumeArgs('T81', 'sid-1', m).includes('--model'));
-    assert.ok(resumeArgs('T81', 'sid-1', m).includes(m));
+    assert.ok(resumeArgs('T81', 'sid-1', highSetting(m)).includes('--model'));
+    assert.ok(resumeArgs('T81', 'sid-1', highSetting(m)).includes(m));
   }
 });
 
 test('emptyArgs porta sempre --model, anche sul valore di default', () => {
-  assert.deepEqual(emptyArgs('fable'), ['--no-task', '--model', 'fable']);
+  assert.deepEqual(emptyArgs(highSetting('fable')), ['--no-task', '--model', 'fable', '--effort', 'high']);
   for (const m of ['fable', 'opus', 'sonnet', 'haiku'] as const) {
-    assert.deepEqual(emptyArgs(m), ['--no-task', '--model', m]);
+    assert.deepEqual(emptyArgs(highSetting(m)), ['--no-task', '--model', m, '--effort', 'high']);
   }
 });
 
@@ -176,7 +184,7 @@ test('forkArgs porta insieme --resume, --session-id e --model', () => {
   // È l'unico punto in cui `--resume`/`--session-id` convivono: CC apre un id
   // NUOVO invece di riprendere a scrivere sull'origine — due writer sullo
   // stesso JSONL non esistono mai, che è l'intero punto del fork.
-  const args = forkArgs('T81', 'origine', 'nuovo', 'sonnet');
+  const args = forkArgs('T81', 'origine', 'nuovo', highSetting('sonnet'));
   assert.deepEqual(args, [
     'T81',
     '--resume',
@@ -186,12 +194,14 @@ test('forkArgs porta insieme --resume, --session-id e --model', () => {
     'nuovo',
     '--model',
     'sonnet',
+    '--effort',
+    'high',
   ]);
   assert.ok(args.includes('--resume') && args.includes('--session-id') && args.includes('--model'));
 });
 
 test('forkArgs senza task resta spot', () => {
-  assert.deepEqual(forkArgs(null, 'origine', 'nuovo', 'opus'), [
+  assert.deepEqual(forkArgs(null, 'origine', 'nuovo', highSetting('opus')), [
     '--no-task',
     '--resume',
     'origine',
@@ -200,11 +210,13 @@ test('forkArgs senza task resta spot', () => {
     'nuovo',
     '--model',
     'opus',
+    '--effort',
+    'high',
   ]);
 });
 
 test('il fork non eredita la nota dell\'origine', () => {
-  assert.ok(!forkArgs('T81', 'origine', 'nuovo', 'opus').includes('--title-note'));
+  assert.ok(!forkArgs('T81', 'origine', 'nuovo', highSetting('opus')).includes('--title-note'));
 });
 
 test('terminalArgs titola la tab quando il progetto ha un\'identità', () => {
@@ -342,7 +354,7 @@ test('titolo: task file assente → nessun titolo, non il solo prefisso', () => 
 test('titolo → deckArgs: il titolo risolto viaggia in --title-note', () => {
   withTaskFiles({ 'T150-deck-titolo-conversazione-auto.md': '# Task: x\n' }, (dir) => {
     const note = titleOf(dir, 'T150', 'run') ?? '';
-    const args = deckArgs('T150', 'sid-1', 'opus', note, 'fai');
+    const args = deckArgs('T150', 'sid-1', highSetting('opus'), note, 'fai');
     assert.ok(args.includes('--title-note'));
     assert.equal(args[args.indexOf('--title-note') + 1], '🚀 deck titolo conversazione auto');
   });
@@ -387,8 +399,8 @@ test('shellCommand ricompone eseguibile e argv come si scriverebbero in bash', (
   // È la riga che finisce nella riga di stato a ogni spawn di sessione Claude:
   // deve poter essere ricopiata in un terminale e fare la stessa cosa.
   assert.equal(
-    shellCommand('/opt/deck-run', deckArgs('T115', 'sid-1', 'sonnet', 'due parole', 'fai')),
-    "/opt/deck-run T115 --session-id sid-1 --prompt fai --model sonnet --title-note 'due parole'",
+    shellCommand('/opt/deck-run', deckArgs('T115', 'sid-1', highSetting('sonnet'), 'due parole', 'fai')),
+    "/opt/deck-run T115 --session-id sid-1 --prompt fai --model sonnet --effort high --title-note 'due parole'",
   );
   assert.equal(shellCommand('/opt/deck-run', ['--no-task']), '/opt/deck-run --no-task');
 });

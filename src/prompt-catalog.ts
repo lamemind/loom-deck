@@ -13,7 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { MODELS, type ModelKind, type PromptKind } from './spawn-catalog.js';
+import { loadActivitySettings, type ModelSetting } from './activity-models.js';
+import { SPAWN_ACTIONS, type PromptKind } from './spawn-catalog.js';
 
 /** Stessa risalita di `DECK_RUN`: src/ (dev) e dist/ (build) sono entrambi
  *  figli della package root, quindi il sibling è un livello sopra. */
@@ -24,11 +25,11 @@ export const PROMPT_CATALOG = join(
   'prompt-catalog',
 );
 
-/** Una riga del catalogo: template sempre presente, modello opzionale — una
- *  riga a due colonne resta leggibile. */
+/** What the deck knows of an action before the override of the project. */
 export interface CatalogEntry {
-  template: string;
-  model?: ModelKind;
+  /** Absent for an action without a line in the file, and for every action when the file is missing. */
+  template?: string;
+  modelSetting?: ModelSetting;
 }
 
 /**
@@ -39,12 +40,6 @@ export interface CatalogEntry {
  * qui sarebbe esattamente la copia del catalogo che questo modulo esiste per non
  * avere, e divergerebbe in silenzio. L'assenza si vede — il campo prompt resta
  * vuoto — e uno spawn senza prompt è un esito benigno.
- *
- * Il taglio è su DUE tab, non uno: il primo separa il kind, l'ultimo separa un
- * modello opzionale in coda — così una riga a due colonne (nessun secondo tab)
- * lascia il template intatto. Un valore in terza colonna che non è un
- * `ModelKind` viene scartato come se la colonna non ci fosse: il chiamante
- * cade sul proprio default.
  */
 export function loadPromptCatalog(path: string = PROMPT_CATALOG): Map<string, CatalogEntry> {
   const out = new Map<string, CatalogEntry>();
@@ -58,17 +53,29 @@ export function loadPromptCatalog(path: string = PROMPT_CATALOG): Map<string, Ca
     if (!line.trim() || line.startsWith('#')) continue;
     const tab = line.indexOf('\t');
     if (tab < 0) continue;
-    const kind = line.slice(0, tab).trim();
-    const rest = line.slice(tab + 1);
-    const lastTab = rest.lastIndexOf('\t');
-    const template = (lastTab >= 0 ? rest.slice(0, lastTab) : rest).trim();
-    const rawModel = lastTab >= 0 ? rest.slice(lastTab + 1).trim() : '';
-    const model = (MODELS as readonly string[]).includes(rawModel)
-      ? (rawModel as ModelKind)
-      : undefined;
-    out.set(kind, model ? { template, model } : { template });
+    out.set(line.slice(0, tab).trim(), { template: line.slice(tab + 1).trim() });
   }
   return out;
+}
+
+export interface SpawnCatalog {
+  entries: Map<string, CatalogEntry>;
+  /** What the declaration and the user file have of not valid. */
+  warnings: string[];
+}
+
+/** The defaults of every action, by id: its template, and the model and the effort of its activity. */
+export function loadSpawnCatalog(
+  path: string = PROMPT_CATALOG,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): SpawnCatalog {
+  const entries = loadPromptCatalog(path);
+  const { settings, warnings } = loadActivitySettings(env);
+  for (const action of SPAWN_ACTIONS) {
+    const modelSetting = settings.get(action.activity);
+    if (modelSetting) entries.set(action.id, { ...entries.get(action.id), modelSetting });
+  }
+  return { entries, warnings };
 }
 
 /** Il prompt di un kind su una task. Kind fuori catalogo (`none`, o un file
@@ -80,11 +87,4 @@ export function promptFor(
 ): string {
   const template = catalog.get(kind)?.template;
   return template ? template.replaceAll('{TASK}', taskId) : '';
-}
-
-/** Il modello di un kind, gemello di `promptFor`. Kind fuori catalogo o riga
- *  priva del campo → `undefined`: il chiamante cade sul proprio default
- *  (`MODEL_DEFAULT`), mai su un valore inventato qui. */
-export function modelFor(catalog: Map<string, CatalogEntry>, kind: PromptKind): ModelKind | undefined {
-  return catalog.get(kind)?.model;
 }

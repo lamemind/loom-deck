@@ -57,6 +57,10 @@ const runnerArgs = process.argv.slice(2).filter((arg) => arg !== '--full');
 
 const runTmp = mkdtempSync(join(tmpdir(), 'loom-deck-test-'));
 const env = { ...process.env, TMPDIR: runTmp, TEMP: runTmp, TMP: runTmp, XDG_RUNTIME_DIR: runTmp };
+// Le attività dei test, uguali a quelle di `activity-fixture.ts`: né il plugin installato né le scelte dell'utente
+// cambiano un esito.
+env.LOOM_DECK_ACTIVITIES = join(testDir, 'loom-activities.json');
+env.LOOM_DECK_USER_FILE = join(runTmp, 'loom-works-user.json');
 if (full) delete env[QUICK_SUITE_ENV];
 else env[QUICK_SUITE_ENV] = '1';
 

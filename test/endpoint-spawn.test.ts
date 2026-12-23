@@ -1,3 +1,4 @@
+import { highSetting } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -56,13 +57,13 @@ function deps(over: Partial<SpawnRequestDeps> = {}, calls: Calls = { spawned: []
     defaults: (kind, taskId) => {
       calls.defaults.push(kind);
       return {
-        model: 'sonnet',
+        modelSetting: highSetting('sonnet'),
         title: `${kind}-titolo`,
         prompt: kind === 'none' ? '' : `/loom-works:${kind} ${taskId}`,
         overridden: new Set(),
       };
     },
-    spawn: (id, model, note, prompt) => {
+    spawn: (id, { model }, note, prompt) => {
       calls.spawned.push({ id, model, note, prompt });
       return {
         sessionId: 'sid-1',
@@ -84,6 +85,7 @@ test('preflight: la terna del catalogo, e la risposta porta titolo e comando in-
     task: 'T9',
     kind: 'preflight',
     model: 'sonnet',
+    effort: 'high',
     prompt: '/loom-works:preflight T9',
     orchestrator: null,
     title: '🧵 demo · T9',
@@ -466,7 +468,7 @@ test('spawnPlanned: il sessionId della coda arriva allo spawn, e la risposta è 
   const seen: Array<string | undefined> = [];
   const r = await spawnPlanned(
     req({}),
-    { ok: true, kind: 'preflight', model: 'opus', note: 'n', prompt: 'p', orchestrator: null },
+    { ok: true, kind: 'preflight', modelSetting: highSetting('opus'), note: 'n', prompt: 'p', orchestrator: null },
     {
       spawn: (_id, _m, _n, _p, _r, sessionId) => {
         seen.push(sessionId);
@@ -539,6 +541,7 @@ test('spawn inerte (figlio senza stdout): ok e inert, senza aspettare', async ()
     task: 'T9',
     kind: 'preflight',
     model: 'sonnet',
+    effort: 'high',
     prompt: '/loom-works:preflight T9',
     orchestrator: null,
     title: null,
@@ -586,7 +589,7 @@ test(
       assert.equal(r.ok, true, JSON.stringify(r));
       if (!r.ok) return;
       assert.equal(r.title, 'cc T9 run-titolo');
-      assert.match(r.inTab!, /^LOOM_TASK=T9 claude --name 'cc T9 run-titolo' .*--model sonnet .*--session-id aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee '\/loom-works:run T9 DLV 2'$/);
+      assert.match(r.inTab!, /^LOOM_TASK=T9 claude --name 'cc T9 run-titolo' .*--model sonnet --effort high .*--session-id aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee '\/loom-works:run T9 DLV 2'$/);
     } finally {
       process.env = saved;
     }

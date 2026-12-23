@@ -25,7 +25,7 @@ import {
 // l'endpoint del deck e `loom-deck-headless`, che non montano nessuna vista.
 // Riesportato qui per chi lo importa dal modo DLV.
 export { dlvPrompt };
-import type { ModelKind } from '../spawn-catalog.js';
+import type { ModelSetting } from '../activity-models.js';
 import type { ResolvedSpawn } from '../spawn-config.js';
 
 /**
@@ -62,7 +62,7 @@ export interface DlvOpenInput {
 
 /** Lo spawn che `⏎` farebbe partire: gli stessi argomenti di `onAction`. */
 export interface DlvLaunch {
-  model: ModelKind;
+  modelSetting: ModelSetting;
   title: string;
   prompt: string;
 }
@@ -112,7 +112,7 @@ export function useDlvMode() {
    *  quindi `⏎` apre la task a mani nude come l'azione `open` dei campi. */
   function launch(): DlvLaunch | null {
     if (!action) return null;
-    return { model: action.model, title: (action.title ?? '').trim(), prompt };
+    return { modelSetting: action.modelSetting, title: (action.title ?? '').trim(), prompt };
   }
 
   /** I tasti della lista. Il chiamante gestisce prima i suoi (`tab`, `⏎`, `esc`,
@@ -134,7 +134,7 @@ export function useDlvMode() {
     cursor,
     selected,
     prompt,
-    model: action?.model ?? null,
+    model: action?.modelSetting.model ?? null,
     open,
     toggle,
     launch,

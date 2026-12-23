@@ -11,7 +11,7 @@ import { detailProject } from './detail-fixture.js';
 const DETAIL_SCENARIOS: Array<[string, string, number[], string]> = [
   // La lista DLV all'apertura: quattordici voci più larghe della riga, glifi
   // larghi nel testo e la spunta (larga 2) dei fatti nella colonna di stato.
-  ['detail DLV · apertura', 'DD\r', [80, 100, 176], '⏎ open · opus'],
+  ['detail DLV · apertura', 'DD\r', [80, 100, 176], '⏎ open · claude-opus-5-6'],
   // Due voci selezionate: la riga di stato porta il prompt col perimetro eseguibile, il
   // pezzo che il budget serve per primo.
   ['detail DLV · selezione', 'DD\r D ', [80, 176], 'run-task T1 DLV 2,4'],

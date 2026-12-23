@@ -18,9 +18,10 @@ import { resolveTasksHome } from './tasks.js';
 import { LAUNCH_SEP, launchDigitsOf } from './config.js';
 import { anchorFrame, enableMouse } from './mouse.js';
 import { sanitize } from './width.js';
-import { MODEL_SHORT_LIST, modelAlias } from './glyphs.js';
-import { MODEL_DEFAULT, MODELS } from './spawn-catalog.js';
-import { loadPromptCatalog } from './prompt-catalog.js';
+import { MODEL_SHORT_LIST } from './glyphs.js';
+import { familyIndex, firstSetting } from './activity-models.js';
+import { answeredSetting } from './sessions.js';
+import { loadSpawnCatalog } from './prompt-catalog.js';
 import { resolveSpawnId } from './spawn-config.js';
 import { type Mode } from './model.js';
 import {
@@ -79,12 +80,15 @@ function Deck({
   // gradini del default di ogni azione di spawn. Si leggono una volta per vita
   // del deck e scendono a chi risolve la terna (l'attuatore, il detail) e a chi
   // la configura (la pagina), invece di essere riletti a ogni sede di chiamata.
-  const catalog = useMemo(() => loadPromptCatalog(), []);
+  const { entries: catalog, warnings: settingWarnings } = useMemo(() => loadSpawnCatalog(), []);
+  useEffect(() => {
+    if (settingWarnings.length > 0) setNote(`⚠ ${settingWarnings.join(' · ')}`);
+  }, [settingWarnings]);
   const spawnConfig = useSpawnConfig({ cwd, setNote });
   // Il default risolto della nuda serve due volte: valore iniziale del
   // selettore e bottone sottolineato come «default». Da una sola risoluzione,
   // o il bottone marcato non sarebbe quello con cui `c` apre davvero.
-  const bareDefault = resolveSpawnId('bare', spawnConfig.overrides, catalog).model;
+  const bareDefault = resolveSpawnId('bare', spawnConfig.overrides, catalog).modelSetting;
   // Le voci launch coi loro attributi, e il saver della pagina `^L`.
   // Lette qui e non nel modello, perché la pagina le riscrive e dopo `w` la
   // riga launch deve vedere il file com'è.
@@ -94,7 +98,7 @@ function Deck({
     cwd,
     tasksPath,
     tasksDir,
-    bareModel: bareDefault,
+    bareSetting: bareDefault,
     launch: launchConfig.entries,
     setNote,
   });
@@ -157,7 +161,7 @@ function Deck({
     // `openSession` come il `⏎` della lista: una viva va davanti, solo
     // una non viva si riprende.
     onResume: (row) =>
-      actions.openSession(row.session.sessionId, modelAlias(row.session.model) ?? MODEL_DEFAULT),
+      actions.openSession(row.session.sessionId, firstSetting(answeredSetting(row.session), bareDefault)),
   });
 
   // Il gitlink dei submodule. Un sensore con lo stato in vista normale:
@@ -291,9 +295,9 @@ function Deck({
   // taglia mai (il blocco è riservato, non conteso — vedi `launchRow`).
   const bareButtons = choiceButtons(
     MODEL_SHORT_LIST,
-    MODELS.indexOf(model.bareModel),
+    familyIndex(model.bareSetting.model),
     BARE_BUTTONS_WIDTH,
-    MODELS.indexOf(bareDefault),
+    familyIndex(bareDefault.model),
   );
   // Gli indicatori ancorati a destra della riga legenda. Si compongono
   // PRIMA della legenda perché è la loro larghezza a decidere quanto ne resta:
@@ -554,7 +558,7 @@ function Deck({
           note={model.sessionNotes.get(model.selSessionObj.sessionId) ?? ''}
           live={model.live.get(model.selSessionObj.sessionId) ?? null}
           headless={model.headless.get(model.selSessionObj.sessionId) ?? null}
-          resumeModel={model.resumeModel}
+          resumeModel={model.resumeSetting.model}
         />
       ) : null}
       {note ? <Text color="green" wrap="truncate-end">{sanitize(note)}</Text> : null}

@@ -81,7 +81,7 @@ test('c senza toccare il selettore apre comunque su un modello esplicito (il def
 }, () => {
   const frame = captureRowOnly('c');
   assert.match(frame, /--no-task/, `c non ha spawnato la nuda: ${frame}`);
-  assert.match(frame, /--model opus/, `il default non è stato passato esplicitamente: ${frame}`);
+  assert.match(frame, /--model claude-opus-5-6 --effort high/, `il default non è stato passato esplicitamente: ${frame}`);
 });
 
 test('m senza una riga sessione in fuoco cicla il modello della nuda: c la spawna col valore ciclato', {
@@ -109,7 +109,7 @@ test('i due selettori non si contaminano: la nuda ciclata non muove il resume', 
   // Se i due stati fossero lo stesso, il resume partirebbe già su `sonnet`
   // invece che sul modello d'origine (`fable`).
   const frame = lastFrame(capture('mR\r', proj, env));
-  assert.match(frame, /--model fable/, `il resume ha ereditato il modello della nuda: ${frame}`);
+  assert.match(frame, /--model claude-fable-5-1 --effort high/, `il resume ha ereditato il modello della nuda: ${frame}`);
 });
 
 test('i due selettori non si contaminano: il resume ciclato non muove la nuda', { skip: SKIP }, () => {
@@ -120,7 +120,7 @@ test('i due selettori non si contaminano: il resume ciclato non muove la nuda', 
   // resume proprio su `opus`, e il test resterebbe verde anche con i due stati fusi.
   const frame = lastFrame(capture('RmmLc', proj, env));
   assert.match(frame, /--no-task/, `c non ha spawnato la nuda: ${frame}`);
-  assert.match(frame, /--model opus/, `la nuda ha ereditato il modello del resume: ${frame}`);
+  assert.match(frame, /--model claude-opus-5-6 --effort high/, `la nuda ha ereditato il modello del resume: ${frame}`);
 });
 
 test('detail: la riga azione risponde alle lettere e riscrive il prompt', { skip: SKIP }, () => {
@@ -135,7 +135,7 @@ test('detail: una cifra sulla riga azione è inerte, non finisce in un campo', {
   // fuoco su una riga a scelta non esiste un campo dove ricadere.
   const frame = captureRowOnly(`${OPEN_DETAIL}2\r`);
   assert.doesNotMatch(frame, /--title-note/, `la cifra è finita nel titolo: ${frame}`);
-  assert.match(frame, /--model opus/, `il modello è cambiato con una cifra: ${frame}`);
+  assert.match(frame, /--model claude-opus-5-6 --effort high/, `il modello è cambiato con una cifra: ${frame}`);
 });
 
 test('detail: le lettere entrano nel campo solo quando la sua riga è in fuoco', {
@@ -170,7 +170,7 @@ test('detail: tab alterna i due modi senza toccare il modello', { skip: SKIP }, 
   // nascosto. Due `tab` tornano ai campi, e `⏎` parte col modello dell'azione
   // iniziale.
   const frame = captureRowOnly(`${OPEN_DETAIL}TT\r`);
-  assert.match(frame, /--model opus/, `tab ha cambiato modello: ${frame}`);
+  assert.match(frame, /--model claude-opus-5-6 --effort high/, `tab ha cambiato modello: ${frame}`);
 });
 
 test('detail: la riga modello risponde a ←→ quando è in fuoco', { skip: SKIP }, () => {

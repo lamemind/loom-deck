@@ -52,8 +52,9 @@ import {
   DECK_RUN,
   type Spawned,
 } from './spawn.js';
-import { MODEL_DEFAULT, specializeRecap, type ModelKind, type PromptKind, type SpawnActionId } from './spawn-catalog.js';
-import { modelAlias } from './glyphs.js';
+import { firstSetting, type ModelSetting } from './activity-models.js';
+import { specializeRecap, type PromptKind, type SpawnActionId } from './spawn-catalog.js';
+import { answeredSetting } from './sessions.js';
 import { resolveSpawnId, taskHoles as taskHolesOf, type ResolvedSpawn, type SpawnOverrides } from './spawn-config.js';
 import { useTaskOps } from './task-ops.js';
 import { enterSession, focusSession } from './focus-session.js';
@@ -211,7 +212,7 @@ export function useDeckActions({
   // `--orchestrator` a `deck-run`, che esporta `LOOM_ORCHESTRATOR`.
   function spawnForTask(
     id: string,
-    modelKind: ModelKind,
+    modelSetting: ModelSetting,
     spawnNote = '',
     prompt = '',
     priority = false,
@@ -241,7 +242,7 @@ export function useDeckActions({
     // Solo il ramo acceso scrive: un `priority:false` allo spawn di ogni sessione
     // riempirebbe il sidecar di smarcature di conversazioni mai marcate.
     if (priority) appendPriority(cwd, sid, true);
-    const spawned = spawnDeck(id, cwd, sid, modelKind, note, prompt, orchestrator?.orchestrator);
+    const spawned = spawnDeck(id, cwd, sid, modelSetting, note, prompt, orchestrator?.orchestrator);
     spawned.child.on('error', () => setNote(`⚠ spawn ${id} fallito (${DECK_RUN})`));
     // Il modello resta SEMPRE visibile anche quando è il default, perché è un
     // argomento esplicito del comando: gli acceleratori della lista non
@@ -275,7 +276,7 @@ export function useDeckActions({
     // `^K` sceglie lo stesso recap del detail.
     const { epics, customLists } = model.taskRowData;
     const d = spawnDefaults(specializeRecap(kind, epics.has(task.id) || customLists.has(task.id)), taskHoles(task.id));
-    spawnForTask(task.id, d.model, d.title ?? '', d.prompt ?? '');
+    spawnForTask(task.id, d.modelSetting, d.title ?? '', d.prompt ?? '');
   }
 
   /**
@@ -303,17 +304,17 @@ export function useDeckActions({
   // ritorno: il restore scandisce la serie sull'uscita del `deck-run` che
   // questa funzione restituisce, e un focus non ha nessun figlio da aspettare.
   // Il modello lo decide il CHIAMANTE, non questa funzione: la lista
-  // principale passa il selettore della preview (`model.resumeModel`), la
+  // principale passa il selettore della preview (`model.resumeSetting`), la
   // ricerca e il restore il modello ereditato dalla sessione senza superficie
   // di scelta. I chiamanti restano la stessa azione perché è
   // lo spawn a essere identico, non la sorgente del valore.
-  function resumeSession(sessionId: string, modelKind: ModelKind): Spawned {
+  function resumeSession(sessionId: string, modelSetting: ModelSetting): Spawned {
     const bound = model.bindings.get(sessionId) ?? null;
     const spawned = spawnDeckResume(
       bound,
       tabCwdOf(sessionId),
       sessionId,
-      modelKind,
+      modelSetting,
       model.sessionNotes.get(sessionId),
     );
     spawned.child.on('error', () => setNote(`⚠ resume fallito (${DECK_RUN})`));
@@ -333,7 +334,7 @@ export function useDeckActions({
    * Il nome della nota viene dal registro (`LiveSession.name`, il titolo della
    * tab); senza nome, il prefisso del `sessionId` come nelle altre note.
    */
-  function openSession(sessionId: string, modelKind: ModelKind) {
+  function openSession(sessionId: string, modelSetting: ModelSetting) {
     if (refuse('spawn', '⏎', setNote, 'resume')) return;
     // Il resume vuole sapere se la conversazione è viva, non solo poter
     // aprire una tab: senza liveness un `⏎` su una conversazione
@@ -345,7 +346,7 @@ export function useDeckActions({
       headlessPid: (id) => model.headless.get(id)?.pid ?? null,
       nameOf: (id) => model.live.get(id)?.name || model.headless.get(id)?.name || id.slice(0, 8),
       focus: focusSession,
-      resume: (id) => resumeSession(id, modelKind),
+      resume: (id) => resumeSession(id, modelSetting),
       note: setNote,
     });
   }
@@ -359,7 +360,7 @@ export function useDeckActions({
    * l'insieme è vuoto appena una conversazione è viva, quindi qui non c'è
    * nessuna viva da portare davanti. Come la ricerca non ha una superficie di
    * scelta del modello: lo eredita dalla conversazione
-   * (`modelAlias(session.model) ?? MODEL_DEFAULT`).
+   * (`answeredSetting`).
    *
    * IN SERIE, e non tutte insieme: la tab successiva parte
    * quando il `deck-run` della precedente è uscito, così le tab si aprono
@@ -397,7 +398,7 @@ export function useDeckActions({
       }
       const s = list[i]!;
       model.holdLive([s.sessionId]);
-      const { child } = resumeSession(s.sessionId, modelAlias(s.model) ?? MODEL_DEFAULT);
+      const { child } = resumeSession(s.sessionId, firstSetting(answeredSetting(s), catalog.get('bare')?.modelSetting));
       let done = false;
       const next = () => {
         if (done) return;
@@ -430,14 +431,14 @@ export function useDeckActions({
       return;
     }
     const next = model.cycleResumeModel();
-    setNote(`m → resume: ${next}`);
+    setNote(`m → resume: ${next.model}`);
   }
 
   /** `m` col bersaglio NUDA (`c`): il selettore che governa sta sempre
    *  a schermo sulla riga launch, quindi il tasto non è mai inerte qui. */
   function cycleBareModel() {
     const next = model.cycleBareModel();
-    setNote(`m → nuda: ${next}`);
+    setNote(`m → nuda: ${next.model}`);
   }
 
   // Scrive il sidecar e ricarica subito, senza attendere il tick del poll
@@ -515,9 +516,9 @@ export function useDeckActions({
       forkOf: s.sessionId,
     });
     // Il fork è l'altra continuità che condivide la stessa riga
-    // selezionata: porta via lo stesso `model.resumeModel` del resume, non un
+    // selezionata: porta via lo stesso `model.resumeSetting` del resume, non un
     // default fisso.
-    const spawned = spawnDeckFork(bound, tabCwdOf(s.sessionId), s.sessionId, newId, model.resumeModel);
+    const spawned = spawnDeckFork(bound, tabCwdOf(s.sessionId), s.sessionId, newId, model.resumeSetting);
     spawned.child.on('error', () => setNote(`⚠ fork fallito (${DECK_RUN})`));
     noteSpawn(spawned);
   }
@@ -664,11 +665,11 @@ export function useDeckActions({
   }
 
   /** `c` — sessione claude a mani nude, senza task e senza prompt. Il
-   *  modello è quello del selettore proprio della nuda (`model.bareModel`),
+   *  modello è quello del selettore proprio della nuda (`model.bareSetting`),
    *  passato SEMPRE nell'argv anche sul default. */
   function openClaude() {
     if (refuse('spawn', 'c', setNote, 'sessione claude')) return;
-    const spawned = spawnClaudeEmpty(cwd, model.bareModel);
+    const spawned = spawnClaudeEmpty(cwd, model.bareSetting);
     spawned.child.on('error', () => setNote(`⚠ c → spawn claude fallito (${DECK_RUN})`));
     noteSpawn(spawned);
   }

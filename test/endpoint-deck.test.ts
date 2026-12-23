@@ -134,7 +134,7 @@ test('due deck su due progetti: ogni richiesta arriva al deck del proprio proget
     // Il deck vero passa dal controllo della finestra; col freno dei
     // test non chiede a compass e lo dice.
     assert.match(ra.out, /^⚠ finestra non verificata \(deck col freno LOOM_DECK_NO_SPAWN, compass non chiesto\)/m);
-    assert.match(rb.out, /^task: +T1 · preflight · haiku$/m);
+    assert.match(rb.out, /^task: +T1 · preflight · haiku high$/m);
 
     const ba = bindings(alfa).filter((b) => b.taskId);
     const bb = bindings(beta).filter((b) => b.taskId);

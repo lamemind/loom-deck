@@ -9,10 +9,9 @@ import {
   SID_CHARS,
   fmtDateTimeOr,
   fmtSize,
-  modelAlias,
 } from '../glyphs.js';
 import { ChoiceRow } from './fields.js';
-import { MODELS, type ModelKind } from '../spawn-catalog.js';
+import { familyIndex, MODEL_FAMILIES } from '../activity-models.js';
 import type { TaskDetail } from '../tasks.js';
 import type { Session } from '../sessions.js';
 import type { LiveSession } from '../live-sessions.js';
@@ -48,7 +47,7 @@ export type PreviewProps =
       /** Turno headless in corso su questo transcript; null = nessuno. */
       headless: LiveSession | null;
       /** Modello selezionato per il prossimo resume/fork di questa riga. */
-      resumeModel: ModelKind;
+      resumeModel: string;
     };
 
 /** Colonne del prefisso delle due anteprime della preview sessione (`» `, `« `,
@@ -105,7 +104,7 @@ export function SessionPreview({
   note: string;
   live: LiveSession | null;
   headless: LiveSession | null;
-  resumeModel: ModelKind;
+  resumeModel: string;
 }) {
   // Il prefisso `» `/`« ` è largo 2 e sta SULLA riga: va tolto dal budget di
   // wrap, o una riga piena esce dal box di quelle due colonne e a raccoglierla
@@ -118,11 +117,11 @@ export function SessionPreview({
   const width = previewTextWidth(columns) - PREVIEW_PREFIX_W;
   const first = s.customTitle && firstLines > 0 ? wrapLines(s.firstPrompt, width, firstLines) : [];
   const last = s.lastReply && lastLines > 0 ? wrapLines(s.lastReply, width, lastLines) : [];
-  // L'alias del modello D'ORIGINE, per la sottolineatura:
+  // La famiglia del modello D'ORIGINE, per la sottolineatura:
   // `undefined` quando l'id non mappa su nessuna famiglia nota, cioè quando
   // non c'è una provenienza vera da dichiarare.
-  const originAlias = modelAlias(s.model);
-  const originIndex = originAlias ? MODELS.indexOf(originAlias) : undefined;
+  const familyOfOrigin = familyIndex(s.model);
+  const originIndex = familyOfOrigin < 0 ? undefined : familyOfOrigin;
   // La riga del titolo si taglia QUI, con la contabilità del deck, invece di
   // lasciarla a `wrap="truncate-end"`: Ink taglia con `cli-truncate`, che sfora
   // di una colonna per emoji (invariante ③ di width.ts) e mangia il bordo del
@@ -190,8 +189,8 @@ export function SessionPreview({
           famiglia nota. */}
       <ChoiceRow
         label="modello"
-        values={MODELS}
-        index={Math.max(0, MODELS.indexOf(resumeModel))}
+        values={MODEL_FAMILIES}
+        index={familyIndex(resumeModel)}
         focused={false}
         width={previewTextWidth(columns)}
         originIndex={originIndex}

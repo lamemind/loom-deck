@@ -3,6 +3,7 @@
 // wrapper invece gira davvero, in un sottoprocesso, con un `claude` finto che
 // scrive su file l'argv e l'env ricevuti.
 
+import { ACTIVITY_ENV } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -118,7 +119,7 @@ function fakeRun(argv: string[], over: Partial<DeckRunIo> = {}, code = 0) {
   const err: string[] = [];
   const launches: Launch[] = [];
   const io: DeckRunIo = {
-    env: { LOOM_DECK_PROMPT_CATALOG: '/non/esiste', LOOM_DECK_WT_PROFILE: undefined },
+    env: { ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/non/esiste', LOOM_DECK_WT_PROFILE: undefined },
     cwd: mkdtempSync(join(tmpdir(), 'loom-deck-tl-')),
     platform: 'win32',
     nodePath: 'C:\\node\\node.exe',
@@ -148,7 +149,7 @@ test('Windows: la conversazione è una tab di wt col wrapper, e l’argv di clau
   assert.ok(!l.args.some((a) => a.includes('tutti')));
   const claudeArgs = parseTabArgv(l.env?.[TAB_ARGV_ENV]);
   assert.deepEqual(claudeArgs, [
-    '--name', 'cc T1', '--permission-mode', 'manual', '--model', 'haiku', '--session-id', SID, NASTY,
+    '--name', 'cc T1', '--permission-mode', 'manual', '--model', 'haiku', '--effort', 'high', '--session-id', SID, NASTY,
   ]);
   assert.equal(l.env?.LOOM_TASK, 'T1');
   // L'annuncio esce prima del lancio: il titolo, poi il
@@ -159,7 +160,7 @@ test('Windows: la conversazione è una tab di wt col wrapper, e l’argv di clau
 });
 
 test('Windows: --orchestrator mette LOOM_ORCHESTRATOR nell’env della tab, una ereditata sparisce', async () => {
-  const env = { LOOM_ORCHESTRATOR: 'T1', LOOM_DECK_PROMPT_CATALOG: '/non/esiste' };
+  const env = { LOOM_ORCHESTRATOR: 'T1', ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/non/esiste' };
   const withOrchestrator = await fakeRun(['T5', '--prompt-kind', 'none', '--orchestrator', 'T197'], { env });
   assert.equal(withOrchestrator.launches[0]!.env?.LOOM_ORCHESTRATOR, 'T197');
   assert.equal(withOrchestrator.launches[0]!.env?.LOOM_TASK, 'T5');
@@ -173,7 +174,7 @@ test('Windows: --orchestrator mette LOOM_ORCHESTRATOR nell’env della tab, una 
 test('Linux: --orchestrator entra nella riga in-tab, prima di claude', async () => {
   const r = await fakeRun(['T5', '--prompt-kind', 'none', '--orchestrator', 'T197'], {
     platform: 'linux',
-    env: { LOOM_DECK_PROMPT_CATALOG: '/non/esiste', LOOM_DECK_STATE_PROFILE: '' },
+    env: { ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/non/esiste', LOOM_DECK_STATE_PROFILE: '' },
   });
   const l = r.launches[0]!;
   assert.equal(l.cmd, 'ptyxis');
@@ -182,7 +183,7 @@ test('Linux: --orchestrator entra nella riga in-tab, prima di claude', async () 
 
 test('Windows: --no-task toglie LOOM_TASK ereditata, --new-window apre una finestra', async () => {
   const r = await fakeRun(['--no-task', '--new-window'], {
-    env: { LOOM_TASK: 'T9', CLAUDE_CODE_CHILD_SESSION: '1', LOOM_DECK_PROMPT_CATALOG: '/non/esiste' },
+    env: { LOOM_TASK: 'T9', CLAUDE_CODE_CHILD_SESSION: '1', ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/non/esiste' },
   });
   const l = r.launches[0]!;
   assert.deepEqual(l.args.slice(0, 3), ['-w', 'new', 'new-tab']);
@@ -198,7 +199,7 @@ test('Windows: fork con --session-id, nessun prompt', async () => {
 });
 
 test('Windows: un path col `;` ferma lo spawn prima dell’annuncio', async () => {
-  const r = await fakeRun(['T1'], { env: { LOOM_DECK_WORKDIR: 'C:\\a;b', LOOM_DECK_PROMPT_CATALOG: '/x' } });
+  const r = await fakeRun(['T1'], { env: { LOOM_DECK_WORKDIR: 'C:\\a;b', ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/x' } });
   assert.equal(r.exit, 2);
   assert.equal(r.launches.length, 0);
   assert.ok(!r.out.some((s) => s.startsWith('LOOM_DECK_INTAB')));
@@ -217,7 +218,7 @@ test('Linux: la stessa richiesta apre una tab Ptyxis con bash -lc', async () => 
 // deck, e la task arriva solo dalla riga in-tab.
 test('Linux: ptyxis parte senza variabili di sessione, la task sta nella riga in-tab', async () => {
   const env = {
-    LOOM_DECK_PROMPT_CATALOG: '/non/esiste',
+    ...ACTIVITY_ENV, LOOM_DECK_PROMPT_CATALOG: '/non/esiste',
     LOOM_DECK_STATE_PROFILE: '',
     LOOM_TASK: 'T9',
     CLAUDECODE: '1',

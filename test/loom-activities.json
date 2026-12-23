@@ -1,0 +1,13 @@
+{
+  "component": "loom-works",
+  "activities": [
+    { "id": "chat", "label": "Chat aperta dal deck senza un'azione", "model": "claude-opus-5-6", "effort": "high" },
+    { "id": "preflight", "label": "Preflight", "model": "claude-opus-5-6", "effort": "high" },
+    { "id": "run-judgment", "label": "Run che richiede giudizio, è irreversibile o viene collaudato dall'utente", "model": "claude-opus-5-6", "effort": "high" },
+    { "id": "run-code", "label": "Run di codice con test", "model": "claude-opus-5-6", "effort": "medium" },
+    { "id": "run-mechanical", "label": "Run meccanico", "model": "claude-sonnet-5-6", "effort": "medium" },
+    { "id": "recap-checkpoint", "label": "Recap, e checkpoint in una chat nuova", "model": "claude-sonnet-5-6", "effort": "medium" },
+    { "id": "orchestrator", "label": "Orchestrator", "model": "claude-opus-5-6", "effort": "medium" },
+    { "id": "create-task", "label": "Creazione di una task dal deck", "model": "claude-opus-5-6", "effort": "medium" }
+  ]
+}

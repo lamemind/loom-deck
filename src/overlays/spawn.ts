@@ -24,10 +24,8 @@ import { configFilePath } from '../config.js';
 import { cut } from '../width.js';
 import {
   EXAMPLE_HOLES,
-  MODELS,
   SPAWN_ACTIONS,
   editableFields,
-  type ModelKind,
   type SpawnAction,
   type SpawnActionId,
   type SpawnField,
@@ -39,6 +37,7 @@ import {
   type ResolvedSpawn,
 } from '../spawn-config.js';
 import type { CatalogEntry } from '../prompt-catalog.js';
+import { FALLBACK_SETTING, familyIndex, MODEL_FAMILIES, modelOfButton } from '../activity-models.js';
 import type { Mode } from '../model.js';
 
 export interface SpawnPageDeps {
@@ -83,7 +82,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
   const [fieldTitle, setFieldTitle] = useState('');
-  const [fieldModel, setFieldModel] = useState<ModelKind>(MODELS[0]!);
+  const [fieldModel, setFieldModel] = useState(FALLBACK_SETTING.model);
   const [fieldPrompt, setFieldPrompt] = useState('');
   const [cursor, setCursor] = useState<FieldsCursor>({ row: 0, caret: 0 });
 
@@ -98,7 +97,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
    *  disegnate — su `bare`, che ha il solo modello, `↑↓` non hanno dove andare e
    *  non devono finire su una riga che non si modifica. */
   const specs: FieldSpec[] = editable.map((f) =>
-    f === 'model' ? { kind: 'choice', count: MODELS.length } : { kind: 'text' },
+    f === 'model' ? { kind: 'choice', count: MODEL_FAMILIES.length } : { kind: 'text' },
   );
 
   const table: SpawnRow[] = SPAWN_ACTIONS.map((a) => ({
@@ -137,7 +136,7 @@ export function useSpawnPage(deps: SpawnPageDeps) {
     const title = raw.title ?? '';
     const prompt = raw.prompt ?? '';
     setFieldTitle(title);
-    setFieldModel(raw.model);
+    setFieldModel(raw.modelSetting.model);
     setFieldPrompt(prompt);
     // Caret in coda al primo campo editabile, come `caretAtEnd`: è la posizione
     // da cui si continua a scrivere, e l'unica che non dipende da dove stava il
@@ -157,10 +156,11 @@ export function useSpawnPage(deps: SpawnPageDeps) {
    */
   function commitFields() {
     const base = rawSpawn(action, new Map(), catalog);
-    const next: SpawnOverride = {};
+    const { effort } = (draft ?? overrides).get(action.id) ?? {};
+    const next: SpawnOverride = effort === undefined ? {} : { effort };
     for (const f of editable) {
       if (f === 'model') {
-        if (fieldModel !== base.model) next.model = fieldModel;
+        if (fieldModel !== base.modelSetting.model) next.model = fieldModel;
       } else if (f === 'title') {
         // La riduzione al confine: quello che entra nella bozza è quello
         // che comparirà nella tab, coi buchi preservati. Farla solo al
@@ -218,8 +218,8 @@ export function useSpawnPage(deps: SpawnPageDeps) {
     text: (row) => (editable[row] === 'title' ? fieldTitle : fieldPrompt),
     setText: (row, next) =>
       editable[row] === 'title' ? setFieldTitle(next) : setFieldPrompt(next),
-    choice: () => Math.max(0, MODELS.indexOf(fieldModel)),
-    setChoice: (_row, index) => setFieldModel(MODELS[index]!),
+    choice: () => familyIndex(fieldModel),
+    setChoice: (_row, index) => setFieldModel(modelOfButton(index, rawSpawn(action, draft ?? overrides, catalog).modelSetting.model)),
   };
 
   function onFieldsKey(input: string, key: Key) {

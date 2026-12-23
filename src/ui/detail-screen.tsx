@@ -3,7 +3,8 @@ import { cut, type WrappedLine } from '../width.js';
 import { sliceLine, type Occurrence } from '../text-search.js';
 import { sliceSpans, type Span, type SpanKind } from '../markdown.js';
 import { ChoiceRow, FieldText, LABEL_W } from './fields.js';
-import { MODELS, type DetailAction, type ModelKind } from '../spawn-catalog.js';
+import { familyIndex, MODEL_FAMILIES } from '../activity-models.js';
+import type { DetailAction } from '../spawn-catalog.js';
 import { DROW, PRIORITY_CHOICES } from '../overlays/sheet.js';
 import type { FieldsCursor } from '../fields.js';
 import { CARET, CARET_OFF, WARN } from '../glyphs.js';
@@ -158,7 +159,7 @@ export function DetailScreen({
   action: number;
   /** Le azioni offerte sulla task aperta (`detailActions`). */
   actions: ReadonlyArray<DetailAction>;
-  model: ModelKind;
+  model: string;
   /** Titolo con cui nascerà la conversazione (dato `note` nel sidecar). */
   spawnNote: string;
   /** Prompt iniziale, editabile: è il testo che parte davvero. */
@@ -315,8 +316,8 @@ export function DetailScreen({
           </Text>
           <ChoiceRow
             label="modello"
-            values={MODELS}
-            index={Math.max(0, MODELS.indexOf(model))}
+            values={MODEL_FAMILIES}
+            index={familyIndex(model)}
             focused={cursor.row === DROW.model}
             width={width}
           />

@@ -4,12 +4,11 @@ import { ChoiceRow, FieldText, LABEL_W } from './fields.js';
 import { CARET, CARET_OFF } from '../glyphs.js';
 import { interpolate, saneNote } from '../sane-note.js';
 import {
-  MODELS,
   SPAWN_FIELDS,
   spawnCell,
   type SpawnField,
 } from '../spawn-catalog.js';
-import type { ModelKind } from '../spawn-catalog.js';
+import { familyIndex, MODEL_FAMILIES } from '../activity-models.js';
 import type { SpawnRow } from '../overlays/spawn.js';
 import type { FieldsCursor } from '../fields.js';
 
@@ -144,7 +143,7 @@ export function SpawnScreen({
    *  indicizza: è la mappa fra `cursor.row` e le tre righe disegnate. */
   editable: readonly SpawnField[];
   fieldTitle: string;
-  fieldModel: ModelKind;
+  fieldModel: string;
   fieldPrompt: string;
   cursor: FieldsCursor;
   /** I valori finti dei buchi, per l'anteprima resa. */
@@ -197,7 +196,7 @@ export function SpawnScreen({
               <Text color="cyan">{pad(r.touched ? TOUCHED : '', MARK_W)}</Text>
               <Text bold={at === sel}>{pad(cut(r.action.label, col.func), col.func)}</Text>{' '}
               <Cell row={r} field="title" value={r.raw.title} width={col.title} />{' '}
-              <Cell row={r} field="model" value={r.raw.model} width={col.model} />{' '}
+              <Cell row={r} field="model" value={r.raw.modelSetting.model} width={col.model} />{' '}
               <Cell row={r} field="prompt" value={r.raw.prompt} width={col.prompt} />
             </Text>
           );
@@ -223,8 +222,8 @@ export function SpawnScreen({
                 <ChoiceRow
                   key={field}
                   label="modello"
-                  values={MODELS}
-                  index={Math.max(0, MODELS.indexOf(fieldModel))}
+                  values={MODEL_FAMILIES}
+                  index={familyIndex(fieldModel)}
                   focused={focused('model')}
                   width={width}
                 />

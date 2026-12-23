@@ -10,10 +10,10 @@ import { DETAIL_RUN_MODEL, DETAIL_RUN_TITLE, detailProject } from './detail-fixt
 // Sul progetto SINTETICO di `detail-fixture.ts`: il modo di apertura dipende
 // dalla task, e sul cappello vero quella condizione cambia a ogni checkpoint.
 // L'argv si legge dalla riga di stato (`NO_SPAWN`), che `cutMiddle` taglia nel
-// mezzo: la coda — prompt, modello, titolo — resta a schermo, il flag
-// `--prompt` davanti a un perimetro eseguibile lungo può cadere nel taglio.
+// mezzo: la coda — modello, effort, titolo — resta a schermo, e del prompt resta
+// la parte finale, quindi un'attesa comincia dal TaskID.
 
-const RUN_TAIL = `--model ${DETAIL_RUN_MODEL} --title-note '${DETAIL_RUN_TITLE}'`;
+const RUN_TAIL = `--model ${DETAIL_RUN_MODEL} --effort high --title-note '${DETAIL_RUN_TITLE}'`;
 
 function captureDetail(keys: string): string {
   const { proj, env } = detailProject();
@@ -26,25 +26,25 @@ test('modo DLV: ⏎ coi DLV selezionati lancia run col perimetro eseguibile, mod
   // Il cursore parte dal primo aperto (2); `↓` salta il 3, fatto, e va al 4.
   const frame = captureDetail('DD\r D \r');
   assert.ok(
-    frame.includes(`'/loom-works:run-task T1 DLV 2,4' ${RUN_TAIL}`),
+    frame.includes(`T1 DLV 2,4' ${RUN_TAIL}`),
     `perimetro eseguibile, modello o titolo diversi da run: ${frame}`,
   );
 });
 
 test('modo DLV: ↑↓ si fermano solo sui DLV aperti', { skip: SKIP }, () => {
   const frame = captureDetail('DD\rD \r');
-  assert.ok(frame.includes(`'/loom-works:run-task T1 DLV 4' ${RUN_TAIL}`), `cursore su un fatto: ${frame}`);
+  assert.ok(frame.includes(`T1 DLV 4' ${RUN_TAIL}`), `cursore su un fatto: ${frame}`);
 });
 
 test('modo DLV: ⏎ senza selezione → apre a vuoto, come l\'azione open dei campi', { skip: SKIP }, () => {
   const frame = captureDetail('DD\r\r');
-  assert.match(frame, /--prompt-kind none/, `non si è aperta a vuoto: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `non si è aperta a vuoto: ${frame}`);
   assert.ok(!frame.includes(RUN_TAIL), `modello o titolo di run su una open: ${frame}`);
 });
 
 test('modo DLV: la selezione non sopravvive alla chiusura del detail', { skip: SKIP }, () => {
   const frame = captureDetail(`DD\r ${ESC}\r\r`);
-  assert.match(frame, /--prompt-kind none/, `selezione sopravvissuta: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `selezione sopravvissuta: ${frame}`);
 });
 
 test('modo DLV: Size L senza preflight → avviso a schermo, sulla lista DLV', { skip: SKIP }, () => {
@@ -57,7 +57,7 @@ test('modo DLV: Size L senza preflight → avviso a schermo, sulla lista DLV', {
 
 test('modo DLV: Size L senza preflight → ⏎ lancia lo stesso', { skip: SKIP }, () => {
   const frame = captureDetail('DDDD\r \r');
-  assert.ok(frame.includes(`'/loom-works:run-task T3 DLV 1' ${RUN_TAIL}`), `lo spawn non è partito: ${frame}`);
+  assert.ok(frame.includes(`T3 DLV 1' ${RUN_TAIL}`), `lo spawn non è partito: ${frame}`);
 });
 
 test('modo DLV: task chiusa → lista spuntata, ⏎ apre a vuoto', { skip: SKIP }, () => {
@@ -65,12 +65,12 @@ test('modo DLV: task chiusa → lista spuntata, ⏎ apre a vuoto', { skip: SKIP 
   assert.match(list, /task chiusa · ⏎ open/, `stato spento assente: ${list}`);
   assert.doesNotMatch(list, /\[ \] \d/, `un DLV della task chiusa senza spunta: ${list}`);
   const frame = captureDetail('DDD\rT\r');
-  assert.match(frame, /--prompt-kind none/, `non si è aperta a vuoto: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `non si è aperta a vuoto: ${frame}`);
 });
 
 test('modo DLV: una task non eseguibile si apre sui campi, come prima', { skip: SKIP }, () => {
   const frame = captureDetail('DDDDD\r\r');
-  assert.match(frame, /--prompt-kind none/, `non si è aperta sui campi: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `non si è aperta sui campi: ${frame}`);
 });
 
 // T5 della fixture è una lista custom: `DDDDDD` la seleziona, `\r` apre il detail.
@@ -86,24 +86,24 @@ test('lista custom: nel detail `r` non seleziona niente, ⏎ resta su open', { s
   // `open`: una `r` che puntasse ancora all'indice di `run` nel catalogo intero
   // selezionerebbe `status`, e partirebbe un recap.
   const frame = captureDetail('DDDDDD\rr\r');
-  assert.match(frame, /--prompt-kind none/, `r ha selezionato un'azione: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `r ha selezionato un'azione: ${frame}`);
 });
 
 test('lista custom: `s` nel detail apre il recap del perimetro orchestrabile', { skip: SKIP }, () => {
   const frame = captureDetail('DDDDDD\rs\r');
-  assert.match(frame, /recap-status-epic T5/, `non è il recap della lista custom: ${frame}`);
+  assert.match(frame, /T5' --model claude-sonnet-5-6 --effort medium --title-note '📊 lista custom'/, `non è il recap della lista custom: ${frame}`);
 });
 
 // `^K` dalla lista sceglie il recap come il detail, senza aprire il task file:
 // le righe dei perimetri orchestrabili le conosce lo scan delle epiche.
 test('lista custom: ^K dalla lista apre il recap del perimetro orchestrabile', { skip: SKIP }, () => {
   const frame = captureDetail(`DDDDDD${CTRL_K}`);
-  assert.match(frame, /recap-status-epic T5/, `non è il recap della lista custom: ${frame}`);
+  assert.match(frame, /T5' --model claude-sonnet-5-6 --effort medium --title-note '📊 lista custom'/, `non è il recap della lista custom: ${frame}`);
 });
 
 test('task semplice: ^K dalla lista apre il recap della task', { skip: SKIP }, () => {
   const frame = captureDetail(`DDDDD${CTRL_K}`);
-  assert.match(frame, /recap-status-task T4/, `non è il recap della task: ${frame}`);
+  assert.match(frame, /T4' --model claude-sonnet-5-6 --effort medium --title-note '📊 senza dlv'/, `non è il recap della task: ${frame}`);
 });
 
 // `d` seleziona `direct` sui soli perimetri orchestrabili: T6 (epica, `DDDDDDD`) e T5
@@ -112,20 +112,18 @@ test('task semplice: ^K dalla lista apre il recap della task', { skip: SKIP }, (
 // aperta sui campi) la voce non c'è: `d` non seleziona niente e `⏎` resta su
 // open.
 
-test('epica: `d` nel detail apre l’orchestrator, opus, titolo 🎬', { skip: SKIP }, () => {
+test('epica: `d` nel detail apre l’orchestrator con i valori dell’attività, titolo 🎬', { skip: SKIP }, () => {
   const frame = captureDetail('DDDDDDD\rd\r');
   assert.ok(
-    frame.includes(`'/loom-works:orchestrate-perimeter T6' --model opus --title-note '🎬 epica'`),
+    frame.includes(`T6' --model claude-opus-5-6 --effort medium --title-note '🎬 epica'`),
     `non è l'orchestrator dell'epica: ${frame}`,
   );
 });
 
-test('lista custom: `d` nel detail apre l’orchestrator, opus, titolo 🎬', { skip: SKIP }, () => {
+test('lista custom: `d` nel detail apre l’orchestrator con i valori dell’attività, titolo 🎬', { skip: SKIP }, () => {
   const frame = captureDetail('DDDDDD\rd\r');
-  // La coda supera quella che `cutMiddle` lascia a 120 colonne: la testa del
-  // prompt cade nel taglio, e la misura parte dalla skill.
   assert.ok(
-    frame.includes(`orchestrate-perimeter T5' --model opus --title-note '🎬 lista custom'`),
+    frame.includes(`T5' --model claude-opus-5-6 --effort medium --title-note '🎬 lista custom'`),
     `non è l'orchestrator della lista custom: ${frame}`,
   );
 });
@@ -136,6 +134,6 @@ test('task semplice: `d` nel detail non seleziona niente, ⏎ resta su open', { 
   assert.ok(row, `riga azioni non renderizzata: ${fields}`);
   assert.ok(!row.includes('direct'), `l'orchestrator su una task semplice: ${row}`);
   const frame = captureDetail('DDDDD\rd\r');
-  assert.match(frame, /--prompt-kind none/, `d ha selezionato un'azione: ${frame}`);
+  assert.match(frame, /-kind none --model claude-opus-5-6 --effort high/, `d ha selezionato un'azione: ${frame}`);
   assert.doesNotMatch(frame, /orchestrate-perimeter/, `l'orchestrator è partito: ${frame}`);
 });

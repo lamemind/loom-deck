@@ -49,8 +49,8 @@ test('argomenti: kind, perimetro eseguibile solo con run, modello e nota', () =>
     request: { verb: 'spawn', task: 'T5', kind: 'preflight' },
     root: null,
   });
-  assert.deepEqual(parseClientArgs(['T5', 'run', '1,3-4', '--model', 'haiku', '--note', 'x', '--root', '/r']), {
-    request: { verb: 'spawn', task: 'T5', kind: 'run', scope: [1, 3, 4], scopeFromRanges: [3, 4], model: 'haiku', note: 'x' },
+  assert.deepEqual(parseClientArgs(['T5', 'run', '1,3-4', '--model', 'claude-opus-9', '--effort', 'max', '--note', 'x', '--root', '/r']), {
+    request: { verb: 'spawn', task: 'T5', kind: 'run', scope: [1, 3, 4], scopeFromRanges: [3, 4], model: 'claude-opus-9', effort: 'max', note: 'x' },
     root: '/r',
   });
   assert.deepEqual(parseClientArgs(['--help']), { help: true });
@@ -62,7 +62,8 @@ test('argomenti: kind, perimetro eseguibile solo con run, modello e nota', () =>
     ['T5', 'preflight', '1'],
     ['T5', 'run', '3-1'],
     ['T5', 'run', '1', 'extra'],
-    ['T5', 'run', '--model', 'gpt'],
+    ['T5', 'run', '--model', '-gpt'],
+    ['T5', 'run', '--effort', 'enorme'],
     ['T5', 'run', '--model'],
     ['T5', 'run', '--force'],
   ];

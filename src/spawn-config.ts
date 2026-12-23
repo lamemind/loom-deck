@@ -17,30 +17,28 @@
 // uno rotto significherebbe perderli.
 //
 // Il formato:
-//   "spawn": { "<id azione>": { "title"?: string, "model"?: alias, "prompt"?: string } }
+//   "spawn": { "<id azione>": { "title"?: string, "model"?: string, "effort"?: string, "prompt"?: string } }
 //
 // SOLO override: una chiave assente significa «il default del deck», e il blocco
 // sparisce dal file quando non resta nessun override. Vuoto ≠ assente: un
 // `"title": ""` è un override legittimo che dice «nessuna nota».
 //
 // Il blocco lo legge il SOLO deck, che risolve la terna e la passa a `deck-run`
-// sempre esplicita nell'argv (`--title-note`, `--model`, `--prompt`). `deck-run`
+// sempre esplicita nell'argv (`--title-note`, `--model`, `--effort`, `--prompt`). `deck-run`
 // non lo legge e non deve: la terna che parte è quella che il deck ha mostrato,
 // e una seconda risoluzione dall'altra parte del processo sarebbe una seconda
-// copia delle stesse regole. La cascata env → catalogo → `fable` di `deck-run`
+// copia delle stesse regole. La cascata env → attività di `deck-run`
 // resta intatta per chi lo invoca a mano.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { configFilePath } from './config.js';
-import { modelFor, type CatalogEntry } from './prompt-catalog.js';
+import { firstSetting, readSetting, type EffortLevel, type ModelSetting } from './activity-models.js';
+import type { CatalogEntry } from './prompt-catalog.js';
 import { interpolate, saneNote, saneTemplate } from './sane-note.js';
 import {
-  MODEL_DEFAULT,
   SPAWN_ACTIONS,
   SPAWN_FIELDS,
   editableFields,
-  isModelKind,
   spawnAction,
-  type ModelKind,
   type SpawnAction,
   type SpawnActionId,
   type SpawnField,
@@ -52,7 +50,9 @@ export const SPAWN_BLOCK = 'spawn';
 /** Un override di progetto: le sole celle che il progetto ha scritto. */
 export interface SpawnOverride {
   title?: string;
-  model?: ModelKind;
+  model?: string;
+  /** Written by hand or by another tool: the page of the deck keeps it, and has no field for it. */
+  effort?: EffortLevel;
   prompt?: string;
 }
 
@@ -78,8 +78,8 @@ export interface ParsedOverrides {
  *
  * Cosa cade e cosa no:
  *  - id fuori catalogo → l'intera voce, con nota (un'azione che non esiste più);
- *  - modello fuori dai quattro alias → il solo campo, con nota (arriverebbe al
- *    CLI e produrrebbe una tab con un comando che fallisce all'avvio);
+ *  - modello o effort non valido → il solo campo, con nota. Un id di modello
+ *    sconosciuto è valido (`isModelName`);
  *  - campo su una cella FISSA → il solo campo, con nota (il valore non avrebbe
  *    nessuna strada per arrivare allo spawn);
  *  - titolo → ridotto, mai scartato: quello che si legge nella pagina è quello
@@ -109,20 +109,13 @@ export function parseSpawnOverrides(raw: unknown): ParsedOverrides {
     }
     const src = value as Record<string, unknown>;
     const editable = new Set(editableFields(action));
-    const out: SpawnOverride = {};
+    const out: SpawnOverride = readSetting(src, `${SPAWN_BLOCK}.${id}`, warnings);
     for (const field of SPAWN_FIELDS) {
+      if (field === 'model') continue;
       const v = src[field];
       if (v === undefined) continue;
       if (!editable.has(field)) {
         warnings.push(`${SPAWN_BLOCK}.${id}.${field}: ${action.fixed[field]}, campo scartato`);
-        continue;
-      }
-      if (field === 'model') {
-        if (!isModelKind(v)) {
-          warnings.push(`${SPAWN_BLOCK}.${id}.model: '${String(v)}' non è un modello, campo scartato`);
-          continue;
-        }
-        out.model = v;
         continue;
       }
       if (typeof v !== 'string') {
@@ -173,7 +166,7 @@ export function loadSpawnOverrides(projectRoot: string): ParsedOverrides {
  */
 export interface ResolvedSpawn {
   title: string | null;
-  model: ModelKind;
+  modelSetting: ModelSetting;
   prompt: string | null;
   /** Le celle che vengono da un override di progetto: la pagina le marca, e la
    *  riga di stato dello spawn non ne ha bisogno (l'argv le mostra già). */
@@ -183,15 +176,9 @@ export interface ResolvedSpawn {
 /**
  * Default del deck ← override di progetto, più l'interpolazione dei buchi.
  *
- * La precedenza è a due soli livelli: i valori cablati nel
- * sorgente sono i default, l'unico livello di override è il progetto. Nessuna
- * configurazione d'utente — né sotto `~/.claude/`, né sotto `~/.config/`.
- *
- * Dentro il livello «default» ci sono però due sorgenti, e l'ordine conta: il
- * modello e il prompt cablati nella riga di catalogo vincono su quelli del
- * catalogo dati, che si consulta solo per le azioni che hanno un `kind`. È
- * l'ordine giusto perché un'azione senza `kind` non ha una riga in
- * `prompt-catalog` per costruzione, e una che ce l'ha non porta valori propri.
+ * Il titolo e il prompt hanno due livelli, il default del deck e l'override di
+ * progetto. Sotto l'override il modello e l'effort ne hanno due, il file utente e
+ * la dichiarazione del plugin, che `loadSpawnCatalog` ha già risolto.
  */
 export function resolveSpawn(
   action: SpawnAction,
@@ -210,7 +197,7 @@ export function resolveSpawn(
   const filled = raw.title === null ? null : interpolate(raw.title, holes);
   const title = filled === null ? null : saneNote(filled) || null;
 
-  return { title, model: raw.model, prompt, overridden: raw.overridden };
+  return { title, modelSetting: raw.modelSetting, prompt, overridden: raw.overridden };
 }
 
 /**
@@ -265,13 +252,9 @@ export function rawSpawn(
   catalog: Map<string, CatalogEntry>,
 ): ResolvedSpawn {
   const ov = overrides.get(action.id) ?? {};
-  const overridden = new Set<SpawnField>(Object.keys(ov) as SpawnField[]);
+  const overridden = new Set<SpawnField>(SPAWN_FIELDS.filter((field) => ov[field] !== undefined));
 
-  const model =
-    ov.model ??
-    action.model ??
-    (action.kind ? modelFor(catalog, action.kind) : undefined) ??
-    MODEL_DEFAULT;
+  const modelSetting = firstSetting(ov, catalog.get(action.id)?.modelSetting);
 
   let prompt: string | null;
   if (ov.prompt !== undefined) prompt = ov.prompt;
@@ -282,7 +265,7 @@ export function rawSpawn(
   else if (action.kind) prompt = catalog.get(action.kind)?.template ?? '';
   else prompt = null;
 
-  return { title: ov.title ?? action.title, model, prompt, overridden };
+  return { title: ov.title ?? action.title, modelSetting, prompt, overridden };
 }
 
 /**
@@ -310,6 +293,7 @@ export function serializeSpawnBlock(
     const clean: SpawnOverride = {};
     if (ov.title !== undefined) clean.title = ov.title;
     if (ov.model !== undefined) clean.model = ov.model;
+    if (ov.effort !== undefined) clean.effort = ov.effort;
     if (ov.prompt !== undefined) clean.prompt = ov.prompt;
     if (Object.keys(clean).length > 0) out[action.id] = clean;
   }

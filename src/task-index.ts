@@ -118,11 +118,10 @@ export interface SessionRecord {
    *  grezzo: vedi `sidecarTitle` in `session-meta.ts`. Stringa vuota =
    *  cancellazione, come `note`. */
   title?: string;
-  /** ALIAS del modello (`fable|opus|sonnet|haiku`), non l'id versionato
-   *  che sta sul transcript: serve a chi riprende la conversazione da fuori dal
-   *  deck e deve passare `--model` a `deck-run`, che accetta l'enum degli alias.
-   *  Un id versionato obbligherebbe il consumer a rifare la mappa
-   *  famiglia → alias. Stringa vuota = cancellazione. */
+  /** Il modello con cui la conversazione ha risposto, come sta sul transcript:
+   *  serve a chi la riprende da fuori dal deck e passa `--model` a `deck-run`. I
+   *  record di una versione precedente contengono un alias. Stringa vuota =
+   *  cancellazione. */
   model?: string;
   /** La conversazione sta nell'ultimo insieme vivo del progetto.
    *  true = entrata, false = uscita. Un insieme vivo VUOTO non scrive niente:
@@ -284,7 +283,7 @@ export interface SessionIndex {
    *  deck per sapere quali buchi riempire, non per rendere la lista — lì il
    *  titolo lo ha già dalla `Session`, che è la fonte. */
   titles: Map<string, string>;
-  /** sessionId → alias di modello scritto nel sidecar, stessa regola. */
+  /** sessionId → modello scritto nel sidecar, stessa regola. */
   models: Map<string, string>;
   /** sessionId → rango di ENTRATA nell'insieme vivo (posizione nel file
    *  dell'ultimo record `live:true`), stessa forma di `pinned`. Solo le marcate

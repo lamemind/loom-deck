@@ -14,7 +14,8 @@
 // misura sul comando in-tab.
 import { saneNote } from './sane-note.js';
 import { dropEnv, INHERITED_SESSION_ENV } from './session-env.js';
-import { MODEL_DEFAULT, MODELS, type PromptKind } from './spawn-catalog.js';
+import { firstSetting, readSetting, type ModelSetting, type PartialSetting } from './activity-models.js';
+import type { PromptKind } from './spawn-catalog.js';
 import type { CatalogEntry } from './prompt-catalog.js';
 import { shellQuote } from './spawn.js';
 import { memberOrchestrator, type TabRequest } from './tab-args.js';
@@ -26,6 +27,8 @@ export interface ComposeContext {
    *  progetto non ne ha uno o il file non si legge. */
   config: unknown;
   catalog: ReadonlyMap<string, CatalogEntry>;
+  /** What the conversation to resume or to fork answered with. */
+  resumedSetting?: PartialSetting;
   /** Il path del catalogo, per l'avviso quando manca. */
   catalogPath: string;
   platform: NodeJS.Platform;
@@ -134,24 +137,22 @@ function catalogKind(req: TabRequest): string {
 }
 
 /**
- * Il modello: `--model` > env `LOOM_DECK_MODEL` > modello del kind nel catalogo
- * > `MODEL_DEFAULT`.
+ * The model and the effort: the two flags, then the environment, then what the resumed conversation answered with, then
+ * the activity of the kind. The deck and the headless turns pass both flags, so the other levels serve who runs `deck-run`
+ * by hand and compass, which resumes a pinned conversation.
  *
- * Il deck TUI passa SEMPRE `--model` già risolto, quindi dal deck la
- * cascata si ferma al primo gradino: i tre sotto servono a chi invoca a mano.
- * Le voci restano ALIAS fino dentro `claude --model`: un id versionato cablato
- * qui diventerebbe un modello inesistente al primo cambio di generazione. Un
- * valore ignoto degrada al default con un avviso — arriverebbe al CLI, che lo
- * rifiuterebbe all'avvio.
+ * A value that is not valid would open a tab with a command that fails: it is skipped with a warning.
  */
-function modelOf(req: TabRequest, ctx: ComposeContext, warnings: string[]): string {
-  let model = req.model || ctx.env.LOOM_DECK_MODEL || '';
-  const kind = catalogKind(req);
-  if (!model && kind && kind !== 'none') model = ctx.catalog.get(kind)?.model ?? '';
-  if (!model) return MODEL_DEFAULT;
-  if ((MODELS as readonly string[]).includes(model)) return model;
-  warnings.push(`modello ignoto: '${model}' → fallback '${MODEL_DEFAULT}' (usa ${MODELS.join('|')})`);
-  return MODEL_DEFAULT;
+function settingOf(req: TabRequest, ctx: ComposeContext, warnings: string[]): ModelSetting {
+  const actionId = catalogKind(req) || 'bare';
+  return firstSetting(
+    readSetting({ model: req.model || undefined, effort: req.effort || undefined }, 'deck-run', warnings),
+    readSetting(
+      { model: ctx.env.LOOM_DECK_MODEL || undefined, effort: ctx.env.LOOM_DECK_EFFORT || undefined }, 'ambiente', warnings,
+    ),
+    ctx.resumedSetting,
+    ctx.catalog.get(actionId)?.modelSetting,
+  );
 }
 
 /**
@@ -247,12 +248,12 @@ export function composeTab(req: TabRequest, ctx: ComposeContext): TabPlan {
   const warnings: string[] = [];
   const title = twinTitle(tabTitle(req, projectLabel(ctx.config)), ctx.liveRequestedNames ?? []);
   const mode = permissionMode(ctx, warnings);
-  const model = modelOf(req, ctx, warnings);
+  const { model, effort } = settingOf(req, ctx, warnings);
   const key = stateKey(ctx, warnings);
   const prompt = promptOf(req, ctx, warnings);
   const withPrompt = prompt !== '' && !req.resumeId;
 
-  const flags: string[] = ['--permission-mode', mode, '--model', model];
+  const flags: string[] = ['--permission-mode', mode, '--model', model, '--effort', effort];
   if (req.sessionId) flags.push('--session-id', req.sessionId);
   if (req.resumeId) flags.push('--resume', req.resumeId);
   if (req.fork) flags.push('--fork-session');
@@ -272,7 +273,8 @@ export function composeTab(req: TabRequest, ctx: ComposeContext): TabPlan {
   const envPrefix = Object.entries(sessionEnv)
     .map(([k, v]) => `${k}=${shellQuote(v)} `)
     .join('');
-  const flagText = flags.map((f) => `${f} `).join('');
+  // the id of a model can have brackets, which the shell would expand
+  const flagText = flags.map((f) => `${/^[\w.:/@-]+$/.test(f) ? f : posixQuote(f)} `).join('');
   const inTab =
     `${envPrefix}claude --name ${posixQuote(title)} ${flagText}` +
     (withPrompt ? posixQuote(prompt) : '');

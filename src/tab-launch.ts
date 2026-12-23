@@ -21,7 +21,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isHelpRequest, isUsageError, parseTabArgs, USAGE } from './tab-args.js';
 import { composeTab, ptyxisArgv, ptyxisEnv } from './tab-compose.js';
-import { loadPromptCatalog, PROMPT_CATALOG } from './prompt-catalog.js';
+import { loadSpawnCatalog, PROMPT_CATALOG } from './prompt-catalog.js';
+import { transcriptSetting } from './sessions.js';
 import { configFilePath } from './config.js';
 import { liveRequestedNames, liveSessionsRoot } from './live-sessions.js';
 import { resolveGitBash } from './git-bash.js';
@@ -121,10 +122,13 @@ export async function runDeckRun(argv: readonly string[], io: DeckRunIo): Promis
   }
   const workdir = workdirOf(io);
   const catalogPath = io.env.LOOM_DECK_PROMPT_CATALOG || PROMPT_CATALOG;
+  const projectRoot = findProjectRoot(workdir);
+  const catalog = loadSpawnCatalog(catalogPath, io.env);
   const plan = composeTab(req, {
     env: io.env,
-    config: loadConfig(findProjectRoot(workdir)),
-    catalog: loadPromptCatalog(catalogPath),
+    config: loadConfig(projectRoot),
+    catalog: catalog.entries,
+    ...(req.resumeId ? { resumedSetting: transcriptSetting(projectRoot ?? workdir, req.resumeId) } : {}),
     catalogPath,
     platform: io.platform,
     // Su Windows il nome chiesto non si legge: viene dall'argv di
@@ -134,7 +138,7 @@ export async function runDeckRun(argv: readonly string[], io: DeckRunIo): Promis
     // titolo resta quello base, senza il segno del gemello.
     liveRequestedNames: io.platform === 'win32' ? [] : liveRequestedNames(liveSessionsRoot(io.env)),
   });
-  for (const w of plan.warnings) io.stderr(`${w}\n`);
+  for (const w of [...catalog.warnings, ...plan.warnings]) io.stderr(`${w}\n`);
 
   let cmd: string;
   let args: string[];

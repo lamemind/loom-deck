@@ -6,6 +6,8 @@
 // quindi due — che una voce sbagliata non porti via le altre, e che il saver
 // non tocchi niente di ciò che non è suo.
 
+import { ACTIVITY_ENV, highSetting } from './activity-fixture.js';
+import { FALLBACK_SETTING, modelLabel } from '../src/activity-models.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +23,7 @@ import {
   type SpawnOverride,
 } from '../src/spawn-config.js';
 import { spawnAction, type SpawnActionId } from '../src/spawn-catalog.js';
-import { loadPromptCatalog, type CatalogEntry } from '../src/prompt-catalog.js';
+import { loadSpawnCatalog, type CatalogEntry } from '../src/prompt-catalog.js';
 
 /** Un progetto finto col suo `.claude/loom-works.json`. */
 function project(doc: unknown | null): string {
@@ -61,14 +63,14 @@ test('una voce sbagliata cade da sola: il resto del blocco vive', () => {
     [SPAWN_BLOCK]: {
       run: { model: 'sonnet' },
       'azione-che-non-esiste': { model: 'opus' },
-      preflight: { model: 'claude-opus-5' },
+      preflight: { model: '--dangerously-skip-permissions' },
     },
   });
   assert.deepEqual(r.entries.get('run'), { model: 'sonnet' });
   assert.equal(r.entries.has('preflight'), false, 'il solo campo cade, e la voce resta vuota');
   assert.equal(r.warnings.length, 2);
   assert.match(r.warnings.join('\n'), /azione-che-non-esiste/);
-  assert.match(r.warnings.join('\n'), /claude-opus-5/);
+  assert.match(r.warnings.join('\n'), /preflight: modello non valido/);
 });
 
 test('un override su una riga uscita dal catalogo cade con l’avviso, il resto vive', () => {
@@ -208,28 +210,39 @@ test('scritto e riletto: il giro completo non perde niente', () => {
   assert.deepEqual(back.entries.get('bare'), { model: 'opus' });
 });
 
+test('effort del progetto: letto, conservato al salvataggio, e respinto quando non è un livello', () => {
+  const root = project({ id: 'p', name: 'p', [SPAWN_BLOCK]: { run: { effort: 'max' }, preflight: { effort: 'enorme' } } });
+  const loaded = loadSpawnOverrides(root);
+  assert.deepEqual([...loaded.entries], [['run', { effort: 'max' }]]);
+  assert.match(loaded.warnings.join('\n'), /spawn\.preflight: effort non valido/);
+  saveSpawnOverrides(root, loaded.entries);
+  assert.deepEqual(loadSpawnOverrides(root).entries.get('run'), { effort: 'max' });
+  assert.deepEqual(resolveSpawn(spawnAction('run')!, loaded.entries, CATALOG).modelSetting, { model: 'opus', effort: 'max' });
+});
+
 /** Un catalogo dati finto: il merge si asserisce sui gradini, non sul contenuto
  *  reale di `scripts/prompt-catalog` (che ha un test suo). */
 const CATALOG = new Map<string, CatalogEntry>([
-  ['run', { template: '/loom-works:run-task {TASK}', model: 'opus' }],
+  ['run', { template: '/loom-works:run-task {TASK}', modelSetting: highSetting('opus') }],
   ['preflight', { template: '/loom-works:preflight-task {TASK}' }],
+  ['bare', { template: '', modelSetting: highSetting('claude-opus-5-6') }],
 ]);
 
 const NONE = new Map();
 
 test('senza override: un’azione con un kind prende modello e prompt dal catalogo dati', () => {
   const r = resolveSpawn(spawnAction('run')!, NONE, CATALOG, { TASK: 'T42', slug: 'la mia task' });
-  assert.equal(r.model, 'opus');
+  assert.deepEqual(r.modelSetting, highSetting('opus'));
   assert.equal(r.prompt, '/loom-works:run-task T42');
   assert.equal(r.title, '🚀 la mia task');
 });
 
 // L'orchestrator è una riga del catalogo come le altre: il default viene dal
-// catalogo dati VERO (opus, la skill di orchestrator), e un override nel blocco
+// catalogo dati VERO e dall'attività dichiarata, e un override nel blocco
 // `spawn` di `.claude/loom-works.json` ne cambia le tre celle.
-test('orchestrator: default opus dal catalogo dati, titolo 🎬', () => {
-  const r = resolveSpawn(spawnAction('orchestrator')!, NONE, loadPromptCatalog(), { TASK: 'T6', slug: 'epica' });
-  assert.equal(r.model, 'opus');
+test('orchestrator: modello ed effort dell’attività, titolo 🎬', () => {
+  const r = resolveSpawn(spawnAction('orchestrator')!, NONE, loadSpawnCatalog(undefined, ACTIVITY_ENV).entries, { TASK: 'T6', slug: 'epica' });
+  assert.deepEqual(r.modelSetting, { model: 'claude-opus-5-6', effort: 'medium' });
   assert.equal(r.prompt, '/loom-works:orchestrate-perimeter T6');
   assert.equal(r.title, '🎬 epica');
   assert.equal(r.overridden.size, 0);
@@ -240,16 +253,16 @@ test('orchestrator: l’override di progetto cambia modello, titolo e prompt', (
     [SPAWN_BLOCK]: { orchestrator: { model: 'fable', title: 'orchestrator {slug}', prompt: '/loom-works:orchestrate-perimeter {TASK} a modo mio' } },
   });
   assert.deepEqual(parsed.warnings, []);
-  const r = resolveSpawn(spawnAction('orchestrator')!, parsed.entries, loadPromptCatalog(), { TASK: 'T6', slug: 'epica' });
-  assert.equal(r.model, 'fable');
+  const r = resolveSpawn(spawnAction('orchestrator')!, parsed.entries, loadSpawnCatalog(undefined, ACTIVITY_ENV).entries, { TASK: 'T6', slug: 'epica' });
+  assert.deepEqual(r.modelSetting, { model: 'fable', effort: 'medium' });
   assert.equal(r.title, 'orchestrator epica');
   assert.equal(r.prompt, '/loom-works:orchestrate-perimeter T6 a modo mio');
   assert.deepEqual([...r.overridden].sort(), ['model', 'prompt', 'title']);
 });
 
-test('riga di catalogo dati senza modello → si cade su MODEL_DEFAULT', () => {
+test('attività senza valori → si cade su FALLBACK_SETTING', () => {
   const r = resolveSpawn(spawnAction('preflight')!, NONE, CATALOG, { TASK: 'T42', slug: 'x' });
-  assert.equal(r.model, 'fable');
+  assert.deepEqual(r.modelSetting, FALLBACK_SETTING);
 });
 
 test('catalogo dati assente: nessun prompt inventato dal deck', () => {
@@ -257,13 +270,13 @@ test('catalogo dati assente: nessun prompt inventato dal deck', () => {
   // esiste per non avere, e divergerebbe in silenzio.
   const r = resolveSpawn(spawnAction('checkpoint')!, NONE, new Map(), { TASK: 'T1', slug: 'x' });
   assert.equal(r.prompt, '');
-  assert.equal(r.model, 'fable');
+  assert.deepEqual(r.modelSetting, FALLBACK_SETTING);
 });
 
 test('l’override vince su entrambe le sorgenti di default, cella per cella', () => {
   const ov = entries([['run', { model: 'haiku', prompt: 'fai {TASK} a modo mio' }]]);
   const r = resolveSpawn(spawnAction('run')!, ov, CATALOG, { TASK: 'T42', slug: 'la mia task' });
-  assert.equal(r.model, 'haiku');
+  assert.deepEqual(r.modelSetting, highSetting('haiku'));
   assert.equal(r.prompt, 'fai T42 a modo mio');
   // Il titolo non è stato toccato: resta il default, e la riga lo sa.
   assert.equal(r.title, '🚀 la mia task');
@@ -292,20 +305,16 @@ test('la nuda non ha un titolo da risolvere', () => {
   const r = resolveSpawn(spawnAction('bare')!, NONE, CATALOG, {});
   assert.equal(r.title, null);
   assert.equal(r.prompt, '');
-  assert.equal(r.model, 'opus');
+  assert.deepEqual(r.modelSetting, highSetting('claude-opus-5-6'));
 });
 
-test('col catalogo dati VERO le sette azioni su task restano quelle di prima', () => {
-  const real = loadPromptCatalog();
-  const model = (id: SpawnActionId) =>
-    resolveSpawn(spawnAction(id)!, NONE, real, { TASK: 'T42', slug: 'x' }).model;
-  assert.equal(model('recap'), 'opus');
-  assert.equal(model('recap-task'), 'opus');
-  assert.equal(model('recap-epic'), 'opus');
-  assert.equal(model('preflight'), 'fable');
-  assert.equal(model('run'), 'opus');
-  assert.equal(model('checkpoint'), 'opus');
-  assert.equal(model('none'), 'opus');
+test('ogni azione prende modello ed effort dalla propria attività', () => {
+  const real = loadSpawnCatalog(undefined, ACTIVITY_ENV).entries;
+  const settingOf = (id: SpawnActionId) => modelLabel(resolveSpawn(spawnAction(id)!, NONE, real).modelSetting);
+  for (const id of ['recap', 'recap-task', 'recap-epic', 'checkpoint'] as const) {
+    assert.equal(settingOf(id), 'claude-sonnet-5-6 medium', id);
+  }
+  for (const id of ['none', 'bare', 'preflight', 'run'] as const) assert.equal(settingOf(id), 'claude-opus-5-6 high', id);
   assert.equal(
     resolveSpawn(spawnAction('none')!, NONE, real, { TASK: 'T42', slug: 'x' }).prompt,
     '',

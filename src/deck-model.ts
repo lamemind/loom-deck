@@ -24,7 +24,8 @@ import {
 } from './hooks.js';
 import { aliveIds, restoreSet } from './live-marks.js';
 import { isDone } from './layout.js';
-import { TASK_EMPTY, modelAlias, relTime } from './glyphs.js';
+import { familyIndex, firstSetting, MODEL_FAMILIES, modelOfButton, type ModelSetting } from './activity-models.js';
+import { TASK_EMPTY, relTime } from './glyphs.js';
 import {
   assembleSessionList,
   firstSelectableId,
@@ -66,9 +67,8 @@ import {
 } from './view.js';
 import { loadView } from './view-store.js';
 import { termWidth } from './width.js';
-import { MODELS, MODEL_DEFAULT, type ModelKind } from './spawn-catalog.js';
 import type { TaskLive } from './live-sessions.js';
-import type { Session } from './sessions.js';
+import { answeredSetting, type Session } from './sessions.js';
 import { projectBaseName } from './project-path.js';
 
 /**
@@ -168,19 +168,19 @@ export function useDeckModel({
   cwd,
   tasksPath,
   tasksDir,
-  bareModel: bareModelDefault,
+  bareSetting: bareDefault,
   launch,
   setNote,
 }: {
   cwd: string;
   tasksPath: string;
   tasksDir: string;
-  /** Il modello con cui il selettore della sessione nuda APRE, dalla riga
+  /** Il modello e l'effort con cui il selettore della sessione nuda APRE, dalla riga
    *  `bare` del catalogo delle azioni. Vale al mount e basta: la
    *  pagina configura il valore iniziale dei selettori vivi, non li vincola, e
    *  un valore che si riallineasse a metà sessione sposterebbe il bottone sotto
    *  le dita di chi l'ha appena ciclato con `m`. */
-  bareModel: ModelKind;
+  bareSetting: ModelSetting;
   /** Le voci launch del progetto arrivano da `useLaunchConfig`
    *  (`cli.tsx`), non da una lettura qui: la pagina `^L` le riscrive, e la riga
    *  launch deve vedere subito quello che il file dice. */
@@ -242,13 +242,13 @@ export function useDeckModel({
   // cambio di riga (l'effect qui sotto, keyed su `selSessionId`), quindi
   // tornare su una riga già visitata NON ricorda la scelta fatta lì — è lo
   // stesso costo già accettato per il selettore del detail.
-  const [resumeModel, setResumeModel] = useState<ModelKind>(MODEL_DEFAULT);
+  const [resumeSetting, setResumeSetting] = useState<ModelSetting>(bareDefault);
   // Il modello con cui la sessione NUDA (`c`) apre. Stato PROPRIO,
-  // indipendente da `resumeModel`: non segue nessuna riga selezionata (`c` non
+  // indipendente da `resumeSetting`: non segue nessuna riga selezionata (`c` non
   // ha una riga, è un'azione sulla surface del cappello) e quindi non si
   // azzera mai — resta quello scelto finché non si sceglie altro, per tutta la
   // vita del deck.
-  const [bareModel, setBareModel] = useState<ModelKind>(bareModelDefault);
+  const [bareSetting, setBareSetting] = useState<ModelSetting>(bareDefault);
   // Vista corrente (filtri + sort). Vive nel modello e non nell'hook dei
   // modali che la editano: è ciò che `applyView` consuma per produrre la lista,
   // è persistita su disco e la rilegge il tasto `w`. È stato del modello che due
@@ -446,6 +446,11 @@ export function useDeckModel({
       setSelSessionId(firstSelectableId(sessionRows));
     }
   }, [sessionRows, selSessionId]);
+  /** What the selected conversation answered with. */
+  function originSetting(): ModelSetting {
+    return firstSetting(selSessionObj && answeredSetting(selSessionObj), bareDefault);
+  }
+
   // Reset del selettore modello all'evento «la riga selezionata è
   // cambiata». Il selettore del detail si azzera all'APERTURA
   // dell'overlay; questo blocco non apre e non chiude mai, quindi il suo
@@ -455,7 +460,7 @@ export function useDeckModel({
   // resetterebbe la scelta dell'utente sotto un timer invece che sotto un
   // movimento del cursore.
   useEffect(() => {
-    setResumeModel(modelAlias(selSessionObj?.model ?? '') ?? MODEL_DEFAULT);
+    setResumeSetting(originSetting());
   }, [selSessionId]);
 
   /** Selezione per INDICE nella vista, riconvertita subito in sentinella o id.
@@ -502,6 +507,12 @@ export function useDeckModel({
     else selectSessionView(cycleSessionView(sessionViewId, delta));
   }
 
+  /** The setting of the button after the selected one; `modelInUse` keeps its version when its button comes back. */
+  function nextButton(setting: ModelSetting, modelInUse: string): ModelSetting {
+    const buttonIndex = (familyIndex(setting.model) + 1) % MODEL_FAMILIES.length;
+    return { ...setting, model: modelOfButton(buttonIndex, modelInUse) };
+  }
+
   /** `m` scorre il selettore modello della riga sessione selezionata al
    *  valore SUCCESSIVO del catalogo (ciclico), gemella di `cycleView` ma su un
    *  asse diverso: qui non c'è una vista da cambiare, solo un valore da far
@@ -509,9 +520,9 @@ export function useDeckModel({
    *  `actions.ts`, come per `f`/`p`: qui c'è solo la meccanica dello stato.
    *  Ritorna il valore NUOVO: il chiamante lo scrive nella nota di
    *  conferma prima che il render con lo stato aggiornato arrivi. */
-  function cycleResumeModel(): ModelKind {
-    const next = MODELS[(MODELS.indexOf(resumeModel) + 1) % MODELS.length]!;
-    setResumeModel(next);
+  function cycleResumeModel(): ModelSetting {
+    const next = nextButton(resumeSetting, originSetting().model);
+    setResumeSetting(next);
     return next;
   }
 
@@ -519,9 +530,9 @@ export function useDeckModel({
    *  `m` ci finisce quando il focus non è su una riga sessione vera. Nessun
    *  guard qui: il bersaglio non è mai inerte — il selettore
    *  che governa è sempre a schermo sulla riga launch. */
-  function cycleBareModel(): ModelKind {
-    const next = MODELS[(MODELS.indexOf(bareModel) + 1) % MODELS.length]!;
-    setBareModel(next);
+  function cycleBareModel(): ModelSetting {
+    const next = nextButton(bareSetting, bareDefault.model);
+    setBareSetting(next);
     return next;
   }
 
@@ -615,9 +626,9 @@ export function useDeckModel({
     sessionCounts,
     selSessionObj,
     sessionCols,
-    resumeModel,
+    resumeSetting,
     cycleResumeModel,
-    bareModel,
+    bareSetting,
     cycleBareModel,
     selectTaskRow,
     moveTaskSel,

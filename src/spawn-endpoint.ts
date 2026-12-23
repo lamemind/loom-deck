@@ -17,7 +17,8 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, posix } from 'node:path';
 import { loadProjectId } from './config.js';
 import { comparablePath, projectBaseName } from './project-path.js';
-import { isModelKind, type ModelKind, type PromptKind } from './spawn-catalog.js';
+import { EFFORT_LEVELS, isEffortLevel, isModelName, type EffortLevel } from './activity-models.js';
+import type { PromptKind } from './spawn-catalog.js';
 import { PROMPT_KINDS } from './tab-args.js';
 
 /** La versione minima del deck che ascolta: la nomina il client quando non
@@ -147,9 +148,10 @@ export interface SpawnRequest {
   scope?: number[];
   /** The numbers of `scope` that only a range contains: the deck skips the ones that the task does not have. */
   scopeFromRanges?: number[];
-  /** Assente = il modello che il deck userebbe col tasto (catalogo ← override
-   *  di progetto). */
-  model?: ModelKind;
+  /** Assente = il modello che il deck userebbe col tasto (attività ← override
+   *  di progetto). Vale anche per `effort`. */
+  model?: string;
+  effort?: EffortLevel;
   /** La nota del titolo. Assente = il template di titolo dell'azione. */
   note?: string;
   /** L'id del perimetro orchestrabile dell'orchestrator che chiede lo spawn (`T<numero>`): diventa
@@ -217,7 +219,9 @@ export type SpawnReply =
       sessionId: string;
       task: string;
       kind: PromptKind;
-      model: ModelKind;
+      model: string;
+      /** Absent from a deck of an older version, which does not pass it. */
+      effort?: EffortLevel;
       /** Il prompt iniziale come parte, vuoto se l'azione non ne ha. */
       prompt: string;
       /** Titolo della tab e comando che gira nella tab, come li annuncia
@@ -257,7 +261,8 @@ export interface QueuedSpawn {
   sessionId: string;
   task: string;
   kind: PromptKind;
-  model: ModelKind;
+  model: string;
+  effort?: EffortLevel;
   prompt: string;
   /** L'orchestrator impostato come `LOOM_ORCHESTRATOR`, `null` se nessuno. */
   orchestrator: string | null;
@@ -397,8 +402,14 @@ function spawnFields(r: Record<string, unknown>): SpawnRequest | { error: string
     }
   }
   if (r.model !== undefined) {
-    if (!isModelKind(r.model)) return { error: `modello ignoto: ${JSON.stringify(r.model)}` };
+    if (!isModelName(r.model)) return { error: `modello non valido: ${JSON.stringify(r.model)}` };
     req.model = r.model;
+  }
+  if (r.effort !== undefined) {
+    if (!isEffortLevel(r.effort)) {
+      return { error: `effort non valido: ${JSON.stringify(r.effort)} (usa ${EFFORT_LEVELS.join('|')})` };
+    }
+    req.effort = r.effort;
   }
   if (r.note !== undefined) {
     if (typeof r.note !== 'string' || r.note.length > NOTE_MAX || /[\r\n]/.test(r.note)) {

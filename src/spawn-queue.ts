@@ -518,7 +518,7 @@ function queuedReply(item: Item, reason: string): SpawnReply {
       sessionId: item.sessionId,
       task: req.task,
       kind: plan.kind,
-      model: plan.model,
+      ...plan.modelSetting,
       prompt: plan.prompt,
       orchestrator: plan.orchestrator?.orchestrator ?? null,
       expiresAt: new Date(item.expiresAtMs).toISOString(),

@@ -23,13 +23,13 @@ import {
   type TurnReply,
 } from './headless.js';
 import { headlessIds, readState, type HeadlessState, type Outcome } from './headless-state.js';
-import { isModelKind, MODELS, type ModelKind } from './spawn-catalog.js';
+import { EFFORT_LEVELS, isEffortLevel, isModelName, modelLabel, type PartialSetting } from './activity-models.js';
 import { parseClientArgs } from './spawn-client.js';
 import { normalizeSession, requestKinds } from './spawn-endpoint.js';
 import { findProjectRoot } from './tab-launch.js';
 
-export const HEADLESS_USAGE = `uso: loom-deck-headless open <TaskID> <kind> [perimetro eseguibile] [--model <alias>] [--note <testo>] [--context <testo | ->] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
-     loom-deck-headless reply <sessionId> <messaggio… | -> [--model <alias>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
+export const HEADLESS_USAGE = `uso: loom-deck-headless open <TaskID> <kind> [perimetro eseguibile] [--model <modello>] [--effort <livello>] [--note <testo>] [--context <testo | ->] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
+     loom-deck-headless reply <sessionId> <messaggio… | -> [--model <modello>] [--effort <livello>] [--orchestrator <id del perimetro orchestrabile> [--orchestrator-root <dir>]] [--root <dir>]
      loom-deck-headless status <sessionId> [--wait <secondi>] [--json] [--root <dir>]
 
 Un turno di conversazione su una task SENZA tab: un processo claude -p staccato,
@@ -37,7 +37,7 @@ che finisce da solo a turno chiuso. open e reply tornano subito; l'esito lo dice
 status. Nessuna tab, nessun cambio di finestra o di focus.
 
   open     apre la conversazione con un'azione del catalogo del deck, con titolo,
-           modello e binding del tasto del deck (override di progetto compresi)
+           modello, effort e binding del tasto del deck (override di progetto compresi)
              <kind>       ${requestKinds('headless').filter((k) => k !== 'none').join(' | ')}
              [perimetro eseguibile]
                           solo con run: DLV come in run-task, 1,3-5
@@ -54,8 +54,10 @@ status. Nessuna tab, nessun cambio di finestra o di focus.
              --json      lo stato e l'esito come JSON
 
   sessionId   intero, o prefisso di almeno 8 caratteri
-  --model     ${MODELS.join(' | ')} (open: assente = il modello dell'azione;
-              reply: assente = quello con cui la conversazione ha risposto)
+  --model     un id completo, per esempio claude-opus-5-6, o un alias
+  --effort    ${EFFORT_LEVELS.join(' | ')}
+              (assenti: open usa i valori dell'azione, reply quelli con cui la
+              conversazione ha risposto)
   --orchestrator
               l'orchestrator che apre o risponde, con l'id del suo perimetro orchestrabile
               (T<numero>, epica o lista custom): il turno nasce con LOOM_ORCHESTRATOR.
@@ -97,7 +99,7 @@ export interface HeadlessClientIo {
   pollMs?: number;
 }
 
-type Common = { root: string | null; model?: ModelKind; orchestrator?: string; orchestratorRoot?: string };
+type Common = { root: string | null; chosenSetting: PartialSetting; orchestrator?: string; orchestratorRoot?: string };
 type Parsed =
   | { help: true }
   | { usage: string[] }
@@ -107,7 +109,7 @@ type Parsed =
 
 /** Le opzioni di `parseClientArgs` che prendono un valore: il valore passa
  *  intatto anche quando è a sua volta una parola come `--context`. */
-const CLIENT_VALUE_OPTIONS = new Set(['--model', '--note', '--orchestrator', '--root']);
+const CLIENT_VALUE_OPTIONS = new Set(['--model', '--effort', '--note', '--orchestrator', '--root']);
 
 /**
  * L'argv di `open`: `--context` qui, il resto a `parseClientArgs`.
@@ -149,7 +151,7 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
 
   const positional: string[] = [];
   let root: string | null = null;
-  let model: ModelKind | undefined;
+  const chosenSetting: PartialSetting = {};
   let orchestrator: string | undefined;
   let orchestratorRoot: string | undefined;
   let wait = 0;
@@ -161,7 +163,7 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
       positional.push(...rest.slice(i + 1));
       break;
     }
-    if (a === '--root' || a === '--model' || a === '--orchestrator' || a === '--orchestrator-root' || (cmd === 'status' && a === '--wait')) {
+    if (a === '--root' || a === '--model' || a === '--effort' || a === '--orchestrator' || a === '--orchestrator-root' || (cmd === 'status' && a === '--wait')) {
       const v = rest[i + 1];
       if (v === undefined) return { usage: [`${a} senza valore`] };
       i++;
@@ -175,8 +177,12 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
         orchestratorRoot = resolve(v);
       } else if (a === '--model') {
         if (cmd !== 'reply') return { usage: ['--model vale con open e reply'] };
-        if (!isModelKind(v)) return { usage: [`modello ignoto: '${v}' (usa ${MODELS.join('|')})`] };
-        model = v;
+        if (!isModelName(v)) return { usage: [`modello non valido: '${v}'`] };
+        chosenSetting.model = v;
+      } else if (a === '--effort') {
+        if (cmd !== 'reply') return { usage: ['--effort vale con open e reply'] };
+        if (!isEffortLevel(v)) return { usage: [`effort non valido: '${v}' (usa ${EFFORT_LEVELS.join('|')})`] };
+        chosenSetting.effort = v;
       } else {
         if (!/^\d+$/.test(v) || Number(v) > WAIT_MAX_S) return { usage: [`--wait: secondi interi fra 0 e ${WAIT_MAX_S}`] };
         wait = Number(v);
@@ -206,7 +212,7 @@ export function parseHeadlessArgs(argv: readonly string[]): Parsed {
     session,
     words,
     root,
-    model,
+    chosenSetting,
     ...(orchestrator ? { orchestrator } : {}),
     ...(orchestratorRoot ? { orchestratorRoot } : {}),
   };
@@ -243,7 +249,7 @@ export async function runHeadlessClient(argv: readonly string[], io: HeadlessCli
     const message = p.words.length === 1 && p.words[0] === '-' ? await io.readStdin() : p.words.join(' ');
     return reportStart(
       io,
-      await replyHeadless(p.session, message, root, io.headless, p.model, p.orchestrator, p.orchestratorRoot),
+      await replyHeadless(p.session, message, root, io.headless, p.chosenSetting, p.orchestrator, p.orchestratorRoot),
       'reply',
     );
   }
@@ -291,7 +297,7 @@ function reportStart(io: HeadlessClientIo, r: TurnReply, verb: 'open' | 'reply')
     [
       `✔ turno headless avviato (${verb === 'open' ? 'apertura' : `risposta, turno ${st.turn}`}) — nessuna tab`,
       `sessionId: ${st.sessionId}`,
-      `task:      ${st.task ?? '(nessuna)'} · ${st.kind} · ${st.model} · ${st.permissionMode}`,
+      `task:      ${st.task ?? '(nessuna)'} · ${st.kind} · ${modelLabel(st)} · ${st.permissionMode}`,
       `titolo:    ${st.title}`,
       ...(st.orchestrator ? [`orchestrator:     ${st.orchestrator} (LOOM_ORCHESTRATOR)`] : []),
       `pid:       ${st.pid}`,
@@ -308,7 +314,7 @@ function seconds(ms: number): string {
 export function statusText(st: HeadlessState, o: Outcome, now: Date): string {
   const lines = [
     `sessionId: ${st.sessionId}`,
-    `task:      ${st.task ?? '(nessuna)'} · ${st.kind} · ${st.model}`,
+    `task:      ${st.task ?? '(nessuna)'} · ${st.kind} · ${modelLabel(st)}`,
     `turno:     ${st.turn} · avviato ${st.startedAt} · pid ${st.pid ?? '-'}`,
   ];
   if (o.cls === 'in corso') {

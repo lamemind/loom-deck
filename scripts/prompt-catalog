@@ -1,10 +1,9 @@
 # Catalogo dei prompt iniziali di una sessione Claude aperta dal deck.
 #
-# Formato a righe: <kind><TAB><template><TAB><modello>, con `{TASK}`
-# interpolato col TaskID. Righe vuote e righe che iniziano con `#` sono
-# commenti. Il modello è OPZIONALE: una riga a due colonne resta leggibile e
-# chi la consulta cade sul proprio default (`MODEL_DEFAULT`/`fable`) — il campo
-# esiste per i kind bound a una skill, non per ogni riga del file.
+# Formato a righe: <kind><TAB><template>, con `{TASK}` interpolato col TaskID.
+# Righe vuote e righe che iniziano con `#` sono commenti. Il modello e l'effort di
+# un kind non sono qui: li dichiara il plugin loom-works, nel file
+# `loom-activities.json`.
 #
 # Perché un file dati e non un `case` dentro deck-run: due lati hanno bisogno
 # dello stesso testo — deck-run per comporre il comando in-tab, il deck TUI per
@@ -25,26 +24,21 @@
 # chiamante. I loro default vivono in `src/spawn-catalog.ts`.
 #
 # `none` non compare: nessun prompt non è un template vuoto, è l'assenza della
-# voce. Chi chiede un kind fuori da questo file riceve un prompt vuoto e nessun
-# modello (fallback sul default del chiamante).
+# voce. Chi chiede un kind fuori da questo file riceve un prompt vuoto.
 #
-# La colonna modello: opus su ogni kind, tranne il preflight che resta su
-# fable. Cambiare una parola qui cambia il costo di OGNI sessione aperta su
-# quel kind, da ogni superficie del deck — non è una preferenza di questo
-# progetto, è il default di famiglia.
 # `recap` è il kind di chi non sa se la task è un perimetro orchestrabile:
 # `deck-run` senza --prompt-kind e una richiesta di spawn senza task file. Apre
 # il recap della task, che su un'epica o una lista custom rimanda al recap
 # dell'epica. Il deck sceglie `recap-task` o `recap-epic` ovunque conosce il
 # Size: nel detail, negli acceleratori della lista e nell'endpoint.
-recap	/loom-works:recap-status-task {TASK}	opus
-recap-task	/loom-works:recap-status-task {TASK}	opus
-recap-epic	/loom-works:recap-status-epic {TASK}	opus
-preflight	/loom-works:preflight-task {TASK}	fable
-run	/loom-works:run-task {TASK}	opus
-checkpoint	/loom-works:checkpoint-task {TASK}	opus
+recap	/loom-works:recap-status-task {TASK}
+recap-task	/loom-works:recap-status-task {TASK}
+recap-epic	/loom-works:recap-status-epic {TASK}
+preflight	/loom-works:preflight-task {TASK}
+run	/loom-works:run-task {TASK}
+checkpoint	/loom-works:checkpoint-task {TASK}
 # `orchestrator` apre l'orchestrator di un perimetro orchestrabile, epica o lista
 # custom. Il deck la offre solo sul detail di un perimetro orchestrabile; il turno
 # headless la rifiuta, e l'endpoint l'accetta solo per il successore di un
 # passaggio di consegne (planSpawnRequest, src/endpoint-spawn.ts).
-orchestrator	/loom-works:orchestrate-perimeter {TASK}	opus
+orchestrator	/loom-works:orchestrate-perimeter {TASK}

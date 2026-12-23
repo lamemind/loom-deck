@@ -101,8 +101,8 @@ test('richiesta valida: verbo, task, kind e i campi opzionali', () => {
     kind: 'preflight',
   });
   assert.deepEqual(
-    parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', scope: [4, 2, 2], model: 'haiku', note: 'n' })),
-    { verb: 'spawn', task: 'T7', kind: 'run', scope: [2, 4], model: 'haiku', note: 'n' },
+    parseSpawnRequest(JSON.stringify({ verb: 'spawn', task: 'T7', kind: 'run', scope: [4, 2, 2], model: 'claude-opus-9', effort: 'max', note: 'n' })),
+    { verb: 'spawn', task: 'T7', kind: 'run', scope: [2, 4], model: 'claude-opus-9', effort: 'max', note: 'n' },
   );
 });
 
@@ -148,7 +148,8 @@ test('richieste rifiutate nella forma, col motivo', () => {
     [{ verb: 'spawn', task: 'T1', kind: 'preflight', scope: [1] }, /solo con kind run/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', scope: [] }, /perimetro eseguibile non valido/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', scope: [0] }, /perimetro eseguibile non valido/],
-    [{ verb: 'spawn', task: 'T1', kind: 'run', model: 'gpt' }, /modello ignoto/],
+    [{ verb: 'spawn', task: 'T1', kind: 'run', model: '-gpt' }, /modello non valido/],
+    [{ verb: 'spawn', task: 'T1', kind: 'run', effort: 'enorme' }, /effort non valido/],
     [{ verb: 'spawn', task: 'T1', kind: 'run', note: 'a\nb' }, /nota non valida/],
     // L'orchestrator è un id di task, la sua sessione un sessionId intero.
     [{ verb: 'spawn', task: 'T1', kind: 'run', orchestrator: 'epica' }, /orchestrator non valida/],

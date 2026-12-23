@@ -9,7 +9,9 @@ import { join } from 'node:path';
 import { hatTaskList } from './hat-fixture.js';
 import { CANC, CTRL_L, CTRL_S, ESC, SKIP } from './pty-harness.js';
 import { LIST_FRAME, capture, configProject, lastFrame } from './modes-kit.js';
-import { MODELS, MODEL_DEFAULT, spawnAction } from '../src/spawn-catalog.js';
+import { familyIndex, loadActivitySettings, MODEL_FAMILIES } from '../src/activity-models.js';
+import { spawnAction } from '../src/spawn-catalog.js';
+import { ACTIVITY_ENV } from './activity-fixture.js';
 
 // Il gate di larghezza (`frame-width-pages.test.ts`) misura che la tabella non sfondi
 // il frame ed è cieco al comportamento; qui si verifica il CICLO: l'area si
@@ -39,8 +41,8 @@ test('pagina azioni: il modello scelto finisce nel file di progetto', { skip: SK
   const proj = configProject();
   const frame = capture(`${CTRL_S}\rDR\rw`, proj);
   const doc = JSON.parse(readFileSync(join(proj, '.claude', 'loom-works.json'), 'utf8'));
-  const base = spawnAction('none')?.model ?? MODEL_DEFAULT;
-  const next = MODELS[(MODELS.indexOf(base) + 1) % MODELS.length];
+  const { model } = loadActivitySettings(ACTIVITY_ENV).settings.get(spawnAction('none')!.activity)!;
+  const next = MODEL_FAMILIES[(familyIndex(model) + 1) % MODEL_FAMILIES.length];
   assert.deepEqual(doc.spawn, { none: { model: next } }, `frame: ${frame}`);
   // Il resto del file non è stato toccato: il saver è read-modify-write.
   assert.equal(doc.id, 'prova');

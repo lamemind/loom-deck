@@ -16,7 +16,7 @@
 //
 // Nessun import da ink/react: il chiamante è un hook, questo modulo no.
 
-import { modelAlias } from './glyphs.js';
+import { isModelName } from './activity-models.js';
 import { stripProjectCore, stripTaskId } from './session-list.js';
 import { NO_TITLE, type Session } from './sessions.js';
 import { NO_SPAWN } from './spawn.js';
@@ -94,8 +94,7 @@ export interface SidecarGap {
  *    nessun valore da cui derivare;
  *  - un titolo derivato VUOTO — è un'assenza, e appenderlo scriverebbe la
  *    cancellazione di un campo che nessuno ha chiesto di cancellare;
- *  - un modello non riconducibile a un alias (`''` o fuori famiglia) — chi
- *    riprende cadrà sulla propria cascata, che è meglio di un alias inventato.
+ *  - un modello assente (`''`) — chi riprende cadrà sulla propria cascata.
  *
  * La CONVERGENZA è l'invariante da tenere: il confronto avviene fra il valore
  * derivato e il valore letto dal sidecar senza riscritture in mezzo (nessuna
@@ -126,8 +125,8 @@ export function sidecarGaps(input: SidecarGapInput): SidecarGap[] {
     const title = sidecarTitle(session, core, bindings.get(sessionId) ?? null);
     if (title && titles.get(sessionId) !== title) gap.title = title;
 
-    const model = modelAlias(session.model);
-    if (model && models.get(sessionId) !== model) gap.model = model;
+    const { model } = session;
+    if (isModelName(model) && models.get(sessionId) !== model) gap.model = model;
 
     if (gap.title !== undefined || gap.model !== undefined) out.push(gap);
   }

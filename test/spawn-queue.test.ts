@@ -4,6 +4,7 @@
 // Anche lo shell: `screenLocked` risponde ciò che il test dichiara e
 // conta le domande, `awaitCompass` registra le attese dello sblocco come
 // `awaitFocus`. Il blocco dello schermo si collauda senza bloccarlo.
+import { highSetting } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CompassReply } from '../src/focus-session.js';
@@ -30,7 +31,7 @@ interface CompassWait {
 const PLAN: OkPlan = {
   ok: true,
   kind: 'preflight',
-  model: 'opus',
+  modelSetting: highSetting('opus'),
   note: 'preflight-titolo',
   prompt: '/loom-works:preflight-task T9',
   orchestrator: null,
@@ -87,7 +88,7 @@ function harness(
           sessionId,
           task: r.task,
           kind: plan.kind,
-          model: plan.model,
+          ...plan.modelSetting,
           prompt: plan.prompt,
           title: 't',
           inTab: 'c',
@@ -117,6 +118,7 @@ test('messa in coda: risposta col sessionId e la scadenza, attesa su compass, ne
     task: 'T9',
     kind: 'preflight',
     model: 'opus',
+    effort: 'high',
     prompt: '/loom-works:preflight-task T9',
     orchestrator: null,
     expiresAt: new Date(T0 + QUEUE_TTL_MS).toISOString(),

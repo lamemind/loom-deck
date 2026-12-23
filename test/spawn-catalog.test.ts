@@ -5,6 +5,8 @@
 // destinazione. Sono i guasti che si scoprono usando il deck, non lanciando i
 // test, ed è per questo che stanno qui.
 
+import { ACTIVITY_ENV } from './activity-fixture.js';
+import { loadActivitySettings } from '../src/activity-models.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -12,11 +14,9 @@ import {
   DETAIL_ACTIONS,
   actionHotkeys,
   detailActions,
-  MODELS,
   SPAWN_ACTIONS,
   SPAWN_FIELDS,
   editableFields,
-  isModelKind,
   isSpawnActionId,
   spawnAction,
   spawnCell,
@@ -117,12 +117,10 @@ test('i buchi usati nei template sono tutti dichiarati', () => {
   }
 });
 
-test('un modello cablato è uno dei quattro alias', () => {
-  for (const a of SPAWN_ACTIONS) {
-    if (a.model !== null) {
-      assert.ok(isModelKind(a.model), `${a.id}: modello '${a.model}' fuori da MODELS`);
-    }
-  }
+test('ogni azione nomina un’attività dichiarata', () => {
+  const { settings, warnings } = loadActivitySettings(ACTIVITY_ENV);
+  assert.deepEqual(warnings, []);
+  for (const a of SPAWN_ACTIONS) assert.ok(settings.has(a.activity), `${a.id}: attività '${a.activity}' non dichiarata`);
 });
 
 test('nessun apice singolo nei prompt cablati', () => {
@@ -187,13 +185,6 @@ test('una cella col valore dichiara da dove viene', () => {
     placeholder: false,
   });
   assert.equal(spawnCell(run, 'model', 'haiku', true).origin, 'override');
-});
-
-test('MODELS e MODEL_DEFAULT restano gli alias del CLI, mai id versionati', () => {
-  // Un id versionato cablato qui diventerebbe falso al primo cambio di
-  // generazione, e fallirebbe come modello inesistente invece che come
-  // configurazione da aggiornare.
-  for (const m of MODELS) assert.ok(!m.includes('-'), `alias sospetto: ${m}`);
 });
 
 test('detailActions: sulla lista custom il run non c è, l ordine delle altre resta', () => {

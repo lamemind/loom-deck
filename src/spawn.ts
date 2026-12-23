@@ -8,7 +8,7 @@ import type { LaunchEntry } from './config.js';
 // I cataloghi (kind, modelli, azioni) stanno in `spawn-catalog.ts`, che
 // è DATO PURO e non importa questo file: la dipendenza va in un verso solo.
 // Qui restano i soli effetti verso l'esterno — comporre un argv e lanciarlo.
-import { MODEL_DEFAULT, type ModelKind } from './spawn-catalog.js';
+import { loadActivitySettings, firstSetting, type ModelSetting } from './activity-models.js';
 import { isAvailable } from './platform.js';
 import { claudeLauncher } from './claude-cmd.js';
 import { claudeEnv, gitBash } from './git-bash.js';
@@ -183,9 +183,6 @@ export function onInTabCommand(child: ChildProcess, cb: (cmd: string) => void): 
 // Spawn detached: il deck spawna ma NON contiene la sessione (la possiede
 // ptyxis-agent). unref → ritorna subito, la TUI resta viva.
 // sessionId pinnato → il binding sidecar è deterministico allo spawn.
-// Il modello ha un default: i percorsi che non passano dal selettore del
-// detail non devono nominarlo per forza, e l'unico valore sensato per loro è
-// quello che il selettore stesso mostra all'apertura.
 // `spawnNote` è la nota data alla NASCITA della conversazione, dal campo
 // sempre attivo del detail — che nasce PRE-RIEMPITO col template di
 // titolo dell'azione, reso sulla task aperta. Ne discende che un campo svuotato
@@ -213,16 +210,18 @@ export function onInTabCommand(child: ChildProcess, cb: (cmd: string) => void): 
 //
 // `orchestrator` è l'id del perimetro orchestrabile dell'orchestrator che ha chiesto lo spawn: `deck-run`
 // lo esporta come `LOOM_ORCHESTRATOR`. Assente su ogni spawn da tasto.
+export const settingArgs = ({ model, effort }: ModelSetting): string[] => ['--model', model, '--effort', effort];
+
 export function deckArgs(
   id: string,
   sessionId: string,
-  model: ModelKind = MODEL_DEFAULT,
+  modelSetting: ModelSetting,
   spawnNote?: string,
   prompt = '',
   orchestrator?: string,
 ): string[] {
   const promptArgs = prompt ? ['--prompt', prompt] : ['--prompt-kind', 'none'];
-  const args = [id, '--session-id', sessionId, ...promptArgs, '--model', model];
+  const args = [id, '--session-id', sessionId, ...promptArgs, ...settingArgs(modelSetting)];
   if (spawnNote) args.push('--title-note', spawnNote);
   if (orchestrator) args.push('--orchestrator', orchestrator);
   return args;
@@ -232,12 +231,12 @@ export function spawnDeck(
   id: string,
   cwd: string,
   sessionId: string,
-  model: ModelKind = MODEL_DEFAULT,
+  modelSetting: ModelSetting,
   spawnNote?: string,
   prompt = '',
   orchestrator?: string,
 ): Spawned {
-  return launchDeckRun(deckArgs(id, sessionId, model, spawnNote, prompt, orchestrator), cwd);
+  return launchDeckRun(deckArgs(id, sessionId, modelSetting, spawnNote, prompt, orchestrator), cwd);
 }
 
 // Resume di una sessione esistente come nuova tab Ptyxis. Scoped (taskId
@@ -256,14 +255,10 @@ export function spawnDeck(
 // file da conoscere. Il titolo si congela qui — `claude --name` lo setta una
 // volta sola, quindi una nota cambiata DOPO non ri-titola la tab già aperta.
 //
-// Il modello viaggia SEMPRE, come in `deckArgs`: senza `--model`
-// `deck-run` risolve il proprio default (`MODEL_DEFAULT`) e lo passa comunque
-// al CLI, quindi una conversazione haiku ripresa senza il flag ripartirebbe sul
-// default. Qui però non c'è un default da cablare: chi
-// chiama ha già risolto il valore — il modello della conversazione d'origine,
-// o quello scelto al suo posto — e lo passa come argomento obbligatorio.
-// La NOTA sta PRIMA di `--resume`, non in coda, ed è l'unico argomento di questa
-// forma che non segue l'ordine di lettura. La ragione è la riga di stato: il
+// Il modello e l'effort viaggiano SEMPRE, come in `deckArgs`: chi chiama ha già
+// risolto i valori, quelli della conversazione d'origine o quelli scelti al loro
+// posto.
+// La NOTA, il modello e l'effort stanno PRIMA di `--resume`, non in coda. La ragione è la riga di stato: il
 // comando ci arriva tagliato al mezzo (`noteCommand`, che tiene un terzo di
 // testa e due terzi di coda), e `--title-note` è l'unico argomento a lunghezza
 // LIBERA — porta il titolo della conversazione, che l'utente scrive come vuole.
@@ -271,8 +266,7 @@ export function spawnDeck(
 // `--resume <uuid>`, cioè l'unica cosa che distingue una ripresa da un'altra: su
 // una conversazione dal titolo lungo la riga di stato finiva per dire quale
 // modello e quale titolo, mai quale conversazione. Spostata qui, la coda porta
-// sempre `--resume <uuid> --model <alias>` — sessanta colonne su un budget di
-// settantasei, indipendenti dal titolo. `deck-run` legge i flag in qualunque
+// sempre `--resume <uuid>`, indipendente dal titolo. `deck-run` legge i flag in qualunque
 // ordine (un solo posizionale, il TaskID), quindi lo spostamento non cambia
 // niente per chi esegue.
 //
@@ -283,13 +277,13 @@ export function spawnDeck(
 export function resumeArgs(
   taskId: string | null,
   sessionId: string,
-  model: ModelKind,
+  modelSetting: ModelSetting,
   note?: string,
   orchestrator?: string,
 ): string[] {
   const args = taskId ? [taskId] : ['--no-task'];
   if (note) args.push('--title-note', note);
-  args.push('--resume', sessionId, '--model', model);
+  args.push(...settingArgs(modelSetting), '--resume', sessionId);
   if (orchestrator) args.push('--orchestrator', orchestrator);
   return args;
 }
@@ -298,10 +292,10 @@ export function spawnDeckResume(
   taskId: string | null,
   cwd: string,
   sessionId: string,
-  model: ModelKind,
+  modelSetting: ModelSetting,
   note?: string,
 ): Spawned {
-  return launchDeckRun(resumeArgs(taskId, sessionId, model, note), cwd);
+  return launchDeckRun(resumeArgs(taskId, sessionId, modelSetting, note), cwd);
 }
 
 // FORK: `deck-run <task|--no-task> --resume <origine> --fork --session-id
@@ -324,7 +318,7 @@ export function forkArgs(
   taskId: string | null,
   originId: string,
   newId: string,
-  model: ModelKind,
+  modelSetting: ModelSetting,
 ): string[] {
   return [
     ...(taskId ? [taskId] : ['--no-task']),
@@ -333,8 +327,7 @@ export function forkArgs(
     '--fork',
     '--session-id',
     newId,
-    '--model',
-    model,
+    ...settingArgs(modelSetting),
   ];
 }
 
@@ -343,9 +336,9 @@ export function spawnDeckFork(
   cwd: string,
   originId: string,
   newId: string,
-  model: ModelKind,
+  modelSetting: ModelSetting,
 ): Spawned {
-  return launchDeckRun(forkArgs(taskId, originId, newId, model), cwd);
+  return launchDeckRun(forkArgs(taskId, originId, newId, modelSetting), cwd);
 }
 
 // Sessione Claude NUDA: nessuna task, nessun prompt iniziale, nessun
@@ -360,12 +353,12 @@ export function spawnDeckFork(
 // risolverebbe da sé.
 // Estratta come i suoi fratelli (`deckArgs`/`resumeArgs`/`forkArgs`): tutti i
 // costruttori di argv con un test proprio lo sono.
-export function emptyArgs(model: ModelKind): string[] {
-  return ['--no-task', '--model', model];
+export function emptyArgs(modelSetting: ModelSetting): string[] {
+  return ['--no-task', ...settingArgs(modelSetting)];
 }
 
-export function spawnClaudeEmpty(cwd: string, model: ModelKind): Spawned {
-  return launchDeckRun(emptyArgs(model), cwd);
+export function spawnClaudeEmpty(cwd: string, modelSetting: ModelSetting): Spawned {
+  return launchDeckRun(emptyArgs(modelSetting), cwd);
 }
 
 // Voce `launch` custom del file config, eseguita con cwd = project root.
@@ -568,7 +561,8 @@ export function spawnCreateTask(
   sessionId: string,
   onResult: (ok: boolean) => void,
 ) {
-  return spawnSkill(`/loom-works:create-task yolo ${text}`, cwd, sessionId, (ok) => onResult(ok));
+  const modelSetting = firstSetting(loadActivitySettings().settings.get('create-task'));
+  return spawnSkill(`/loom-works:create-task yolo ${text}`, cwd, sessionId, (ok) => onResult(ok), settingArgs(modelSetting));
 }
 
 // Binario della notifica desktop. L'override esiste per il collaudo del ramo

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadPromptCatalog, modelFor, promptFor, PROMPT_CATALOG } from '../src/prompt-catalog.js';
+import { loadPromptCatalog, promptFor, PROMPT_CATALOG } from '../src/prompt-catalog.js';
 import { DETAIL_ACTIONS, SPAWN_ACTIONS } from '../src/spawn-catalog.js';
 
 test('il catalogo esiste dove il deck lo risolve', () => {
@@ -72,44 +72,8 @@ test('{TASK} si interpola ovunque compaia, non solo la prima volta', () => {
   assert.equal(promptFor(loadPromptCatalog(f), 'run', 'T9'), 'T9 poi ancora T9');
 });
 
-test('modelFor: riga a tre colonne restituisce il modello, a due colonne niente', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'catalog-'));
-  const f = join(dir, 'cat');
-  writeFileSync(f, ['run\t/loom-works:run-task {TASK}\tsonnet', 'preflight\tfai {TASK}'].join('\n'));
-  const c = loadPromptCatalog(f);
-  assert.equal(modelFor(c, 'run'), 'sonnet');
-  assert.equal(modelFor(c, 'preflight'), undefined);
-  // Il template non deve portarsi dietro il tab del modello (il parser
-  // taglia sull'ULTIMO tab, non sul primo).
-  assert.equal(promptFor(c, 'run', 'T9'), '/loom-works:run-task T9');
-});
-
-test('modelFor: un modello fuori enum è come se la colonna non ci fosse', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'catalog-'));
-  const f = join(dir, 'cat');
-  writeFileSync(f, 'run\tfai {TASK}\tclaude-opus-5\n');
-  assert.equal(modelFor(loadPromptCatalog(f), 'run'), undefined);
-});
-
-test('modelFor: kind fuori catalogo → niente', () => {
-  const c = loadPromptCatalog('/non/esiste/affatto');
-  assert.equal(modelFor(c, 'run'), undefined);
-});
-
-// I valori: opus ovunque, tranne il preflight che resta su fable. Un
-// cambio qui è un cambio di comportamento per ogni sessione che spawna quel
-// kind, non solo per questo test — se questa asserzione deve muoversi, muove
-// con essa la riga del catalogo.
-test('catalogo reale: opus su ogni kind, fable sul solo preflight', () => {
+test('catalogo reale: il prompt dell’orchestrator', () => {
   const catalog = loadPromptCatalog();
-  assert.equal(modelFor(catalog, 'recap'), 'opus');
-  assert.equal(modelFor(catalog, 'recap-task'), 'opus');
-  assert.equal(modelFor(catalog, 'recap-epic'), 'opus');
-  assert.equal(modelFor(catalog, 'preflight'), 'fable');
-  assert.equal(modelFor(catalog, 'run'), 'opus');
-  assert.equal(modelFor(catalog, 'checkpoint'), 'opus');
-  // L'orchestrator segue un perimetro orchestrabile per ore e ne decide i passi: opus.
-  assert.equal(modelFor(catalog, 'orchestrator'), 'opus');
   assert.equal(promptFor(catalog, 'orchestrator', 'T42'), '/loom-works:orchestrate-perimeter T42');
 });
 

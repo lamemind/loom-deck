@@ -1,3 +1,4 @@
+import { ACTIVITY_ENV } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
@@ -97,6 +98,7 @@ interface Launch {
 /** L'ambiente di chi lancia: un orchestrator dentro una tab del progetto. */
 const ORCHESTRATOR_ENV: Record<string, string> = {
   PATH: '/usr/bin',
+  ...ACTIVITY_ENV,
   PTYXIS_PROFILE: 'demo',
   LOOM_TASK: 'T1',
   PROJECT_ROOT: '/altrove',
@@ -195,7 +197,7 @@ test('open: binding, nota e modello nel sidecar PRIMA del processo; argv e stato
   assert.deepEqual(a.slice(0, 5), ['-p', '--output-format', 'json', '--permission-prompts', 'none']);
   assert.equal(a[a.indexOf('--session-id') + 1], SID);
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'auto');
-  assert.equal(a[a.indexOf('--model') + 1], 'fable', 'il modello di catalogo di preflight');
+  assert.deepEqual(settingIn(a), ['claude-opus-5-6', 'high'], 'i valori dell’attività preflight');
   assert.match(a[a.indexOf('--name') + 1]!, /^🧪 demo · T9 📐 demo task$/);
   assert.deepEqual(a.slice(-2), ['--', '/loom-works:preflight-task T9']);
   assert.equal(a.indexOf('--resume'), -1);
@@ -250,13 +252,21 @@ test('open --orchestrator: un orchestrator che non è un perimetro orchestrabile
   assert.throws(() => readFileSync(taskIndexPath(root)));
 });
 
-test('open: override di progetto sul modello, perimetro eseguibile del run in coda al prompt', async () => {
-  const root = project({ spawn: { run: { model: 'haiku' } } });
+test('open: --model ed --effort della richiesta vincono sull’override, e un id sconosciuto passa com’è', async () => {
+  const root = project({ spawn: { run: { model: 'haiku', effort: 'low' } } });
+  const io = fakeIo();
+  assert.ok((await openHeadless(req('T9', 'run', { model: 'claude-opus-9', effort: 'max' }), root, io)).ok);
+  assert.deepEqual(settingIn(io.launches[0]!.args), ['claude-opus-9', 'max']);
+});
+
+test('open: override di progetto su modello ed effort, perimetro eseguibile del run in coda al prompt', async () => {
+  const root = project({ spawn: { run: { model: 'haiku', effort: 'low' }, preflight: { effort: 'enorme' } } });
   const io = fakeIo();
   const r = await openHeadless(req('T9', 'run', { scope: [2] }), root, io);
   assert.ok(r.ok, JSON.stringify(r));
   const a = io.launches[0]!.args;
-  assert.equal(a[a.indexOf('--model') + 1], 'haiku');
+  assert.deepEqual(settingIn(a), ['haiku', 'low']);
+  assert.match(r.warnings.join('\n'), /spawn\.preflight: effort non valido/);
   assert.equal(a.at(-1), '/loom-works:run-task T9 DLV 2');
 });
 
@@ -347,12 +357,14 @@ test('open: un claude che non parte è un rifiuto, e lo stato lo dice', async ()
   assert.equal(turnOutcome(root, st, io).cls, 'errore');
 });
 
+const settingIn = (args: string[]) => ['--model', '--effort'].map((name) => args[args.indexOf(name) + 1]);
+
 function transcript(root: string, sid: string, model = 'claude-sonnet-5-5') {
   const dir = join(HOME, '.claude', 'projects', projectDirName(root));
   mkdirSync(dir, { recursive: true });
   const lines = [
     { type: 'user', sessionId: sid, cwd: root, message: { role: 'user', content: 'ciao' }, timestamp: '2026-11-17T09:00:00Z' },
-    { type: 'assistant', sessionId: sid, cwd: root, message: { role: 'assistant', model, content: [{ type: 'text', text: 'D1?' }] }, timestamp: '2026-11-17T09:00:05Z' },
+    { type: 'assistant', sessionId: sid, cwd: root, effort: 'xhigh', message: { role: 'assistant', model, content: [{ type: 'text', text: 'D1?' }] }, timestamp: '2026-11-17T09:00:05Z' },
   ];
   writeFileSync(join(dir, `${sid}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
 }
@@ -367,7 +379,7 @@ test('reply: --resume sulla conversazione, task e nota dal sidecar, modello dal 
   const a = io.launches[1]!.args;
   assert.equal(a[a.indexOf('--resume') + 1], SID);
   assert.equal(a.indexOf('--session-id'), -1);
-  assert.equal(a[a.indexOf('--model') + 1], 'sonnet', 'il modello con cui la conversazione ha risposto');
+  assert.deepEqual(settingIn(a), ['claude-sonnet-5-5', 'xhigh'], 'la versione e l’effort con cui la conversazione ha risposto');
   assert.match(a[a.indexOf('--name') + 1]!, /^🧪 demo · T9 📐 demo task$/);
   assert.deepEqual(a.slice(-2), ['--', 'D1: A']);
   assert.equal(io.launches[1]!.opts.env.LOOM_TASK, 'T9');
@@ -543,10 +555,10 @@ test('reply: --model vince sul transcript', async () => {
   const root = project();
   const io = fakeIo();
   transcript(root, SID);
-  const r = await replyHeadless(SID, 'vai', root, io, 'haiku');
+  const r = await replyHeadless(SID, 'vai', root, io, { model: 'haiku' });
   assert.ok(r.ok);
   const a = io.launches[0]!.args;
-  assert.equal(a[a.indexOf('--model') + 1], 'haiku');
+  assert.deepEqual(settingIn(a), ['haiku', 'xhigh'], 'l’effort resta quello del transcript');
   assert.equal(io.launches[0]!.opts.env.LOOM_TASK, undefined, 'senza binding nessuna task');
   assert.equal(readState(root, SID)!.kind, 'reply');
 });
@@ -685,7 +697,7 @@ test('argomenti: sottocomandi, sessione, --wait, -- nel messaggio', () => {
     session: '0a1b2c3d',
     words: ['--non', 'è', 'un', 'flag'],
     root: null,
-    model: undefined,
+    chosenSetting: {},
   });
   for (const bad of [
     ['boh'],
@@ -694,7 +706,8 @@ test('argomenti: sottocomandi, sessione, --wait, -- nel messaggio', () => {
     ['status', '0a1b2c3d', '--wait', '9999'],
     ['status', '0a1b2c3d', 'extra'],
     ['reply', '0a1b2c3d'],
-    ['reply', '0a1b2c3d', '--model', 'gpt', 'x'],
+    ['reply', '0a1b2c3d', '--model', '-gpt', 'x'],
+    ['reply', '0a1b2c3d', '--effort', 'enorme', 'x'],
     ['reply', '0a1b2c3d', '--boh', 'x'],
     // L'orchestrator è un id di task, e vale solo dove parte un turno.
     ['reply', '0a1b2c3d', 'x', '--orchestrator', 'epica'],
@@ -708,7 +721,7 @@ test('argomenti: sottocomandi, sessione, --wait, -- nel messaggio', () => {
     session: '0a1b2c3d',
     words: ['D1:', 'A'],
     root: null,
-    model: undefined,
+    chosenSetting: {},
     orchestrator: 'T10',
   });
 });

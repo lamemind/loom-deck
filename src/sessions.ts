@@ -1,3 +1,4 @@
+import { isEffortLevel, isModelName, type PartialSetting } from './activity-models.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -85,6 +86,8 @@ export interface Session {
    *  storia e non un campo — e la domanda che si fa guardando la lista è «con
    *  cosa sta girando adesso». */
   model: string;
+  /** The effort of the last answer; '' when the transcript does not say it, as before Claude Code recorded it. */
+  effort: string;
   /** Corpi cercabili, TRATTENUTI dal parse invece di essere buttati.
    *
    *  Vivono dentro la Session, quindi dentro la cache mtime-keyed già esistente:
@@ -299,6 +302,7 @@ export function parseTranscript(
   let lastAssistantText = '';
   let lastAssistantTs = 0;
   let model = '';
+  let effort = '';
   let turns = 0;
   const bodies: MessageBody[] = [];
   let recordIdx = -1;
@@ -355,7 +359,10 @@ export function parseTranscript(
       // tool_use porta comunque il modello, e va contato. Nessun costo di I/O:
       // la riga è già parsata per turni, primo prompt e ultima risposta.
       const m = extractModel(d.message);
-      if (m) model = m;
+      if (m) {
+        model = m;
+        effort = typeof d.effort === 'string' ? d.effort : '';
+      }
     }
   }
 
@@ -390,6 +397,7 @@ export function parseTranscript(
     // di `width.ts` il giorno che lo store scrive qualcos'altro. Non tocca
     // `modelShort`: il match è sui token di famiglia, tutti ASCII.
     model: sanitize(model),
+    effort: sanitize(effort),
     bodies,
   };
 }
@@ -451,23 +459,24 @@ export function transcriptIds(projectRoot: string, prefix = ''): string[] {
   return [...ids].sort();
 }
 
-/**
- * L'id VERSIONATO del modello con cui la conversazione ha risposto per
- * ultimo, dal suo transcript; `''` se il transcript non c'è o non ne nomina
- * uno. È il valore da cui il deck ricava il modello di una ripresa (via
- * `modelAlias`), letto dalla stessa `parseTranscript`.
- */
-export function transcriptModel(projectRoot: string, sessionId: string): string {
+/** The model and the effort with which a conversation answered: a value that its transcript does not have is absent. */
+export function answeredSetting({ model, effort }: Pick<Session, 'model' | 'effort'>): PartialSetting {
+  return { ...(isModelName(model) ? { model } : {}), ...(isEffortLevel(effort) ? { effort } : {}) };
+}
+
+/** The same, from the transcript of a conversation of the project; empty when it has no transcript. */
+export function transcriptSetting(projectRoot: string, sessionId: string): PartialSetting {
   for (const dir of transcriptDirs(projectRoot)) {
     const path = join(dir, `${sessionId}.jsonl`);
     try {
       const st = statSync(path);
-      return parseTranscript(readFileSync(path, 'utf8'), path, st.mtimeMs, st.size)?.model ?? '';
+      const session = parseTranscript(readFileSync(path, 'utf8'), path, st.mtimeMs, st.size);
+      return session === null ? {} : answeredSetting(session);
     } catch {
       continue;
     }
   }
-  return '';
+  return {};
 }
 
 // Discovery read-only delle sessioni del SOLO progetto corrente: legge le

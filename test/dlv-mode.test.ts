@@ -1,3 +1,4 @@
+import { highSetting } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dlvPrompt, stepOpen, toggleIn } from '../src/overlays/dlv-mode.js';
@@ -40,7 +41,7 @@ test('spazio mette e toglie la selezione', () => {
 });
 
 const CATALOG = new Map<string, CatalogEntry>([
-  ['run', { template: '/loom-works:run-task {TASK}', model: 'opus' }],
+  ['run', { template: '/loom-works:run-task {TASK}', modelSetting: highSetting('opus') }],
 ]);
 const HOLES = { TASK: 'T189', slug: 'deck dlv selezionabili detail' };
 

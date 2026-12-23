@@ -3,6 +3,7 @@
 // su Linux gira in `bash -lc` — sugli stessi ingressi. Lo shim vero lo misura
 // `deck-run.test.ts`, su Linux.
 
+import { highSetting } from './activity-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,9 +16,10 @@ import { unixOnly } from './platform-gates.js';
 const SID = '11111111-2222-3333-4444-555555555555';
 
 const CATALOG = new Map<string, CatalogEntry>([
-  ['recap', { template: '/loom-works:recap-status-task {TASK}', model: 'opus' }],
-  ['preflight', { template: '/loom-works:preflight-task {TASK}', model: 'fable' }],
-  ['run', { template: '/loom-works:run-task {TASK}', model: 'opus' }],
+  ['recap', { template: '/loom-works:recap-status-task {TASK}', modelSetting: highSetting('opus') }],
+  ['preflight', { template: '/loom-works:preflight-task {TASK}', modelSetting: highSetting('fable') }],
+  ['run', { template: '/loom-works:run-task {TASK}', modelSetting: highSetting('opus') }],
+  ['bare', { template: '', modelSetting: { model: 'claude-opus-5-6', effort: 'low' } }],
 ]);
 
 function ctx(over: Partial<ComposeContext> = {}): ComposeContext {
@@ -168,32 +170,44 @@ test('prompt: kind dal catalogo, letterale, none, nuda muta, ENTER_PROMPT', () =
   assert.equal(last(['T5', '--prompt-kind', 'run']), '/loom-works:run-task T5');
   assert.equal(last(['T5']), '/loom-works:recap-status-task T5');
   assert.equal(last(['T5', '--prompt', 'testo mio']), 'testo mio');
-  // Senza prompt l'ultimo argomento è il modello: `none` non ha riga di catalogo.
-  assert.equal(last(['T5', '--prompt-kind', 'none']), 'fable');
-  assert.equal(last(['--no-task']), 'fable');
+  // Senza prompt l'ultimo argomento è l'effort: qui `none` non ha una riga, e vale il ripiego.
+  assert.equal(last(['T5', '--prompt-kind', 'none']), 'medium');
+  assert.equal(last(['--no-task']), 'low');
   assert.equal(last(['T5', '--prompt-kind', 'run'], { env: { LOOM_DECK_ENTER_PROMPT: 'x {TASK} {TASK}' } }), 'x T5 T5');
   assert.equal(last(['T5', '--prompt', 'mio'], { env: { LOOM_DECK_ENTER_PROMPT: 'x' } }), 'mio');
 });
 
 test('catalogo senza la voce: nessun prompt, e lo dice', () => {
   const p = composeTab(req(['T5', '--prompt-kind', 'checkpoint']), ctx());
-  assert.equal(p.claudeArgs.at(-1), 'fable');
+  assert.equal(p.claudeArgs.at(-1), 'medium');
   assert.deepEqual(p.warnings, ["catalogo prompt non leggibile ('/cat'): sessione senza prompt iniziale"]);
 });
 
-test('modello: --model > LOOM_DECK_MODEL > catalogo > default, ignoto → default con avviso', () => {
-  const model = (argv: string[], env = {}) => {
-    const a = composeTab(req(argv), ctx({ env })).claudeArgs;
-    return a[a.indexOf('--model') + 1];
+test('modello ed effort: flag > ambiente > conversazione ripresa > attività, ognuno per conto suo', () => {
+  const setting = (argv: string[], env = {}, resumedSetting = {}) => {
+    const a = composeTab(req(argv), ctx({ env, resumedSetting })).claudeArgs;
+    return [a[a.indexOf('--model') + 1], a[a.indexOf('--effort') + 1]];
   };
-  assert.equal(model(['T1', '--model', 'haiku'], { LOOM_DECK_MODEL: 'sonnet' }), 'haiku');
-  assert.equal(model(['T1', '--prompt-kind', 'run'], { LOOM_DECK_MODEL: 'sonnet' }), 'sonnet');
-  assert.equal(model(['T1', '--prompt-kind', 'run']), 'opus');
-  assert.equal(model(['T1', '--prompt-kind', 'preflight']), 'fable');
-  assert.equal(model(['--no-task']), 'fable');
-  const bogus = composeTab(req(['T1', '--model', 'bogus']), ctx());
-  assert.ok(bogus.claudeArgs.includes('fable'));
-  assert.match(bogus.warnings[0]!, /^modello ignoto: 'bogus'/);
+  const env = { LOOM_DECK_MODEL: 'sonnet', LOOM_DECK_EFFORT: 'max' };
+  const resumed = { model: 'claude-opus-5-5', effort: 'xhigh' };
+  assert.deepEqual(setting(['T1', '--model', 'haiku'], env, resumed), ['haiku', 'max']);
+  assert.deepEqual(setting(['T1', '--effort', 'low'], env, resumed), ['sonnet', 'low']);
+  assert.deepEqual(setting(['T1', '--resume', SID], {}, resumed), ['claude-opus-5-5', 'xhigh']);
+  assert.deepEqual(setting(['T1', '--prompt-kind', 'preflight']), ['fable', 'high']);
+  assert.deepEqual(setting(['--no-task']), ['claude-opus-5-6', 'low']);
+});
+
+test('modello sconosciuto passato com’è, valore non valido scartato con avviso', () => {
+  const unknown = composeTab(req(['T1', '--model', 'claude-opus-9']), ctx());
+  assert.ok(unknown.claudeArgs.includes('claude-opus-9'));
+  assert.deepEqual(unknown.warnings, []);
+  const bogus = composeTab(req(['T1', '--model', '-x', '--effort', 'enorme']), ctx());
+  assert.deepEqual(bogus.claudeArgs.slice(4, 8), ['--model', 'opus', '--effort', 'high']);
+  assert.deepEqual(bogus.warnings.map((w) => w.split(',')[0]), ['deck-run: modello non valido', 'deck-run: effort non valido']);
+});
+
+test('riga in-tab: un id con le parentesi quadre viaggia fra apici, perché la shell le espanderebbe', () => {
+  assert.match(composeTab(req(['T1', '--model', 'claude-opus-5-6[1m]']), ctx()).inTab, /--model 'claude-opus-5-6\[1m\]' --effort high /);
 });
 
 test('permission mode: env > file > manual, ignoto → manual con avviso', () => {
@@ -212,11 +226,11 @@ test('Linux: la riga in-tab nella grafia storica, spazio finale senza prompt', (
   const p = composeTab(req(['T56', '--session-id', SID, '--prompt-kind', 'run']), ctx());
   assert.equal(
     p.inTab,
-    `LOOM_TASK=T56 claude --name 'cc T56' --permission-mode manual --model opus --session-id ${SID} '/loom-works:run-task T56'`,
+    `LOOM_TASK=T56 claude --name 'cc T56' --permission-mode manual --model opus --effort high --session-id ${SID} '/loom-works:run-task T56'`,
   );
   assert.equal(
     composeTab(req(['T56', '--resume', SID]), ctx()).inTab,
-    `LOOM_TASK=T56 claude --name 'cc T56' --permission-mode manual --model opus --resume ${SID} `,
+    `LOOM_TASK=T56 claude --name 'cc T56' --permission-mode manual --model opus --effort high --resume ${SID} `,
   );
 });
 

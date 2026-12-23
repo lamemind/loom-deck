@@ -3,7 +3,7 @@
 import { sanitize } from './width.js';
 // Il catalogo dei modelli è DATO PURO (`spawn-catalog.ts`) e non importa
 // nessuno: la fase vista può leggerlo senza ciclo.
-import { MODELS, type ModelKind } from './spawn-catalog.js';
+import { MODEL_FAMILIES } from './activity-models.js';
 
 // Glifi LETTERALI del JSX. I dati passano dai loader, che sanificano al
 // confine; questi no — quindi passano da `sanitize` una volta qui, così nessun
@@ -51,12 +51,12 @@ export const MODEL_EMPTY = TASK_EMPTY;
  *  nel blocco preview. */
 export const MODEL_UNKNOWN = '?';
 
-/** Le short di `MODEL_SHORT` nell'ordine POSIZIONALE di `MODELS`, non
+/** Le short di `MODEL_SHORT` nell'ordine POSIZIONALE di `MODEL_FAMILIES`, non
  *  quello di inserimento dell'oggetto sopra: il blocco selettore della nuda
  *  sulla riga launch cicla su questo elenco, e `index`/`originIndex` restano
- *  indici in `MODELS` — derivarlo da lì invece di scriverlo a mano evita una
+ *  indici in `MODEL_FAMILIES` — derivarlo da lì invece di scriverlo a mano evita una
  *  seconda lista capace di disallinearsi al primo modello aggiunto. */
-export const MODEL_SHORT_LIST: readonly string[] = MODELS.map((m) => MODEL_SHORT[m]!);
+export const MODEL_SHORT_LIST: readonly string[] = MODEL_FAMILIES.map((family) => MODEL_SHORT[family]!);
 
 export function modelShort(id: string): string {
   if (!id) return MODEL_EMPTY;
@@ -65,22 +65,6 @@ export function modelShort(id: string): string {
     if (lower.includes(family)) return short;
   }
   return MODEL_UNKNOWN;
-}
-
-/**
- * Id di modello → alias del CLI, stesso catalogo di `modelShort`
- * (`MODEL_SHORT`): un id vuoto o fuori famiglia (gli stessi due casi che qui
- * rendono `·` e `?`) torna `null` invece di un valore inventato — il chiamante
- * degrada a `MODEL_DEFAULT` senza marcare nessun bottone come provenienza,
- * perché su quei due casi non c'è una provenienza vera da dichiarare.
- */
-export function modelAlias(id: string): ModelKind | null {
-  if (!id) return null;
-  const lower = id.toLowerCase();
-  for (const family of Object.keys(MODEL_SHORT)) {
-    if (lower.includes(family)) return family as ModelKind;
-  }
-  return null;
 }
 
 // Colonna liveness, larga 1, incollata al sessionId senza gutter proprio:

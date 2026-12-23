@@ -35,6 +35,7 @@ function sess(sessionId: string, bodies: [BodyKind, string][], ts = ++seq): Sess
     firstPromptTs: 0,
     lastReplyTs: 0,
     model: '',
+  effort: '',
     bodies: bodies.map(([kind, text], idx): MessageBody => ({ idx, kind, text })),
   };
 }

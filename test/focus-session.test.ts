@@ -160,7 +160,7 @@ function body(file: string, name: string): string {
 }
 
 test('cablaggio: i due ⏎ chiamano openSession, nessuno chiama più resumeSession', () => {
-  assert.match(src('input.ts'), /actions\.openSession\(s\.sessionId, model\.resumeModel\)/);
+  assert.match(src('input.ts'), /actions\.openSession\(s\.sessionId, model\.resumeSetting\)/);
   assert.match(src('cli.tsx'), /onResume: \(row\) =>\s+actions\.openSession\(/);
   assert.doesNotMatch(src('input.ts'), /actions\.resumeSession\(/);
   assert.doesNotMatch(src('cli.tsx'), /actions\.resumeSession\(/);
