@@ -16,8 +16,10 @@ import {
   taskSize,
   type Deliverable,
 } from '../src/deliverables.js';
+import { parseRunPlan } from '../src/run-plan.js';
 import { parseScope } from '../src/spawn-endpoint.js';
 import { sanitize } from '../src/width.js';
+import { plannedTask } from './run-plan-fixture.js';
 import { unixOnly } from './platform-gates.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -260,6 +262,7 @@ test('parità con task-deliverables.sh su ogni task file del cappello', { skip: 
     // The three refusals that a real task file can have. An unmigrated file is the work of a session with an old plugin.
     if (/no deliverable in/.test(run.out)) assert.deepEqual(dlvs, [], file);
     else if (/without an id/.test(run.out)) assert.ok(dlvs.some((d) => d.n === null && !d.done), file);
+    else if (/'## Run Plan' of/.test(run.out)) assert.ok(parseRunPlan(raw, dlvs)?.problem, file);
     else {
       assert.match(run.out, new RegExp(`all ${dlvs.length} are already`), file);
       assert.ok(dlvs.every((d) => d.done), file);
@@ -276,6 +279,17 @@ test('checkScope accepts and refuses the same scopes as task-deliverables.sh, in
     ...['', '7', '3,7', '3-7', '4', '3-4', '1', '2-3', '5', '5-7', '4-9', '9', '7-8', '12'].map((spec): [string, string] => [TASK, spec]),
     ...['', '1', '1-2', '2'].map((spec): [string, string] => [cyclic, spec]),
     ['## Deliverables Checklist\n- [ ] DLV1 · uno\n- [ ] due\n', '1'],
+    ...['', '7,3', '3-7', '4', '3,4', '1'].map((spec): [string, string] => [
+      plannedTask(['| 1 | DLV1, DLV2 | opus | high |', '| 4 | DLV3 | sonnet |  |', '| 2 | DLV4, DLV7 | | |']), spec,
+    ]),
+    [plannedTask([]), ''],
+    ...[
+      '| 1 | DLV7, DLV3, DLV4, DLV9 | opus | high |', '| 1 | DLV7, DLV3, DLV4, DLV8 | opus | high |', '| 1 | DLV7, DLV3 | opus | high |',
+      '| 1 | DLV7, DLV3, DLV4, DLV7 | opus | high |', '| 1 | DLV7, DLV4, DLV3 | opus | high |', '| 1 | DLV7, DLV3, DLV4 | opus |',
+      '| 0 | DLV7, DLV3, DLV4 | opus | high |', '| 1 | 7, 3, 4 | opus | high |', '| 1 | DLV7, DLV3, DLV4 | -p | high |',
+      '| 1 | DLV7, DLV3, DLV4 | opus | enorme |', '| 1 | DLV7, DLV3, DLV4 | claude-opus-5-6[1m] | max |', '| 1 | DLV7,DLV3,DLV4 |||',
+      '| 1 | DLV7, DLV3 | opus | high |\n| 1 | DLV4 | opus | high |',
+    ].map((rows): [string, string] => [plannedTask([rows]), '']),
   ];
   for (const [text, spec] of cases) {
     const root = mkdtempSync(join(tmpdir(), 'deck-scope-'));

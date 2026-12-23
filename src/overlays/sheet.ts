@@ -36,6 +36,7 @@ import { loadTaskFileText, taskShape, type Task } from '../tasks.js';
 import { fieldsKey, type FieldSpec, type FieldsCursor, type FieldsIO } from '../fields.js';
 import { useDlvMode } from './dlv-mode.js';
 import type { ResolvedSpawn } from '../spawn-config.js';
+import { withNextRun } from '../deliverables.js';
 import { FALLBACK_SETTING, familyIndex, MODEL_FAMILIES, modelOfButton, type ModelSetting } from '../activity-models.js';
 import type { Mode } from '../model.js';
 
@@ -246,7 +247,7 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     // catalogo e sugli override di progetto: su una task Epic la prima azione
     // specializza a `recap-epic`, che può portare valori diversi da `recap`.
     // Lo stesso su una lista custom: il suo recap è `recap-status-epic`.
-    const d = defaults(kind, next.id);
+    const d = launchDefaults(kind, next);
     selectActionSetting(d.modelSetting);
     setSpawnNote(d.title ?? '');
     setPrompt(d.prompt ?? '');
@@ -267,6 +268,11 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
     setMode('detail');
   }
 
+  /** What an action launches: `run` has the model and the effort of the next run of the Run Plan. */
+  function launchDefaults(kind: SpawnActionId, { id, text }: Sheet): ResolvedSpawn {
+    return kind === 'run' ? withNextRun(defaults(kind, id), text) : defaults(kind, id);
+  }
+
   function selectActionSetting(setting: ModelSetting) {
     setModelSetting(setting);
     setActionModel(setting.model);
@@ -283,10 +289,9 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
    *  prompt e il modello. */
   function selectAction(index: number) {
     setAction(index);
-    const id = sheet?.id;
-    if (!id) return;
+    if (!sheet) return;
     const kind = specializeRecap(actions[index]!.kind, perimeter);
-    const d = defaults(kind, id);
+    const d = launchDefaults(kind, sheet);
     setPrompt(d.prompt ?? '');
     selectActionSetting(d.modelSetting);
     setSpawnNote(d.title ?? '');
@@ -414,6 +419,10 @@ export function useSheetOverlay(deps: SheetOverlayDeps) {
       // selezione apre la task a mani nude, come l'azione `open` dei campi.
       const launch = dlv.launch();
       if (!launch) return;
+      if ('problem' in launch) {
+        setNote(`⚠ ${launch.problem}`);
+        return;
+      }
       const id = sheet?.id;
       close();
       if (id) onAction(id, launch.modelSetting, launch.title, launch.prompt, false);

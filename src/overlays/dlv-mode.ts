@@ -19,6 +19,7 @@ import {
   parseDeliverables,
   type Deliverable,
   type DlvGate,
+  runSetting,
 } from '../deliverables.js';
 
 // `dlvPrompt` vive in `deliverables.ts`, senza React: lo usano anche
@@ -75,6 +76,7 @@ export function useDlvMode() {
   const [active, setActive] = useState(false);
   const [dlvs, setDlvs] = useState<readonly Deliverable[]>([]);
   const [gate, setGate] = useState<DlvGate>(CLOSED);
+  const [taskText, setTaskText] = useState<string | null>(null);
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<number>>(NONE);
   const [run, setRun] = useState<ResolvedSpawn | null>(null);
@@ -93,6 +95,7 @@ export function useDlvMode() {
     const list = parseDeliverables(input.text);
     const g = dlvGate(input.id, input.text, list, input.done);
     setDlvs(list);
+    setTaskText(input.text);
     setGate(g);
     setRun(input.run);
     setOpenAction(input.open);
@@ -110,8 +113,12 @@ export function useDlvMode() {
 
   /** Lo spawn di `⏎`. Vale su ogni gate: in `off` nessun DLV è selezionabile,
    *  quindi `⏎` apre la task a mani nude come l'azione `open` dei campi. */
-  function launch(): DlvLaunch | null {
+  function launch(): DlvLaunch | { problem: string } | null {
     if (!action) return null;
+    if (selected.size > 0) {
+      const setting = runSetting(taskText, [...selected], action.modelSetting);
+      return 'problem' in setting ? setting : { modelSetting: setting, title: (action.title ?? '').trim(), prompt };
+    }
     return { modelSetting: action.modelSetting, title: (action.title ?? '').trim(), prompt };
   }
 

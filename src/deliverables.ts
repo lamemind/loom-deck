@@ -14,6 +14,9 @@
 //
 // A TypeScript parser and not the script of the plugin: the detail opens at every `⏎`, and a bash process for each key
 // would be a cost, higher on Windows, where a `.sh` of the plugin goes through the bash of Git.
+import { firstSetting, type ModelSetting, type PartialSetting } from './activity-models.js';
+import { nextRunNumbers, parseRunPlan, plannedSetting } from './run-plan.js';
+import { idNumbers, sectionLines } from './task-sections.js';
 import { taskIsCustom, taskSizeWord } from './tasks.js';
 
 export interface Deliverable {
@@ -34,20 +37,9 @@ const DLV_ID_RE = /^- \[[ xX]\] DLV([1-9]\d*) · /;
 const REQUIRES_RE = /^req (DLV[1-9]\d*(?:, DLV[1-9]\d*)*) · /;
 const RETIRED_RE = /^Retired:/;
 
-const idNumbers = (text: string): number[] => [...text.matchAll(/DLV(\d+)/g)].map((match) => Number(match[1]));
+const checklistLines = (text: string | null): string[] => sectionLines(text, DLV_SECTION_RE);
 
-/** The lines of `## Deliverables Checklist`. A fence does not suspend the section, as in `task-deliverables.sh`. */
-function checklistLines(text: string | null): string[] {
-  const sectionLines: string[] = [];
-  let inSection = false;
-  for (const line of (text ?? '').split(/\r?\n/)) {
-    if (SECTION_RE.test(line)) inSection = DLV_SECTION_RE.test(line);
-    else if (inSection) sectionLines.push(line);
-  }
-  return sectionLines;
-}
-
-/** The deliverables of the task file, in the order of the file, in which `run-task` executes them. */
+/** The deliverables of the task file, in the order of the file, in which `run-task` executes them without a Run Plan. */
 export function parseDeliverables(text: string | null): Deliverable[] {
   return checklistLines(text)
     .filter((line) => CHECKBOX_RE.test(line))
@@ -75,7 +67,8 @@ export type ScopeCheck = { scope: number[]; skipped: number[] } | { problem: str
 
 /**
  * The scope of a request against the deliverables of the task, with the rules of `task-deliverables.sh`: the session
- * would refuse the same scope after a turn of the model. Without a scope the check is on every open deliverable.
+ * would refuse the same scope after a turn of the model. Without a scope the check is on the open deliverables of the
+ * next run, or on every open one without a Run Plan. The answer is in the order of the execution.
  *
  * `fromRanges` are the numbers of `scope` that only a range contains: a range skips the ids that do not exist, up to
  * the highest id of the task.
@@ -94,6 +87,9 @@ export function checkScope(
   const known = new Map(dlvs.flatMap((dlv) => (dlv.n === null ? [] : [[dlv.n, dlv] as const])));
   if (scope && known.size === 0) return { problem: `${task} non ha DLV` };
 
+  const plan = parseRunPlan(text, dlvs);
+  if (plan?.problem) return { problem: `Run Plan di ${task} non valido: ${plan.problem}` };
+
   const retired = retiredIds(text);
   const highestId = Math.max(0, ...known.keys(), ...retired);
   const missing = (scope ?? []).filter((n) => !known.has(n));
@@ -103,7 +99,12 @@ export function checkScope(
   const closed = (scope ?? []).filter((n) => known.get(n)?.done);
   if (closed.length) return { problem: `DLV già chiusi in ${task}: ${closed.join(',')}` };
 
-  const selected = dlvs.filter((dlv) => (scope ? scope.includes(dlv.n ?? 0) : !dlv.done));
+  const plannedNumbers = plan?.runs.flatMap((run) => run.dlvNumbers) ?? [];
+  const placeOf = (dlv: Deliverable) => plannedNumbers.indexOf(dlv.n ?? 0);
+  const openNumbers = plan ? nextRunNumbers(plan, dlvs) : null;
+  const selected = dlvs
+    .filter((dlv) => (scope ? scope.includes(dlv.n ?? 0) : openNumbers ? openNumbers.includes(dlv.n ?? 0) : !dlv.done))
+    .sort((one, other) => placeOf(one) - placeOf(other));
   if (scope && selected.length === 0) return { problem: `il perimetro eseguibile non contiene DLV di ${task}` };
   const executed = new Set<number>();
   for (const dlv of selected) {
@@ -114,6 +115,28 @@ export function checkScope(
     executed.add(dlv.n ?? 0);
   }
   return { scope: selected.map((dlv) => dlv.n ?? 0), skipped };
+}
+
+/**
+ * The model and the effort with which `run-task` is launched on a scope, or on the next run of the Run Plan without one:
+ * what the launch chose, then the run, then `defaults`. The problem is a scope over runs with different models.
+ */
+export function runSetting(
+  text: string | null,
+  scope: readonly number[] | undefined,
+  defaults: ModelSetting,
+  launchChoice: PartialSetting = {},
+): ModelSetting | { problem: string } {
+  const dlvs = parseDeliverables(text);
+  const plan = parseRunPlan(text, dlvs);
+  if (plan === null) return firstSetting(launchChoice, defaults);
+  return plannedSetting(plan, scope ?? nextRunNumbers(plan, dlvs), defaults, launchChoice);
+}
+
+/** The defaults of the action `run` with the values of the next run, for the launches where nobody chooses a scope. */
+export function withNextRun<T extends { modelSetting: ModelSetting }>(actionDefaults: T, text: string | null): T {
+  const setting = runSetting(text, undefined, actionDefaults.modelSetting);
+  return 'problem' in setting ? actionDefaults : { ...actionDefaults, modelSetting: setting };
 }
 
 /**
@@ -187,6 +210,7 @@ export const DLV_REASON = {
   missingIds: `DLV aperti senza id, ${MIGRATION_HINT}`,
   decayed: 'premessa decaduta, run-task può rifiutare',
   sizeL: 'Size L senza preflight, run-task può rifiutare',
+  brokenPlan: 'Run Plan non valido, run-task può rifiutare',
 } as const;
 
 /**
@@ -226,6 +250,7 @@ export function dlvGate(
   if (taskSize(id, text) === 'L' && preflight === 'none') {
     return { kind: 'warn', reason: DLV_REASON.sizeL };
   }
+  if (parseRunPlan(text, dlvs)?.problem) return { kind: 'warn', reason: DLV_REASON.brokenPlan };
   return { kind: 'ready' };
 }
 

@@ -54,7 +54,9 @@ import {
 } from './spawn.js';
 import { firstSetting, type ModelSetting } from './activity-models.js';
 import { specializeRecap, type PromptKind, type SpawnActionId } from './spawn-catalog.js';
+import { withNextRun } from './deliverables.js';
 import { answeredSetting } from './sessions.js';
+import { loadTaskFileText } from './tasks.js';
 import { resolveSpawnId, taskHoles as taskHolesOf, type ResolvedSpawn, type SpawnOverrides } from './spawn-config.js';
 import { useTaskOps } from './task-ops.js';
 import { enterSession, focusSession } from './focus-session.js';
@@ -275,7 +277,8 @@ export function useDeckActions({
     // delle liste custom sa già quali righe sono perimetri orchestrabili, quindi
     // `^K` sceglie lo stesso recap del detail.
     const { epics, customLists } = model.taskRowData;
-    const d = spawnDefaults(specializeRecap(kind, epics.has(task.id) || customLists.has(task.id)), taskHoles(task.id));
+    const defaults = spawnTaskDefaults(specializeRecap(kind, epics.has(task.id) || customLists.has(task.id)), task.id);
+    const d = kind === 'run' ? withNextRun(defaults, loadTaskFileText(tasksDir, task.id)) : defaults;
     spawnForTask(task.id, d.modelSetting, d.title ?? '', d.prompt ?? '');
   }
 

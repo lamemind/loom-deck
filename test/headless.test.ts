@@ -46,6 +46,7 @@ import { parseClientArgs } from '../src/spawn-client.js';
 import { parseLiveEntry, parseRegistryEntry, procRunning, procStartOf, sessionProcesses } from '../src/live-sessions.js';
 import { projectDirName } from '../src/sessions.js';
 import { appendSessionRecord, loadSessionIndex, taskIndexPath } from '../src/task-index.js';
+import { plannedTask } from './run-plan-fixture.js';
 import { unixOnly } from './platform-gates.js';
 
 const SID = '0a1b2c3d-1111-4222-8333-444455556666';
@@ -250,6 +251,22 @@ test('open --orchestrator: un orchestrator che non è un perimetro orchestrabile
   assert.deepEqual(r, { ok: false, reason: "orchestrator T9: non è un'epica né una lista custom" });
   assert.equal(io.launches.length, 0);
   assert.throws(() => readFileSync(taskIndexPath(root)));
+});
+
+test('open run: il modello e l’effort del run successivo del Run Plan, e i default in una cella vuota', async () => {
+  const launchedWith = async (rows: string[], request: Parameters<typeof req>[2] = {}) => {
+    const root = project({ spawn: { run: { model: 'haiku', effort: 'low' } } });
+    writeFileSync(join(root, 'docs', 'tasks', 'T9-demo-task.md'), plannedTask(rows));
+    const io = fakeIo();
+    const r = await openHeadless(req('T9', 'run', request), root, io);
+    return r.ok ? [...settingIn(io.launches[0]!.args), io.launches[0]!.args.at(-1)] : r.reason;
+  };
+  const rows = ['| 1 | DLV1, DLV2, DLV3 | claude-opus-5-6 | high |', '| 2 | DLV4, DLV7 | claude-opus-5-6 | |'];
+  assert.deepEqual(await launchedWith(rows), ['claude-opus-5-6', 'high', '/loom-works:run-task T9']);
+  assert.deepEqual(await launchedWith(rows, { scope: [7] }), ['claude-opus-5-6', 'low', '/loom-works:run-task T9 DLV 7']);
+  assert.deepEqual(await launchedWith(rows, { model: 'sonnet' }), ['sonnet', 'high', '/loom-works:run-task T9']);
+  assert.match(await launchedWith([rows[0]!, '| 2 | DLV4, DLV7 | | |'], { scope: [3, 7] }) as string, /run con modelli diversi \(run 1: claude-opus-5-6, run 2: haiku\)/);
+  assert.match(await launchedWith([rows[0]!]) as string, /Run Plan di T9 non valido: DLV7 è aperto e non è in nessun run/);
 });
 
 test('open: --model ed --effort della richiesta vincono sull’override, e un id sconosciuto passa com’è', async () => {

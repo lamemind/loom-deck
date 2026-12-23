@@ -13,7 +13,7 @@
 // (`SpawnRequestDeps`), così il test esegue il percorso intero con un
 // `deck-run` vero e un terminale finto.
 import type { ChildProcess } from 'node:child_process';
-import { checkScope, dlvPrompt } from './deliverables.js';
+import { checkScope, dlvPrompt, runSetting } from './deliverables.js';
 import { INTAB_MARKER, TITLE_MARKER, type Spawned } from './spawn.js';
 import { firstSetting, type ModelSetting } from './activity-models.js';
 import { specializeRecap, type PromptKind } from './spawn-catalog.js';
@@ -256,7 +256,9 @@ export function planSpawnRequest(
   // del modo DLV del detail: un override di progetto sul prompt di `run` vale
   // anche qui.
   const prompt = req.scope ? dlvPrompt(d.prompt, checked.scope) : (d.prompt ?? '');
-  const modelSetting = firstSetting(req, d.modelSetting);
+  const modelSetting =
+    req.kind === 'run' ? runSetting(text, req.scope && checked.scope, d.modelSetting, req) : firstSetting(req, d.modelSetting);
+  if ('problem' in modelSetting) return { ok: false, reason: modelSetting.problem };
   const note = req.note ?? d.title ?? '';
   // Una conversazione che è a sua volta un orchestrator non riceve
   // l'orchestrator che la chiede. Qui e non solo in `composeTab`: dal deck il prompt
