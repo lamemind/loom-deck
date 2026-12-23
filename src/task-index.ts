@@ -98,6 +98,13 @@ import { sanitize } from './width.js';
 // then on, and `replyHeadless` refuses an orchestrator. Nobody reads the fields to decide
 // the environment of a process: `LOOM_ORCHESTRATOR` follows the request, so a conversation
 // that the user resumes is born without it.
+//
+// cockpit appends to this file as well: for a new conversation, `taskId` for a task or
+// `object` for another file, and `forkOf` for a fork; `object` also when the user resumes
+// from a file a conversation that has neither `taskId` nor `object`; for a pin, `pinned`;
+// and the empty `orchestratorSession` of the takeover. `object` is written by cockpit only.
+// The deck neither writes nor reads it, and a writer of this file must not give the name
+// another meaning.
 
 export interface SessionRecord {
   sessionId: string;
@@ -106,6 +113,10 @@ export interface SessionRecord {
   taskId?: string;
   /** sessionId dell'origine, se questa sessione nasce da un fork. */
   forkOf?: string;
+  /** What a conversation of cockpit is about when it is not a task: the path of a file from the
+   *  root of the project, with `#R<n>` at the end for one requirement of the file, as in
+   *  `architecture/requirements/cockpit.md#R20`. Written by cockpit only. */
+  object?: string;
   /** Pin/unpin della conversazione. true = pinnata, false = spinnata. */
   pinned?: boolean;
   /** Nota umana sulla conversazione. Stringa vuota = nota cancellata. */
