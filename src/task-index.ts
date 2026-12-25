@@ -105,6 +105,13 @@ import { sanitize } from './width.js';
 // and the empty `orchestratorSession` of the takeover. `object` is written by cockpit only.
 // The deck neither writes nor reads it, and a writer of this file must not give the name
 // another meaning.
+//
+// The preparation of a work package, in loom-architect, appends to this file too, because
+// `--orchestrator` accepts only an epic or a custom list. For each preflight that it launches
+// it writes `orchestratorSession` without `orchestrator`, and `preparation`. It writes
+// `orchestratorSession` EMPTY on the preflights that a later preparation replaces, so here
+// they count as taken by the user. A change to the name or to the meaning of
+// `orchestratorSession` must reach loom-architect and cockpit as well.
 
 export interface SessionRecord {
   sessionId: string;
@@ -152,6 +159,10 @@ export interface SessionRecord {
   /** La root del progetto del perimetro, per un orchestrator di un altro repo:
    *  accanto a `orchestrator`, che allora è `<id>·T<n>`. */
   orchestratorRoot?: string;
+  /** The name of the work package whose preparation has launched the conversation. Written
+   *  and read by loom-architect only, to find the preflights that a later preparation
+   *  replaces. */
+  preparation?: string;
 }
 
 export const ORIGIN_ENDPOINT = 'endpoint';
