@@ -51,6 +51,20 @@ export function purgeOutcomeNote(ids: readonly string[], survived: readonly stri
   return `⚠ ${removed}/${ids.length} eliminate · restano ${idList([...survived], 4)} · ${cut(why, 56)}`;
 }
 
+/**
+ * The id of the task that a creation has added to the list, or `null` when the list does
+ * not identify it. Another session can create a task in the same interval: with more than
+ * one new id the list does not say which one belongs to this creation, and a missing
+ * binding is visible while a wrong one is not.
+ */
+export function createdTaskId(
+  beforeIds: ReadonlySet<string>,
+  tasksAfter: readonly Pick<Task, 'id'>[],
+): string | null {
+  const createdTasks = tasksAfter.filter((task) => !beforeIds.has(task.id));
+  return createdTasks.length === 1 ? (createdTasks[0]?.id ?? null) : null;
+}
+
 export function useTaskOps({
   cwd,
   tasksPath,
@@ -69,8 +83,8 @@ export function useTaskOps({
 }) {
   // Il taskId nasce DOPO create-task (lo assegna la skill scrivendo
   // tasks.md) → non è noto allo spawn. Il sessionId invece è pinnato qui:
-  // snapshot degli id PRIMA, poi al completamento re-leggo tasks.md e il diff dà
-  // il nuovo id → appendTaskBinding lega la sessione (scoped).
+  // snapshot degli id PRIMA, poi al completamento re-leggo tasks.md, e
+  // appendTaskBinding lega la sessione solo se il nuovo id è uno solo.
   function createTask(text: string) {
     if (!text) {
       setNote('C → create annullato (vuoto)');
@@ -84,9 +98,9 @@ export function useTaskOps({
         setNote(`⚠ create-task fallito (${CLAUDE_CMD} -p)`);
         return;
       }
-      let newId: string | undefined;
+      let newId: string | null = null;
       try {
-        newId = loadTasks(tasksPath).find((t) => !beforeIds.has(t.id))?.id;
+        newId = createdTaskId(beforeIds, loadTasks(tasksPath));
       } catch {
         // tasks.md illeggibile → id non rilevato, sotto
       }
