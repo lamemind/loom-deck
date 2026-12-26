@@ -328,6 +328,10 @@ export function statusText(st: HeadlessState, o: Outcome, now: Date): string {
     lines.push('permessi negati (riprendere in una tab per approvarli):');
     for (const d of o.result.denials) lines.push(`  - ${d.tool}: ${d.input}`);
   }
+  if (o.result?.retriedDenials.length) {
+    lines.push('rifiuti tecnici superati (la stessa chiamata è stata poi autorizzata):');
+    for (const retriedDenial of o.result.retriedDenials) lines.push(`  - ${retriedDenial.tool}: ${retriedDenial.input}`);
+  }
   if (o.result) {
     lines.push('testo finale:');
     lines.push(o.result.text || '(vuoto)');

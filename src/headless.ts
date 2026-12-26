@@ -35,6 +35,7 @@ import {
   parseTurnOutput,
   readState,
   readText,
+  separateRetriedDenials,
   STATE_PROMPT_MAX,
   writeState,
   type HeadlessState,
@@ -42,7 +43,7 @@ import {
 } from './headless-state.js';
 import type { SessionProcess } from './live-sessions.js';
 import { loadSpawnCatalog, PROMPT_CATALOG, type CatalogEntry } from './prompt-catalog.js';
-import { transcriptIds, transcriptSetting } from './sessions.js';
+import { transcriptIds, transcriptSetting, transcriptText } from './sessions.js';
 import { loadSpawnOverrides, resolveSpawnId, taskHoles } from './spawn-config.js';
 import { normalizeSession, type SpawnRequest } from './spawn-endpoint.js';
 import { orchestratorSessionOf } from './spawn-client.js';
@@ -546,7 +547,10 @@ export function turnOutcome(root: string, st: HeadlessState, io: Pick<HeadlessIo
     if (age < PENDING_MAX_MS) return { cls: 'in corso', result: null, reason: 'in avvio' };
     return { cls: 'errore', result: null, reason: 'lanciatore interrotto prima di scrivere il pid del turno' };
   }
-  const result = parseTurnOutput(readText(outPath(root, st.sessionId)));
+  const parsedResult = parseTurnOutput(readText(outPath(root, st.sessionId)));
+  const result = parsedResult?.denials.length
+    ? separateRetriedDenials(parsedResult, transcriptText(root, st.sessionId))
+    : parsedResult;
   const running = st.pid !== null && io.running(st.pid, st.procStart);
   return classifyTurn(st, result, running, readText(errPath(root, st.sessionId)));
 }

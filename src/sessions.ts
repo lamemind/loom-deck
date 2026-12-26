@@ -479,6 +479,18 @@ export function transcriptSetting(projectRoot: string, sessionId: string): Parti
   return {};
 }
 
+/** The raw transcript of a conversation of the project, `''` when it cannot be read. */
+export function transcriptText(projectRoot: string, sessionId: string): string {
+  for (const transcriptDir of transcriptDirs(projectRoot)) {
+    try {
+      return readFileSync(join(transcriptDir, `${sessionId}.jsonl`), 'utf8');
+    } catch {
+      continue;
+    }
+  }
+  return '';
+}
+
 // Discovery read-only delle sessioni del SOLO progetto corrente: legge le
 // project dir calcolate dal forward-transform, filtra per cwd
 // (difesa contro le collisioni lossy del naming), ordina con `compareSessions`.

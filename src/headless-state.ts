@@ -163,6 +163,8 @@ export interface Denial {
   tool: string;
   /** L'input dello strumento, in una riga: per Bash il comando. */
   input: string;
+  /** The id of the refused call in the transcript, `''` when claude omits it. */
+  toolUseId: string;
 }
 
 /** L'evento `result` di un turno, nei campi che servono a chi l'ha lanciato. */
@@ -172,6 +174,9 @@ export interface TurnResult {
   /** Il testo finale del turno. */
   text: string;
   denials: Denial[];
+  /** Refusals that asked to repeat the call, whose identical repetition was
+   *  then allowed. They do not stop the turn. */
+  retriedDenials: Denial[];
   durationMs: number | null;
   sessionId: string;
 }
@@ -216,8 +221,12 @@ function toResult(r: Record<string, unknown>): TurnResult {
   if (Array.isArray(r.permission_denials)) {
     for (const d of r.permission_denials as unknown[]) {
       if (!d || typeof d !== 'object') continue;
-      const o = d as { tool_name?: unknown; tool_input?: unknown };
-      denials.push({ tool: typeof o.tool_name === 'string' ? o.tool_name : '?', input: describeInput(o.tool_input) });
+      const o = d as { tool_name?: unknown; tool_input?: unknown; tool_use_id?: unknown };
+      denials.push({
+        tool: typeof o.tool_name === 'string' ? o.tool_name : '?',
+        input: describeInput(o.tool_input),
+        toolUseId: typeof o.tool_use_id === 'string' ? o.tool_use_id : '',
+      });
     }
   }
   return {
@@ -225,6 +234,7 @@ function toResult(r: Record<string, unknown>): TurnResult {
     subtype: typeof r.subtype === 'string' ? r.subtype : '',
     text: typeof r.result === 'string' ? r.result : '',
     denials,
+    retriedDenials: [],
     durationMs: typeof r.duration_ms === 'number' ? r.duration_ms : null,
     sessionId: typeof r.session_id === 'string' ? r.session_id : '',
   };
@@ -241,6 +251,90 @@ function describeInput(input: unknown): string {
 
 function oneLine(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
+}
+
+/** Claude Code writes this sentence when it refuses a call only to review it
+ *  again. If a later version changes it, the refusal stops the turn as before. */
+const RETRY_REQUEST = /Repeat the identical \S+ call once now/;
+
+interface ToolCall {
+  callId: string;
+  /** Tool name and input, without the description. */
+  callSignature: string;
+  /** `null` until the transcript reports a result. */
+  resultText: string | null;
+}
+
+function callSignatureOf(toolName: unknown, toolInput: unknown): string {
+  const comparedInput: Record<string, unknown> =
+    toolInput && typeof toolInput === 'object' ? { ...(toolInput as Record<string, unknown>) } : {};
+  delete comparedInput.description;
+  return JSON.stringify([toolName, comparedInput]);
+}
+
+function resultTextOf(resultContent: unknown): string {
+  if (typeof resultContent === 'string') return resultContent;
+  if (!Array.isArray(resultContent)) return '';
+  return resultContent
+    .map((contentBlock) => (contentBlock as { text?: unknown } | null)?.text)
+    .filter((blockText): blockText is string => typeof blockText === 'string')
+    .join('\n');
+}
+
+function readToolCalls(transcriptContent: string): ToolCall[] {
+  const toolCalls: ToolCall[] = [];
+  const callsById = new Map<string, ToolCall>();
+  for (const transcriptLine of transcriptContent.split('\n')) {
+    const transcriptRecord = tryJson(transcriptLine) as { message?: { content?: unknown } } | null;
+    const contentBlocks = transcriptRecord?.message?.content;
+    if (!Array.isArray(contentBlocks)) continue;
+    for (const contentBlock of contentBlocks as (Record<string, unknown> | null)[]) {
+      if (contentBlock?.type === 'tool_use' && typeof contentBlock.id === 'string') {
+        const toolCall: ToolCall = {
+          callId: contentBlock.id,
+          callSignature: callSignatureOf(contentBlock.name, contentBlock.input),
+          resultText: null,
+        };
+        toolCalls.push(toolCall);
+        callsById.set(toolCall.callId, toolCall);
+      } else if (contentBlock?.type === 'tool_result' && typeof contentBlock.tool_use_id === 'string') {
+        const answeredCall = callsById.get(contentBlock.tool_use_id);
+        if (!answeredCall) continue;
+        answeredCall.resultText = resultTextOf(contentBlock.content);
+      }
+    }
+  }
+  return toolCalls;
+}
+
+/**
+ * Moves to `retriedDenials` the refusals that the permission check itself
+ * lifted. The proof comes from the transcript and never from the final text,
+ * which is written by the session under control. An allowed repetition counts
+ * even when its command then fails, because that failure is not a refusal. A
+ * refusal without proof stays in `denials` and stops the turn.
+ */
+export function separateRetriedDenials(turnResult: TurnResult, transcriptContent: string): TurnResult {
+  const toolCalls = readToolCalls(transcriptContent);
+  const deniedIds = new Set(turnResult.denials.map((turnDenial) => turnDenial.toolUseId));
+  const wasAllowedLater = (turnDenial: Denial): boolean => {
+    const deniedIndex = toolCalls.findIndex((toolCall) => toolCall.callId === turnDenial.toolUseId);
+    const deniedCall = toolCalls[deniedIndex];
+    if (!deniedCall || !RETRY_REQUEST.test(deniedCall.resultText ?? '')) return false;
+    return toolCalls
+      .slice(deniedIndex + 1)
+      .some(
+        (laterCall) =>
+          laterCall.callSignature === deniedCall.callSignature &&
+          laterCall.resultText !== null &&
+          !deniedIds.has(laterCall.callId),
+      );
+  };
+  return {
+    ...turnResult,
+    denials: turnResult.denials.filter((turnDenial) => !wasAllowedLater(turnDenial)),
+    retriedDenials: turnResult.denials.filter(wasAllowedLater),
+  };
 }
 
 export type OutcomeClass = 'in corso' | 'turno chiuso' | 'permesso negato' | 'errore';

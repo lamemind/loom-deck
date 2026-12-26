@@ -632,8 +632,8 @@ test('parseTurnOutput: oggetto json, righe stream-json, niente', () => {
     }),
   )!;
   assert.deepEqual(denied.denials, [
-    { tool: 'Bash', input: 'git push origin' },
-    { tool: 'Write', input: '/a/b.txt' },
+    { tool: 'Bash', input: 'git push origin', toolUseId: 't1' },
+    { tool: 'Write', input: '/a/b.txt', toolUseId: 't2' },
   ]);
 });
 
@@ -680,6 +680,73 @@ test('turnOutcome: uno stato senza pid è in avvio, poi un lanciatore interrotto
   });
   const stale = turnOutcome(root, pending, { running: () => false, now: () => new Date(NOW + PENDING_MAX_MS) });
   assert.equal(stale.cls, 'errore');
+});
+
+test('turnOutcome: a refusal stops the turn unless the identical call was requested and then allowed', () => {
+  const RETRY_TEXT = 'This is not a judgement against Bash. Repeat the identical Bash call once now; it will be reviewed.';
+  const callRecord = (callId: string, command: string) => ({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: callId, name: 'Bash', input: { command, description: callId } }] },
+  });
+  const resultRecord = (callId: string, resultText: string, hasFailed: boolean) => ({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: callId, content: resultText, is_error: hasFailed }] },
+  });
+  const outcomeOf = (transcriptRecords: object[] | null, deniedIds = ['t1']) => {
+    const root = project();
+    writeState(root, state());
+    const permissionDenials = deniedIds.map((deniedId) => ({
+      tool_name: 'Bash',
+      tool_use_id: deniedId,
+      tool_input: { command: 'git push' },
+    }));
+    writeFileSync(outPath(root, SID), RESULT({ permission_denials: permissionDenials }));
+    if (transcriptRecords) {
+      const transcriptDir = join(HOME, '.claude', 'projects', projectDirName(root));
+      mkdirSync(transcriptDir, { recursive: true });
+      writeFileSync(join(transcriptDir, `${SID}.jsonl`), transcriptRecords.map((r) => JSON.stringify(r)).join('\n'));
+    }
+    return turnOutcome(root, state(), { running: () => false, now: () => new Date(NOW) });
+  };
+  const refusedCall = [callRecord('t1', 'git push'), resultRecord('t1', RETRY_TEXT, true)];
+  const refusedAgain = [callRecord('t2', 'git push'), resultRecord('t2', RETRY_TEXT, true)];
+
+  const allowed = outcomeOf([...refusedCall, callRecord('t2', 'git push'), resultRecord('t2', 'done', false)]);
+  assert.equal(allowed.cls, 'turno chiuso');
+  assert.equal(allowed.result!.retriedDenials.length, 1);
+  assert.match(statusText(state(), allowed, new Date(NOW)), /rifiuti tecnici superati .*\n {2}- Bash: git push/);
+
+  // An allowed command that then fails is not a refusal: a commit hook, for example.
+  const failed = outcomeOf([...refusedCall, callRecord('t2', 'git push'), resultRecord('t2', 'commit refused', true)]);
+  assert.equal(failed.cls, 'turno chiuso');
+
+  const allowedAtThird = [...refusedCall, ...refusedAgain, callRecord('t3', 'git push'), resultRecord('t3', 'done', false)];
+  assert.equal(outcomeOf(allowedAtThird, ['t1', 't2']).cls, 'turno chiuso');
+
+  const stoppedCases: Record<string, ReturnType<typeof outcomeOf>> = {
+    'no transcript': outcomeOf(null),
+    'never repeated': outcomeOf(refusedCall),
+    'repeated without a result': outcomeOf([...refusedCall, callRecord('t2', 'git push')]),
+    'different command': outcomeOf([
+      ...refusedCall,
+      callRecord('t2', 'git push --force'),
+      resultRecord('t2', 'done', false),
+    ]),
+    'refused again': outcomeOf([...refusedCall, ...refusedAgain], ['t1', 't2']),
+    'real refusal': outcomeOf([
+      callRecord('t1', 'git push'),
+      resultRecord('t1', 'Permission denied by the classifier.', true),
+      callRecord('t2', 'git push'),
+      resultRecord('t2', 'done', false),
+    ]),
+    'a second refusal without proof': outcomeOf(
+      [...refusedCall, callRecord('t2', 'git push'), resultRecord('t2', 'done', false)],
+      ['t1', 't9'],
+    ),
+  };
+  for (const [caseName, stoppedOutcome] of Object.entries(stoppedCases)) {
+    assert.equal(stoppedOutcome.cls, 'permesso negato', caseName);
+  }
 });
 
 function clientIo(root: string, headless: HeadlessIo, over: { stdin?: string } = {}) {
