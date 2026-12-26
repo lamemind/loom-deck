@@ -110,8 +110,12 @@ import { sanitize } from './width.js';
 // `--orchestrator` accepts only an epic or a custom list. For each preflight that it launches
 // it writes `orchestratorSession` without `orchestrator`, and `preparation`. It writes
 // `orchestratorSession` EMPTY on the preflights that a later preparation replaces, so here
-// they count as taken by the user. A change to the name or to the meaning of
-// `orchestratorSession` must reach loom-architect and cockpit as well.
+// they count as taken by the user.
+//
+// The flow script of the orchestrator, in the loom-works plugin, writes `orchestratorSession`
+// EMPTY too, on the conversation of a step that the orchestrator abandons. A change to the
+// name or to the meaning of `orchestratorSession` must reach the loom-works plugin,
+// loom-architect and cockpit as well.
 
 export interface SessionRecord {
   sessionId: string;
