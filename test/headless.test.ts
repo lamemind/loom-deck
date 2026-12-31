@@ -921,6 +921,22 @@ test('statusText: testo finale e righe dell’esito', () => {
   );
 });
 
+test('earlier answers stay apart from the final text', () => {
+  const plainResult = parseTurnOutput(RESULT())!;
+  assert.deepEqual(plainResult.earlierTexts, []);
+  assert.doesNotMatch(statusText(state(), classifyTurn(state(), plainResult, false, ''), new Date(NOW)), /risposte precedenti/);
+
+  const reopenedResult = parseTurnOutput(RESULT({ result: 'ultimo', earlier_results: ['primo', 'secondo'] }))!;
+  assert.equal(reopenedResult.text, 'ultimo');
+  assert.deepEqual(reopenedResult.earlierTexts, ['primo', 'secondo']);
+  const printedStatus = statusText(state(), classifyTurn(state(), reopenedResult, false, ''), new Date(NOW));
+  assert.ok(
+    printedStatus.endsWith(
+      'risposte precedenti al testo finale, dalla più vecchia:\n--- 1/2\nprimo\n--- 2/2\nsecondo\ntesto finale:\nultimo\n',
+    ),
+  );
+});
+
 /** Un `claude` finto: scrive su stdout l'evento `result` col proprio argv, la
  *  propria sessione e dove punta il suo stdin, poi esce. */
 function fakeClaude(dir: string): string {

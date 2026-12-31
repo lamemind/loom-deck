@@ -173,6 +173,10 @@ export interface TurnResult {
   subtype: string;
   /** Il testo finale del turno. */
   text: string;
+  /** The answers before the final one, oldest first: claude reports them when a
+   *  background job reopens the turn. Kept apart from `text`, because a status
+   *  line in them may be outdated. */
+  earlierTexts: string[];
   denials: Denial[];
   /** Refusals that asked to repeat the call, whose identical repetition was
    *  then allowed. They do not stop the turn. */
@@ -233,6 +237,9 @@ function toResult(r: Record<string, unknown>): TurnResult {
     isError: r.is_error === true,
     subtype: typeof r.subtype === 'string' ? r.subtype : '',
     text: typeof r.result === 'string' ? r.result : '',
+    earlierTexts: Array.isArray(r.earlier_results)
+      ? r.earlier_results.filter((earlierText): earlierText is string => typeof earlierText === 'string')
+      : [],
     denials,
     retriedDenials: [],
     durationMs: typeof r.duration_ms === 'number' ? r.duration_ms : null,

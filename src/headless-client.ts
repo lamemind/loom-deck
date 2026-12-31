@@ -49,7 +49,8 @@ status. Nessuna tab, nessun cambio di finestra o di focus.
            il turno dopo (--resume); - legge il messaggio da stdin. Rifiutata se
            la conversazione ha un processo vivo, in una tab o headless
   status   l'esito dell'ultimo turno headless — in corso · turno chiuso ·
-           permesso negato · errore — col testo finale del turno
+           permesso negato · errore — col testo finale del turno, preceduto
+           dalle risposte precedenti se un lavoro in background lo ha riaperto
              --wait <s>  aspetta la fine del turno fino a <s> secondi
              --json      lo stato e l'esito come JSON
 
@@ -333,6 +334,13 @@ export function statusText(st: HeadlessState, o: Outcome, now: Date): string {
     for (const retriedDenial of o.result.retriedDenials) lines.push(`  - ${retriedDenial.tool}: ${retriedDenial.input}`);
   }
   if (o.result) {
+    const earlierTexts = o.result.earlierTexts;
+    if (earlierTexts.length) {
+      lines.push('risposte precedenti al testo finale, dalla più vecchia:');
+      earlierTexts.forEach((earlierText, textIndex) => {
+        lines.push(`--- ${textIndex + 1}/${earlierTexts.length}`, earlierText);
+      });
+    }
     lines.push('testo finale:');
     lines.push(o.result.text || '(vuoto)');
   }
