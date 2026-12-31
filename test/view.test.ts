@@ -570,13 +570,13 @@ test('launch: label opzionale con fallback sul comando, voci invalide scartate',
   const entries = parseLaunch({
     launch: [
       { emoji: '📝', label: 'codium', command: 'codium .' },
-      { emoji: '☕', command: 'idea ud-maven-parent' },
+      { emoji: '☕', command: 'idea maven-parent' },
       { emoji: '💥' },
       'spazzatura',
     ],
   });
   assert.equal(entries.length, 2);
-  assert.equal(entries[1].label, 'idea ud-maven-parent');
+  assert.equal(entries[1].label, 'idea maven-parent');
 });
 
 test('launch: config assente o senza array → nessuna voce', () => {
@@ -620,12 +620,12 @@ test('legenda: nessuna voce → riga vuota, nessun contatore', () => {
 });
 
 test('legenda: label mancante → parseLaunch mette il comando, la legenda lo mostra', () => {
-  const entries = parseLaunch({ launch: [{ emoji: '☕', command: 'idea ud-maven-parent', windows: 'idea64 ud-maven-parent' }] });
+  const entries = parseLaunch({ launch: [{ emoji: '☕', command: 'idea maven-parent', windows: 'idea64 maven-parent' }] });
   // `☕️` con VS16: parseLaunch normalizza la larghezza dei glifi al confine
   // (vedi `sanitize` in `src/width.ts`). Senza il timbro Ink riserva una cella
   // sola per `☕` mentre il terminale ne disegna due, e la riga della legenda va
   // a capo.
-  assert.equal(launchLegend(entries, 200).shown, '1 ☕️ idea ud-maven-parent');
+  assert.equal(launchLegend(entries, 200).shown, '1 ☕️ idea maven-parent');
 });
 
 test('legenda: emoji mancante → fallback ▸, non voce vuota', () => {

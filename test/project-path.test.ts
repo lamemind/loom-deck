@@ -40,7 +40,7 @@ test('win32: il separatore in coda non conta, la radice del drive resta una radi
   assert.equal(isWithin(`${ROOT}\\`, ROOT, 'win32'), true);
   assert.equal(comparablePath('C:\\', 'win32'), 'c:\\');
   assert.equal(comparablePath('C:', 'win32'), 'c:\\');
-  assert.equal(isWithin('C:\\coface', 'c:\\', 'win32'), true);
+  assert.equal(isWithin('C:\\acme', 'c:\\', 'win32'), true);
 });
 
 test('win32: un UNC non viene scambiato per la forma MSYS', () => {
@@ -57,7 +57,7 @@ test('linux: il confronto resta quello di prima, case-sensitive', () => {
 
 test('il nome del progetto è l\'ultimo segmento, coi separatori della piattaforma', () => {
   assert.equal(projectBaseName(ROOT, 'win32'), 'loom-works');
-  assert.equal(projectBaseName('C:/coface/coface-hub', 'win32'), 'coface-hub');
+  assert.equal(projectBaseName('C:/acme/acme-hub', 'win32'), 'acme-hub');
   assert.equal(projectBaseName('/home/u/loom-works', 'linux'), 'loom-works');
   assert.equal(projectBaseName('/', 'linux'), '/');
 });
@@ -79,18 +79,18 @@ test('linux: una cartella sola, il nome esatto', () => {
 // La cartella della tab di un fork: su Windows la cwd
 // registrata dalla conversazione, perché `claude --resume` cerca il transcript
 // nella cartella che ricava dalla propria cwd, lettera del drive compresa.
-const TRANSCRIPT = 'C:\\Users\\u\\.claude\\projects\\c--coface-x\\s.jsonl';
+const TRANSCRIPT = 'C:\\Users\\u\\.claude\\projects\\c--acme-x\\s.jsonl';
 
 test('win32: la tab di un fork nasce nella cwd della conversazione, con la sua grafia', () => {
-  assert.equal(conversationCwd('c:\\coface\\x', TRANSCRIPT, 'C:\\coface\\x', 'win32'), 'c:\\coface\\x');
-  assert.equal(conversationCwd('C:/coface/x', TRANSCRIPT, 'C:\\r', 'win32'), 'C:\\coface\\x');
+  assert.equal(conversationCwd('c:\\acme\\x', TRANSCRIPT, 'C:\\acme\\x', 'win32'), 'c:\\acme\\x');
+  assert.equal(conversationCwd('C:/acme/x', TRANSCRIPT, 'C:\\r', 'win32'), 'C:\\acme\\x');
 });
 
 test('win32: una cwd MSYS prende la grafia del drive dalla cartella del transcript', () => {
-  assert.equal(conversationCwd('/c/coface/x', TRANSCRIPT, 'C:\\r', 'win32'), 'c:\\coface\\x');
+  assert.equal(conversationCwd('/c/acme/x', TRANSCRIPT, 'C:\\r', 'win32'), 'c:\\acme\\x');
   assert.equal(
-    conversationCwd('/c/coface/x', 'C:\\p\\C--coface-x\\s.jsonl', 'C:\\r', 'win32'),
-    'C:\\coface\\x',
+    conversationCwd('/c/acme/x', 'C:\\p\\C--acme-x\\s.jsonl', 'C:\\r', 'win32'),
+    'C:\\acme\\x',
   );
 });
 
