@@ -262,6 +262,18 @@ function collectBodies(
   }
 }
 
+/**
+ * The message of a human prompt that entered a turn in progress, which Claude Code records as an attachment; null for any
+ * other record. The same attachment type also carries the end of a background task and the messages of other sessions.
+ */
+function queuedPromptMessage(record: Record<string, unknown>): { content: unknown } | null {
+  if (record.type !== 'attachment' || !record.attachment || typeof record.attachment !== 'object') return null;
+  const { type: attachmentType, commandMode, origin, prompt } = record.attachment as Record<string, unknown>;
+  if (attachmentType !== 'queued_command' || commandMode !== 'prompt') return null;
+  const originKind = (origin as { kind?: unknown } | null | undefined)?.kind;
+  return originKind === undefined || originKind === 'human' ? { content: prompt } : null;
+}
+
 // Cache mtime-keyed: re-parse solo i file cambiati. Steady-state di una TUI che
 // poll-a resta economico anche con decine di sessioni multi-MB. Lo stato vive
 // dentro l'adapter così l'invariante "unico modulo che tocca lo store" regge.
@@ -321,6 +333,9 @@ export function parseTranscript(
     if (d.type === 'user' || d.type === 'assistant') {
       collectBodies(d.message, recordIdx, d.type === 'assistant', bodies);
     }
+    // Searchable, but not a turn: the message enters a turn that has already started.
+    const queuedMessage = queuedPromptMessage(d);
+    if (queuedMessage) collectBodies(queuedMessage, recordIdx, false, bodies);
     if (typeof d.sessionId === 'string' && d.sessionId) sessionId = d.sessionId;
     if (!cwd && typeof d.cwd === 'string' && d.cwd) cwd = d.cwd;
     if (!gitBranch && typeof d.gitBranch === 'string' && d.gitBranch) gitBranch = d.gitBranch;

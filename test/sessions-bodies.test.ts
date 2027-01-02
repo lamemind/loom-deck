@@ -127,6 +127,23 @@ test("l'interruzione non conta nemmeno come turno né come primo prompt", () => 
   assert.equal(s.firstPrompt, 'il vero primo prompt');
 });
 
+test('a human prompt sent during a turn is searchable, and is not a turn', () => {
+  const queuedRecord = (prompt: unknown, commandMode: string, origin?: { kind: string }) => ({
+    type: 'attachment',
+    attachment: { type: 'queued_command', commandMode, prompt, ...(origin ? { origin } : {}) },
+  });
+  const s = parse([
+    queuedRecord('without origin', 'prompt'),
+    queuedRecord([{ type: 'text', text: 'from the human' }], 'prompt', { kind: 'human' }),
+    queuedRecord('from another session', 'prompt', { kind: 'peer' }),
+    queuedRecord('end of a background task', 'task-notification', { kind: 'task-notification' }),
+    { type: 'attachment', attachment: { type: 'hook_success', content: 'hook output' } },
+  ]);
+  assert.deepEqual(textsOf(s, 'human'), ['via', 'without origin', 'from the human']);
+  assert.equal(s.turns, 1);
+  assert.equal(s.firstPrompt, 'via');
+});
+
 test('idx = posizione del record fra i soli record VALIDI (righe rotte e vuote saltate)', () => {
   const raw = [
     JSON.stringify(HEAD), // idx 0
